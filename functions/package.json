@@ -2,7 +2,7 @@
   "name": "keycard-app-functions",
   "description": "Cloud Functions that pull emails from the Helpdesk/Keycard Outlook folder via Microsoft Graph and write structured records to Firestore.",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "index.js",
   "scripts": {
