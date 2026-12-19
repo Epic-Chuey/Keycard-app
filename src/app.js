@@ -3287,6 +3287,103 @@ async function standupLearnFromTransferredItems(items) {
   }
 }
 
+// ---- Learn on edit (2026-12-18, ported from the Cubework IT page: standup-row.tsx / standup-learn.ts) ----
+// Changing a Pull row's categories by hand now asks "Remember this for similar emails?" right under the row. Remember saves the
+// same learned rule Transfer to Issue saves (saveStandupCategoryRules); afterwards the other rows in the list that the new rule
+// matches (and that were not touched by hand) are offered the same categories with one Apply. Transfer to Issue still learns as before.
+// item.learnPrompt is screen state only (never saved): { phase: "ask" | "offer" | "saved" | "failed", ids?, categories? }.
+const standupLearnSignatureOf = (tags) => standupCategorySignature((tags || []).filter((k) => k !== "other"));
+
+// Is there something new to remember? Needs the edit role, a subject with at least 2 meaningful words, at least one category picked,
+// and a choice that differs from what the app chose (or last remembered) for this row.
+function standupShouldAskToLearn(item) {
+  if (!canEdit()) return false;
+  if (standupSubjectTokens(item.subject || item.text || "").length < STANDUP_LEARN_MIN_SHARED_TOKENS) return false;
+  const now = standupLearnSignatureOf(standupItemTags(item));
+  if (!now || now === standupLearnSignatureOf(item.autoTags)) return false;
+  return standupCollectLearningRules([item]).length > 0;
+}
+
+// The other rows the just-remembered rule matches: untouched by hand, not already learned, not sent to an Issue, and not already
+// carrying these categories.
+function standupLearnSimilarItems(item, rule, items = standupChecklistItems, allTags = standupAllTags()) {
+  const wanted = standupLearnSignatureOf(rule.categories);
+  return items.filter(
+    (i) =>
+      i.id !== item.id &&
+      !i.tagsTouched &&
+      i.autoSource !== "learned" &&
+      !i.transferredToIssueId &&
+      standupLearnSignatureOf(standupItemTags(i)) !== wanted &&
+      standupMatchLearnedRules(i.subject || i.text || "", standupRequesterEmail(i) || "", allTags, [rule])
+  );
+}
+
+function standupLearnBarHtml(item) {
+  const p = item.learnPrompt;
+  if (!p) return "";
+  const btn = (cls, label, secondary) =>
+    `<button type="button" class="${cls}${secondary ? " secondary" : ""}" style="font-size:12px; padding:3px 10px;">${label}</button>`;
+  const bar = (inner) =>
+    `<div class="standup-task-learn" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0 0 26px; padding:6px 10px; border:1px solid #c4b5fd; border-radius:8px; background:#f5f3ff; font-size:12px; color:#18181b;">${inner}</div>`;
+  if (p.phase === "ask") return bar(`<span style="flex:1;">🎓 Remember this for similar emails?</span>${btn("standup-task-learn-yes", "Remember")}${btn("standup-task-learn-no", "Not now", true)}`);
+  if (p.phase === "offer") {
+    const n = (p.ids || []).length;
+    return bar(`<span style="flex:1;">🎓 Learned. ${n} similar ${n === 1 ? "entry" : "entries"} in the list can use this rule.</span>${btn("standup-task-learn-apply", "Apply")}${btn("standup-task-learn-no", "Dismiss", true)}`);
+  }
+  if (p.phase === "failed") return bar(`<span style="flex:1;">Could not save the rule.</span>${btn("standup-task-learn-no", "Dismiss", true)}`);
+  return bar(`<span style="flex:1;">🎓 Learned. Similar emails will get these next time.</span>${btn("standup-task-learn-no", "Dismiss", true)}`);
+}
+
+async function standupHandleLearnClick(btn) {
+  const item = standupChecklistItems.find((i) => i.id === btn.closest(".standup-task-row")?.dataset.id);
+  if (!item) return;
+  if (btn.classList.contains("standup-task-learn-no")) {
+    item.learnPrompt = null;
+    renderStandupChecklist();
+    return;
+  }
+  if (btn.classList.contains("standup-task-learn-apply")) {
+    const cats = (item.learnPrompt?.categories || []).slice();
+    for (const id of item.learnPrompt?.ids || []) {
+      const other = standupChecklistItems.find((i) => i.id === id);
+      if (!other || other.tagsTouched) continue;
+      other.tags = cats.slice();
+      other.tag = standupPrimaryTag(other);
+      other.autoTags = cats.slice();
+      other.autoSource = "learned";
+      other.learnedRuleId = null; // the rule's id is not returned; a later correction finds it by its pattern
+    }
+    item.learnPrompt = null;
+    renderStandupChecklist();
+    return;
+  }
+  // Remember
+  btn.disabled = true;
+  const rules = standupCollectLearningRules([item]);
+  if (!rules.length) {
+    item.learnPrompt = null;
+    renderStandupChecklist();
+    return;
+  }
+  try {
+    await saveStandupCategoryRulesFn({ rules });
+  } catch (err) {
+    console.error("saveStandupCategoryRules failed", err);
+    item.learnPrompt = { phase: "failed" };
+    renderStandupChecklist();
+    return;
+  }
+  item.autoTags = standupItemTags(item).slice(); // what was just remembered is now this row's baseline
+  item.autoSource = "learned";
+  const r = rules[0];
+  const valid = new Set(standupAllTags().map((t) => t.key));
+  const rule = { id: "new", tokens: r.tokens, categories: r.categories.filter((k) => valid.has(k)), senders: r.sender ? [r.sender] : [], lead: r.lead };
+  const similar = standupLearnSimilarItems(item, rule);
+  item.learnPrompt = similar.length ? { phase: "offer", ids: similar.map((i) => i.id), categories: rule.categories } : { phase: "saved" };
+  renderStandupChecklist();
+}
+
 // Ticket for matching/prefilling - subject/title only. The wider
 // standupExtractTicketNumber also reads bodies, where a quoted OLD ticket
 // could falsely tie two unrelated Issues together.
@@ -3766,6 +3863,7 @@ function renderStandupChecklist() {
           <span style="font-size:11px; color:var(--text);">📍</span>
           ${locationInputHtml("standup-task-location", `standup-loc-opts-${item.id}`, item.locationOverride)}
         </div>
+        ${standupLearnBarHtml(item)}
         ${requestDetails}
         ${conversationHtml}
       </div>`;
@@ -3865,6 +3963,7 @@ standupChecklistListEl?.addEventListener("change", (e) => {
     // standupRestoreTagPickerScroll above.
     const scrollTop = row.querySelector(".standup-task-tag-options")?.scrollTop || 0;
     standupToggleItemTag(item, e.target.value, e.target.checked);
+    item.learnPrompt = standupShouldAskToLearn(item) ? { phase: "ask" } : null; // (Stage 8) offer to remember a hand-made change
     renderStandupChecklist();
     standupRestoreTagPickerScroll(standupChecklistListEl, "standup-task-row", "standup-task-tag", item.id, scrollTop);
   }
@@ -3905,6 +4004,11 @@ document.addEventListener("click", (e) => {
 });
 
 standupChecklistListEl?.addEventListener("click", (e) => {
+  const learnBtn = e.target.closest(".standup-task-learn-yes, .standup-task-learn-no, .standup-task-learn-apply");
+  if (learnBtn) {
+    standupHandleLearnClick(learnBtn);
+    return;
+  }
   const deleteTagBtn = e.target.closest(".standup-task-tag-delete");
   if (deleteTagBtn) {
     // Deletes the tag from the shared catalog entirely (same
