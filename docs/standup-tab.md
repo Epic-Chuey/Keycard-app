@@ -427,3 +427,11 @@ A view-only user can read the Report step's "Additional updates" box and its liv
 - The notes textarea is disabled (its text stays visible, with a tooltip saying it needs edit access), the Quick-add row is hidden, and the "Use AI on Generate" tick box is disabled. A Quick-add click that still reaches a stale page does nothing.
 - It is applied by `applyStandupNotesGating()`, which `applyStandupRoleGating()` (Stage 10) calls at login and sign-out, so it follows the signed-in role.
 - Not changed: Generate, Save and Send. The server already needs the edit role for what they write; only the typing is blocked here.
+
+## Stage 27 - Excel respects the include switches (2026-12-19)
+
+With "Open issues" unticked in the Report step, the live report's Excel no longer lists the open Issues (Active / Pending) on the Cali and Outside Cali sheets, whether it comes from the Export to Excel button (also the one in the email preview) or the Excel attached to the email. The Issue tab is not even read in that case. This matches CWAPP, where the Excel carries only the Issues from the include switches.
+
+- The other three switches (HikCentral Access Level, Roadmap, Tracking) have nothing in the Excel to leave out: those cards were never in the workbook.
+- A saved day's Excel (Saved step) and Export All are unchanged: they are built from the saved day, not the live switches, and keep the Issues sheets as before.
+- Code: `buildStandupExcelWorkbook(..., { includeIssues })` and `exportStandupToExcel(..., options)` in `src/app.js`; the two live callers pass `standupEmailInclude().issues`.

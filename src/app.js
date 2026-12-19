@@ -7441,14 +7441,17 @@ async function standupXlSave(wb, fileName) {
   trackingDownloadBlob(new Blob([buf], { type: STANDUP_XL_TYPE }), fileName);
 }
 
-async function buildStandupExcelWorkbook(dateStr, items, introText) {
+// (Stage 27) options.includeIssues === false leaves the open Issues (Active / Pending) off the Cali and Outside Cali sheets: the live
+// report's "Open issues" include switch. Anything else (a saved day's export, no options) keeps them, as before.
+async function buildStandupExcelWorkbook(dateStr, items, introText, options = {}) {
+  const includeIssues = options.includeIssues !== false;
   await ensureExcelJS();
   const allItems = (items || []).filter((i) => (i.text || "").trim());
   if (!allItems.length) {
     alert("Nothing to export yet.");
     return null;
   }
-  const issues = await fetchActiveIssueItemsFresh(STANDUP_SAVED_ISSUES_MAX_AGE_MS); // the Issue tab's current records
+  const issues = includeIssues ? await fetchActiveIssueItemsFresh(STANDUP_SAVED_ISSUES_MAX_AGE_MS) : []; // the Issue tab's current records
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
   const mmddyyyy = standupDateToMMDDYYYY(dateStr);
@@ -7548,8 +7551,8 @@ async function buildStandupExcelWorkbook(dateStr, items, introText) {
   return wb;
 }
 
-async function exportStandupToExcel(dateStr, items, introText) {
-  const wb = await buildStandupExcelWorkbook(dateStr, items, introText);
+async function exportStandupToExcel(dateStr, items, introText, options = {}) {
+  const wb = await buildStandupExcelWorkbook(dateStr, items, introText, options);
   if (!wb) return;
   await standupXlSave(wb, `Cubework_Standup_${dateStr}_${nextStandupExportFileTag(dateStr)}.xlsx`);
 }
@@ -7558,7 +7561,7 @@ standupExportExcelBtn?.addEventListener("click", async () => {
   standupRefreshReportIfGenerated(); // same "always reflect latest edits" convention as Download HTML/PDF/Save
   if (!standupReportHtml) return;
   try {
-    await exportStandupToExcel(standupTargetDate(), standupReportItems(), standupSummaryIntroText);
+    await exportStandupToExcel(standupTargetDate(), standupReportItems(), standupSummaryIntroText, { includeIssues: standupEmailInclude().issues });
   } catch (err) {
     console.error(err);
     if (standupReportStatusEl) standupReportStatusEl.textContent = "Could not export to Excel: " + (err?.message || "Something went wrong.");
@@ -8108,7 +8111,7 @@ async function standupBuildEmailAttachments(inlineImages = []) {
     push(`${standupReportFilename()}.html`, "text/html", new TextEncoder().encode(standupReportHtml));
   }
   if (standupEmailAttachReports.excel && avail.excel) {
-    const wb = await buildStandupExcelWorkbook(date, standupReportItems(), standupSummaryIntroText);
+    const wb = await buildStandupExcelWorkbook(date, standupReportItems(), standupSummaryIntroText, { includeIssues: standupEmailInclude().issues });
     if (!wb) throw new Error("The Excel report could not be built. Turn it off to send without it.");
     push(`Cubework_Standup_${date}_${nextStandupExportFileTag(date)}.xlsx`, STANDUP_XL_TYPE, new Uint8Array(await wb.xlsx.writeBuffer()));
   }
