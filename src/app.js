@@ -8042,13 +8042,18 @@ function standupBytesToBase64(bytes) {
 }
 // Everything Submit attaches: the picked files, then (when on and available) the HTML report and the Excel workbook, built now.
 // Throws an Error with a plain message when it cannot be sent (over the limits, or a report that could not be built).
-async function standupBuildEmailAttachments() {
+async function standupBuildEmailAttachments(inlineImages = []) {
   const out = [];
   let bytes = 0;
   const push = (name, contentType, u8) => {
     bytes += u8.length;
     out.push({ name, contentType: contentType || "application/octet-stream", contentBase64: standupBytesToBase64(u8) });
   };
+  // Pictures placed in the body (Insert picture): already base64; they count toward the same files / size limits.
+  for (const img of inlineImages) {
+    bytes += Math.floor((img.contentBase64.length * 3) / 4);
+    out.push({ name: img.name, contentType: img.contentType, contentBase64: img.contentBase64, contentId: img.contentId });
+  }
   for (const f of standupEmailAttachFiles) push(f.name, f.type, new Uint8Array(await f.arrayBuffer()));
   const avail = standupEmailReportAvailability();
   const date = standupTargetDate() || new Date().toISOString().slice(0, 10);
@@ -8299,6 +8304,8 @@ function standupRibbonHtml() {
       <div class="sbr-panel" data-rb-panel="insert">
         <input type="text" id="standupRibbonLink" placeholder="Link address" aria-label="Link address" style="width:150px;">
         ${act("link", "🔗", "Add link")}${act("unlink", "⛓", "Remove link")}${cmd("insertHorizontalRule", "―", "Horizontal line")}${act("date", "📅", "Insert today's date")}
+        <label title="Insert picture" style="display:inline-flex; align-items:center; justify-content:center; min-width:26px; height:26px; padding:0 6px; font-size:12px; cursor:pointer; border:1px solid #38383c; border-radius:6px; background:#2f2f33;">🖼<input type="file" id="standupRibbonPicture" accept="image/png,image/jpeg,image/gif,image/webp" style="display:none;"></label>
+        <span id="standupRibbonPictureMsg" style="font-size:11px; color:#fca5a5;"></span>
         <select data-rb-select="symbol" aria-label="Symbols" title="Symbols"><option value="">Symbols</option>${symbols}</select>
       </div>
       <div class="sbr-panel" data-rb-panel="table">
@@ -8403,6 +8410,8 @@ function standupRibbonReset() {
   }
   const msg = document.getElementById("standupRibbonFindMsg");
   if (msg) msg.textContent = "";
+  const pictureMsg = document.getElementById("standupRibbonPictureMsg");
+  if (pictureMsg) pictureMsg.textContent = "";
 }
 
 function standupRibbonShowTab(tab) {
@@ -8569,6 +8578,88 @@ function standupRibbonReplaceAll() {
   standupRibbonRefreshState();
 }
 
+// Insert picture (2026-12-19, Stage 19b). The picture goes into the body as a data: image so it shows while editing; on Submit it is
+// swapped for a cid: reference and attached inline (standupExtractInlineImages), which is the form Outlook shows. Big pictures are
+// scaled down (1000 px wide at most) so a screenshot does not eat the 3 MB the whole email may carry.
+const STANDUP_PICTURE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const STANDUP_PICTURE_MAX_FILE_BYTES = 8 * 1000 * 1000; // what may be picked; it is shrunk before it counts
+const STANDUP_PICTURE_MAX_WIDTH = 1000;
+const STANDUP_PICTURE_KEEP_BYTES = 400 * 1000; // a smaller, narrow-enough picture is kept exactly as picked
+
+function standupReadFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error || new Error("Could not read the picture."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function standupRibbonPrepareImage(file) {
+  if (!file || !STANDUP_PICTURE_TYPES.includes(file.type)) throw new Error("Pick a png, jpeg, gif or webp picture.");
+  if (file.size > STANDUP_PICTURE_MAX_FILE_BYTES) throw new Error("That picture is over 8 MB.");
+  const original = await standupReadFileAsDataUrl(file);
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error("That file could not be opened as a picture."));
+    img.src = original;
+  });
+  if (file.size <= STANDUP_PICTURE_KEEP_BYTES && img.naturalWidth <= STANDUP_PICTURE_MAX_WIDTH) return original;
+  if (file.type === "image/gif" && file.size <= 1500 * 1000) return original; // keeps animation when it is small enough to send
+  const scale = Math.min(1, STANDUP_PICTURE_MAX_WIDTH / img.naturalWidth);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext("2d");
+  if (file.type !== "image/png") {
+    ctx.fillStyle = "#ffffff"; // a jpeg has no transparency
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return file.type === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.85);
+}
+
+async function standupRibbonInsertPicture(file) {
+  const msg = document.getElementById("standupRibbonPictureMsg");
+  if (msg) msg.textContent = "";
+  try {
+    const dataUrl = await standupRibbonPrepareImage(file);
+    standupRibbonExec("insertHTML", `<img src="${dataUrl}" alt="" style="max-width:100%;height:auto">`);
+  } catch (err) {
+    if (msg) msg.textContent = err?.message || "Could not insert the picture.";
+  }
+}
+
+// Swaps every data: picture in the outgoing body for a cid: reference and returns the pictures to attach inline. Anything else the
+// body cannot carry (an svg, a blob: picture pasted from elsewhere) is removed and counted, since it would show as a broken image.
+function standupExtractInlineImages(html) {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const images = [];
+  const byData = new Map();
+  let removed = 0;
+  doc.body.querySelectorAll("img").forEach((img) => {
+    const src = img.getAttribute("src") || "";
+    if (/^(cid:|https?:)/i.test(src)) return;
+    const m = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(src);
+    if (!m) {
+      img.remove();
+      removed++;
+      return;
+    }
+    let entry = byData.get(src);
+    if (!entry) {
+      const type = m[1].toLowerCase();
+      const n = images.length + 1;
+      entry = { name: `picture${n}.${type === "image/jpeg" ? "jpg" : type.slice(6)}`, contentType: type, contentBase64: m[2].replace(/\s+/g, ""), contentId: `standuppicture${n}` };
+      byData.set(src, entry);
+      images.push(entry);
+    }
+    img.setAttribute("src", `cid:${entry.contentId}`);
+  });
+  return { html: doc.body.innerHTML, images, removed };
+}
+
 function standupRibbonAction(action) {
   if (action === "grow") standupRibbonStep(1);
   else if (action === "shrink") standupRibbonStep(-1);
@@ -8606,6 +8697,12 @@ standupEmailPreviewToolbarEl?.addEventListener("change", (e) => {
   const el = e.target;
   if (el.id === "standupRibbonTabs") {
     standupRibbonShowTab(el.value);
+    return;
+  }
+  if (el.id === "standupRibbonPicture") {
+    const file = el.files && el.files[0];
+    el.value = "";
+    if (file) standupRibbonInsertPicture(file);
     return;
   }
   if (el.dataset && el.dataset.rbSelect === "zoom") {
@@ -8697,6 +8794,17 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
   // "htmlBodyOverride" pattern as the CW Email Request tool's own Submit
   // handler (pt() in its bundled script).
   const outgoing = standupEmailFormatModeOn && standupEmailPreviewBodyEl ? { ...pending, html: standupEmailPreviewBodyEl.innerHTML } : pending;
+  // Pictures put in the body with the ribbon go out as inline cid: attachments (Outlook does not show data: pictures).
+  let inlineImages = [];
+  if (standupEmailFormatModeOn && standupEmailPreviewBodyEl) {
+    const extracted = standupExtractInlineImages(outgoing.html);
+    if (extracted.removed) {
+      if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = `${extracted.removed} picture${extracted.removed === 1 ? "" : "s"} in the email can't be sent (only png, jpeg, gif and webp pictures can). Delete ${extracted.removed === 1 ? "it" : "them"} and try again.`;
+      return;
+    }
+    outgoing.html = extracted.html;
+    inlineImages = extracted.images;
+  }
   // Anything still typed in a recipient box counts as typed (and is checked) before the send.
   let refusedTyped = false;
   standupEmailRecipientsEl?.querySelectorAll(".standup-rcpt-input").forEach((input) => {
@@ -8715,7 +8823,7 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
   if (standupReportStatusEl) standupReportStatusEl.textContent = "Sending…";
   try {
     if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "Preparing attachments…";
-    const attachments = await standupBuildEmailAttachments();
+    const attachments = await standupBuildEmailAttachments(inlineImages);
     if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "";
     await sendStandupCaliIssuesEmailFn({ ...outgoing, to: rcpt.to, cc: rcpt.cc, bcc: rcpt.bcc, attachments });
     closeStandupEmailPreview();
