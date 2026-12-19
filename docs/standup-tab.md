@@ -435,3 +435,11 @@ With "Open issues" unticked in the Report step, the live report's Excel no longe
 - The other three switches (HikCentral Access Level, Roadmap, Tracking) have nothing in the Excel to leave out: those cards were never in the workbook.
 - A saved day's Excel (Saved step) and Export All are unchanged: they are built from the saved day, not the live switches, and keep the Issues sheets as before.
 - Code: `buildStandupExcelWorkbook(..., { includeIssues })` and `exportStandupToExcel(..., options)` in `src/app.js`; the two live callers pass `standupEmailInclude().issues`.
+
+## Stage 28 - Generate is greyed out when there is nothing to report (2026-12-19)
+
+"Generate report" is disabled (with a tooltip) while there is no checked-in task in step 1 and no pasted Additional updates, as in CWAPP. It enables as soon as either exists and greys out again if they are removed. Before, it stayed enabled and showed a "Nothing to report" message when pressed.
+
+- Same test as the button's own click check (`standupHasIncludedItems()` or non-blank notes). That click check stays as a backstop.
+- `standupUpdateGenerateState()` runs when the Report step opens, when the notes change, after every checklist render and on any change inside the checklist. While Generate is running it leaves the button alone (`standupGenerateBusy`), and re-checks when it finishes.
+- Not gated by role: a view-only user's Generate follows the same rule as before (server enforces what it writes).

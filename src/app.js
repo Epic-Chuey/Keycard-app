@@ -3795,6 +3795,10 @@ standupRangePullAllBtn?.addEventListener("click", () => {
 // toggle below still holds the full text on demand.
 
 function renderStandupChecklist() {
+  renderStandupChecklistRows();
+  standupUpdateGenerateState(); // (Stage 28) the Generate button follows what is checked in
+}
+function renderStandupChecklistRows() {
   if (!standupChecklistListEl) return;
   if (standupChecklistStatusEl) {
     const includedCount = standupChecklistItems.filter((i) => i.included).length;
@@ -6902,8 +6906,22 @@ standupReportDayInputEl?.addEventListener("change", () => {
   if (standupReportStatusEl) standupReportStatusEl.textContent = standupReportHtml ? `Report day set to ${standupDateToMMDDYYYY(d)} · Ready: ${standupReportFilename()}.html` : `Report day set to ${standupDateToMMDDYYYY(d)}.`;
 });
 
+// (Stage 28) Generate report is greyed out while there is nothing to report: no checked-in task and no pasted Additional updates
+// (the same test the button's click uses). Called whenever either changes and when the Report step opens.
+let standupGenerateBusy = false;
+function standupUpdateGenerateState() {
+  if (!standupGenerateReportBtn || standupGenerateBusy) return;
+  const nothing = !standupHasIncludedItems() && !standupNotesText().trim();
+  standupGenerateReportBtn.disabled = nothing;
+  standupGenerateReportBtn.title = nothing ? "Nothing to report yet - check off or add a task in step 1, or paste Additional updates." : "";
+}
+for (const type of ["change", "input", "click"]) {
+  standupChecklistListEl?.addEventListener(type, () => setTimeout(standupUpdateGenerateState, 0));
+}
+
 // (Stage 15) The line above the report: what to do next. Gone once a report has been generated.
 function standupUpdateReportHint() {
+  standupUpdateGenerateState();
   const el = document.getElementById("standupReportHint");
   if (!el) return;
   if (standupReportHtml) {
@@ -6925,6 +6943,7 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
     }
     return;
   }
+  standupGenerateBusy = true;
   standupGenerateReportBtn.disabled = true;
   const originalGenerateBtnText = standupGenerateReportBtn.textContent;
   standupGenerateReportBtn.textContent = "Summarizing…";
@@ -6943,8 +6962,9 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   const caliActiveIssues = activeIssueItemsForRegion(freshIssueItems, "cali");
   const outsideCaliActiveIssues = activeIssueItemsForRegion(freshIssueItems, "outsideCali");
 
-  standupGenerateReportBtn.disabled = false;
+  standupGenerateBusy = false;
   standupGenerateReportBtn.textContent = originalGenerateBtnText;
+  standupUpdateGenerateState();
 
   // Fresh seed every time Generate is pressed - matches "regenerated fresh
   // each time" for everything else in this report, even though the intro
