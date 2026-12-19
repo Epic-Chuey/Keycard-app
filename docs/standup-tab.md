@@ -305,3 +305,14 @@ Ported from the Cubework IT page's Preview Email popup. The To line was fixed te
 - **Server:** `sendStandupCaliIssuesEmail` now needs the **edit** role (it was view), validates `to`/`cc`/`bcc`, drops an address from Cc/Bcc when it is already in To/Cc, and sends with Graph `toRecipients` / `ccRecipients` / `bccRecipients`. A page that sends no `to` still gets the two original recipients. Subject is capped at 300 characters, body at 2,000,000.
 - A view-only user clicking Preview & Send Email sees "You have view access. Sending email needs edit access."
 - The old comment that Cc "silently drops on this licensee" was about the Outlook deeplink; Graph `sendMail` handles Cc and Bcc normally.
+
+## Stage 14: email attachments (Report step, Preview email)
+
+Ported from the Cubework IT page's Preview Email popup. A new strip between the recipients and the body:
+
+- **Attach files**: pick your own files (shown as chips with size and a remove button).
+- **Send with**: two switches, **Attach HTML report** (the generated Report, as Download HTML gives) and **Attach Excel report** (the day's workbook, built on Submit, the same one as Export to Excel). **Both are ON by default**, as on the Cubework IT page; a switch is disabled when there is nothing to attach (no generated report / no entries). The switches are remembered until the page reloads; picked files are forgotten when the popup closes.
+- Everything goes out as real file attachments (Graph `fileAttachment`).
+- **Limits: 10 files and 3 MB in all** (CWAPP allows 20 MB). The send is one Graph `sendMail` request from the shared Microsoft sign-in, which only has Mail.Send; larger files would need draft/upload-session permission (Mail.ReadWrite) and a new consent. Program and script types (.exe, .bat, .cmd, .com, .scr, .msi, .js, .jse, .vbs, .vbe, .wsf, .ps1, .jar, .dll, .lnk, .reg) are refused. Images are attached, not embedded in the body (CWAPP embeds them).
+- The page checks the limits while picking and again after the reports are built; the server repeats every check (count, total size, file name, type) and replaces unsafe characters in the name and an odd content type. A page that sends no `attachments` works as before.
+- An Excel export made for the email uses the next `V1.n` file tag, like a normal export.

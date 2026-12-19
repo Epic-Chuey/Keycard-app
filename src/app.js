@@ -7902,10 +7902,134 @@ standupEmailRecipientsEl?.addEventListener("drop", (e) => {
   renderStandupRecipients();
 });
 
+// ---- Email attachments (2026-12-18, Stage 14, ported from the Cubework IT page's Preview Email popup) ----
+// "Attach files" adds your own files; "Send with" switches attach the Report as HTML and the day's Excel workbook (both on by default, as on
+// the Cubework IT page; the HTML one needs a generated report, the Excel one needs entries). Everything goes out as real attachments.
+// Limits: 10 files and 3 MB in all (the server sends one request from the shared Microsoft sign-in; CWAPP's 20 MB needs a different send
+// path). Program and script file types are refused. Chosen files are forgotten when the popup closes; the two switches are kept.
+const STANDUP_EMAIL_ATTACH_MAX_FILES = 10;
+const STANDUP_EMAIL_ATTACH_MAX_BYTES = 3 * 1000 * 1000;
+const STANDUP_EMAIL_BLOCKED_EXT = /\.(exe|bat|cmd|com|scr|msi|js|jse|vbs|vbe|wsf|ps1|jar|dll|lnk|reg)$/i;
+let standupEmailAttachFiles = [];
+let standupEmailAttachReports = { html: true, excel: true };
+const standupEmailAttachBoxEl = document.getElementById("standupEmailAttachBox");
+const standupEmailAttachInputEl = document.getElementById("standupEmailAttachInput");
+const standupEmailAttachSwitchesEl = document.getElementById("standupEmailAttachSwitches");
+const standupEmailAttachChipsEl = document.getElementById("standupEmailAttachChips");
+const standupEmailAttachMsgEl = document.getElementById("standupEmailAttachMsg");
+
+function standupFormatBytes(n) {
+  return n >= 1000 * 1000 ? `${(n / 1000 / 1000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`;
+}
+function standupEmailReportAvailability() {
+  return {
+    html: Boolean(standupReportHtml),
+    excel: standupReportItems().some((i) => (i.text || "").trim()),
+  };
+}
+// Adds picked files; returns the reasons for any that were refused.
+function standupAddAttachFiles(fileList) {
+  const refused = [];
+  for (const f of Array.from(fileList || [])) {
+    if (STANDUP_EMAIL_BLOCKED_EXT.test(f.name)) refused.push(`${f.name} (program and script files are not allowed)`);
+    else if (!f.size) refused.push(`${f.name} (empty)`);
+    else if (standupEmailAttachFiles.some((x) => x.name === f.name && x.size === f.size)) continue;
+    else if (standupEmailAttachFiles.length >= STANDUP_EMAIL_ATTACH_MAX_FILES) refused.push(`${f.name} (at most ${STANDUP_EMAIL_ATTACH_MAX_FILES} files)`);
+    else if (standupEmailAttachFiles.reduce((n, x) => n + x.size, 0) + f.size > STANDUP_EMAIL_ATTACH_MAX_BYTES) refused.push(`${f.name} (over ${standupFormatBytes(STANDUP_EMAIL_ATTACH_MAX_BYTES)} in all)`);
+    else standupEmailAttachFiles.push(f);
+  }
+  return refused;
+}
+function renderStandupAttachments() {
+  const avail = standupEmailReportAvailability();
+  if (standupEmailAttachSwitchesEl) {
+    standupEmailAttachSwitchesEl.innerHTML = [
+      ["html", "Attach HTML report", avail.html ? "" : " (generate the report first)"],
+      ["excel", "Attach Excel report", avail.excel ? "" : " (no entries yet)"],
+    ]
+      .map(([k, label, note]) => {
+        const on = standupEmailAttachReports[k] && avail[k];
+        return `<button type="button" class="standup-attach-switch" data-report="${k}" role="switch" aria-checked="${on}" ${avail[k] ? "" : "disabled"} style="font-size:12px; padding:3px 10px; border-radius:6px; border:1px solid ${on ? "#34ac38" : "#38383c"}; background:${on ? "#34ac38" : "#19191b"}; color:${on ? "#fff" : "#a6a6ad"}; cursor:${avail[k] ? "pointer" : "not-allowed"};">${on ? "✓ " : ""}${label}${note} · ${on ? "ON" : "OFF"}</button>`;
+      })
+      .join("");
+  }
+  if (standupEmailAttachChipsEl) {
+    const total = standupEmailAttachFiles.reduce((n, x) => n + x.size, 0);
+    standupEmailAttachChipsEl.innerHTML =
+      standupEmailAttachFiles
+        .map(
+          (f, i) =>
+            `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 4px 2px 8px; border-radius:9999px; background:#2a3a55; border:1px solid #3b82f6; color:#e0e7ff; font-size:12px;">📎 ${escapeHtml(f.name)} <span style="color:#a6a6ad;">${standupFormatBytes(f.size)}</span><button type="button" class="standup-attach-remove" data-index="${i}" title="Remove ${escapeHtml(f.name)}" style="border:0; background:transparent; color:#e0e7ff; cursor:pointer; padding:0 4px;">×</button></span>`
+        )
+        .join("") +
+      (standupEmailAttachFiles.length ? `<span class="standup-subtle" style="font-size:11px;">${standupFormatBytes(total)} of ${standupFormatBytes(STANDUP_EMAIL_ATTACH_MAX_BYTES)}</span>` : "");
+  }
+}
+standupEmailAttachInputEl?.addEventListener("change", () => {
+  const refused = standupAddAttachFiles(standupEmailAttachInputEl.files);
+  standupEmailAttachInputEl.value = "";
+  if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = refused.length ? `Not attached: ${refused.join("; ")}.` : "";
+  renderStandupAttachments();
+});
+standupEmailAttachBoxEl?.addEventListener("click", (e) => {
+  const sw = e.target.closest?.(".standup-attach-switch");
+  if (sw && !sw.disabled) {
+    standupEmailAttachReports[sw.dataset.report] = !standupEmailAttachReports[sw.dataset.report];
+    renderStandupAttachments();
+    return;
+  }
+  const rm = e.target.closest?.(".standup-attach-remove");
+  if (rm) {
+    standupEmailAttachFiles.splice(Number(rm.dataset.index), 1);
+    if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "";
+    renderStandupAttachments();
+  }
+});
+function standupBytesToBase64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let bin = "";
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+// Everything Submit attaches: the picked files, then (when on and available) the HTML report and the Excel workbook, built now.
+// Throws an Error with a plain message when it cannot be sent (over the limits, or a report that could not be built).
+async function standupBuildEmailAttachments() {
+  const out = [];
+  let bytes = 0;
+  const push = (name, contentType, u8) => {
+    bytes += u8.length;
+    out.push({ name, contentType: contentType || "application/octet-stream", contentBase64: standupBytesToBase64(u8) });
+  };
+  for (const f of standupEmailAttachFiles) push(f.name, f.type, new Uint8Array(await f.arrayBuffer()));
+  const avail = standupEmailReportAvailability();
+  const date = standupTargetDate() || new Date().toISOString().slice(0, 10);
+  if (standupEmailAttachReports.html && avail.html) {
+    standupRefreshReportIfGenerated();
+    push(`${standupReportFilename()}.html`, "text/html", new TextEncoder().encode(standupReportHtml));
+  }
+  if (standupEmailAttachReports.excel && avail.excel) {
+    const wb = await buildStandupExcelWorkbook(date, standupReportItems(), standupSummaryIntroText);
+    if (!wb) throw new Error("The Excel report could not be built. Turn it off to send without it.");
+    push(`Cubework_Standup_${date}_${nextStandupExportFileTag(date)}.xlsx`, STANDUP_XL_TYPE, new Uint8Array(await wb.xlsx.writeBuffer()));
+  }
+  const message =
+    out.length > STANDUP_EMAIL_ATTACH_MAX_FILES
+      ? `Too many attachments (${out.length}; at most ${STANDUP_EMAIL_ATTACH_MAX_FILES}). Remove some, or turn a report off.`
+      : bytes > STANDUP_EMAIL_ATTACH_MAX_BYTES
+        ? `The attachments are ${standupFormatBytes(bytes)}, over the ${standupFormatBytes(STANDUP_EMAIL_ATTACH_MAX_BYTES)} limit. Remove a file, or turn a report off.`
+        : "";
+  if (message) {
+    if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = message;
+    throw new Error(message);
+  }
+  return out;
+}
+
 let standupPendingCaliIssuesEmail = null;
 
 function closeStandupEmailPreview() {
   standupPendingCaliIssuesEmail = null;
+  standupEmailAttachFiles = []; // picked files are forgotten with the popup
   if (standupEmailPreviewModalEl) standupEmailPreviewModalEl.style.display = "none";
   standupResetEmailFormatMode();
 }
@@ -7985,6 +8109,9 @@ standupEmailOpenBtn?.addEventListener("click", async (e) => {
     standupResetEmailFormatMode();
     if (standupEmailRecipientsMsgEl) standupEmailRecipientsMsgEl.textContent = "";
     renderStandupRecipients();
+    standupEmailAttachFiles = [];
+    if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "";
+    renderStandupAttachments();
     if (standupEmailPreviewSubjectEl) standupEmailPreviewSubjectEl.textContent = standupPendingCaliIssuesEmail.subject;
     if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.innerHTML = html;
     if (standupEmailPreviewModalEl) standupEmailPreviewModalEl.style.display = "flex";
@@ -8031,7 +8158,10 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
   standupEmailPreviewSendBtn.textContent = "Sending…";
   if (standupReportStatusEl) standupReportStatusEl.textContent = "Sending…";
   try {
-    await sendStandupCaliIssuesEmailFn({ ...outgoing, to: rcpt.to, cc: rcpt.cc, bcc: rcpt.bcc });
+    if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "Preparing attachments…";
+    const attachments = await standupBuildEmailAttachments();
+    if (standupEmailAttachMsgEl) standupEmailAttachMsgEl.textContent = "";
+    await sendStandupCaliIssuesEmailFn({ ...outgoing, to: rcpt.to, cc: rcpt.cc, bcc: rcpt.bcc, attachments });
     closeStandupEmailPreview();
     if (standupReportStatusEl) standupReportStatusEl.textContent = "Sending… saving…";
     try {
@@ -8043,6 +8173,7 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
     }
   } catch (err) {
     console.error(err);
+    if (standupEmailAttachMsgEl?.textContent.startsWith("Preparing")) standupEmailAttachMsgEl.textContent = err?.message || "Could not prepare the attachments.";
     // Left open (not closed) on a send failure - the modal already shows
     // exactly what Huy tried to send, so it's the one place to retry Send
     // from without rebuilding the preview via the main button all over again.

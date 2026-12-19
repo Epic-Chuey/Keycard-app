@@ -7120,6 +7120,16 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
       <input type="color" id="standupEmailFmtColor" title="Text color" value="#0f172a" style="width:30px; height:28px; padding:0; border:1px solid #38383c; border-radius:4px;">
       <span style="font-size:11px; color:#a6a6ad;">Select text, then apply a style.</span>
     </div>
+    <!-- (Stage 14) Attachments: your own files plus the HTML / Excel report switches; drawn by renderStandupAttachments() in app.js. -->
+    <div id="standupEmailAttachBox" style="display:flex; flex-direction:column; gap:6px; padding:8px 10px; border:1px solid #38383c; border-radius:8px; background:#19191b; font-size:12px; color:#f4f4f5;">
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <label style="cursor:pointer; font-size:12px; padding:3px 10px; border-radius:6px; border:1px solid #38383c; background:#232326; color:#f4f4f5;">📎 Attach files<input type="file" id="standupEmailAttachInput" multiple style="display:none;" /></label>
+        <span style="color:#a6a6ad;">Send with:</span>
+        <span id="standupEmailAttachSwitches" style="display:inline-flex; flex-wrap:wrap; gap:6px;"></span>
+      </div>
+      <div id="standupEmailAttachChips" style="display:flex; flex-wrap:wrap; gap:4px; align-items:center;"></div>
+      <div id="standupEmailAttachMsg" style="color:#fca5a5;"></div>
+    </div>
     <div id="standupEmailPreviewBody" style="flex:1; overflow-y:auto; border:1px solid #38383c; border-radius:8px; padding:14px 16px; background:#ffffff; color:#0f172a;"></div>
     <div class="toggles-row" style="justify-content:flex-end; gap:8px;">
       <button type="button" class="secondary" id="standupEmailPreviewFormatBtn">Format</button>
