@@ -410,3 +410,12 @@ The line above the Saved search results now reads, for example, "3 entries in 2 
 - A day that matches only through its summary intro text counts 0 entries, so the line can read "0 entries in 1 day".
 - Keycard still shows whole days while searching (CWAPP trims each day to its matching entries). Not changed.
 - Page-only. Code: `standupSearchCountText` and `standupSearchSaves` in `src/app.js`.
+
+## Stage 25 - Timeline and weekday-badge day header (2026-12-19)
+
+The Saved list now looks like CWAPP's timeline: a vertical line runs down the left, each saved day hangs off it with a green-ringed dot, and the day header shows a dark weekday badge (FRI, THU, ...) before the date, inside the chevron button.
+
+- The weekday comes from the saved date at local midnight (`standupSaveWeekday`); an invalid date shows no badge.
+- Page-only, cosmetic. Code: `renderStandupSavedList` in `src/app.js` wraps the rows in `.standup-saved-timeline`; each row gets a `.standup-save-dot`. Search results use the same layout, with the count line above the timeline.
+- The dot position is tuned for the 2px line and the row's 1px border (left -31px); change it together with them.
+- Saved-step comparison with CWAPP: all items from the 2026-12-19 comparison are now done.

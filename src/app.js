@@ -8918,6 +8918,11 @@ function standupUpdateExportAllState() {
 // collapsed across list refreshes until you open it again. A typed search
 // always shows days open, as in CWAPP.
 const standupSavedCollapsedIds = new Set();
+// (Stage 25) Short weekday for the day badge ("THU"); "" when the date is not a real YYYY-MM-DD.
+function standupSaveWeekday(dateStr) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { weekday: "short" });
+}
 function standupSaveSyncChevron(row) {
   const previewEl = row.querySelector(".standup-save-preview");
   const chev = row.querySelector(".standup-save-chevron");
@@ -8981,10 +8986,13 @@ async function renderStandupSavedList() {
       if (save.savedBy) meta.push(`by ${save.savedBy}`);
       const collapsed = !searchResults && standupSavedCollapsedIds.has(save.id);
       const previewHtml = collapsed ? "" : await buildStandupSavePreviewHtml(save, issueRegions);
-      return `<div class="standup-save-row" data-id="${save.id}" style="padding:10px 12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; background:var(--surface);">
+      const weekday = standupSaveWeekday(save.date);
+      const weekdayBadge = weekday ? `<span class="standup-save-weekday" style="background:#0b2e48; color:#fff; border-radius:5px; padding:2px 7px; font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;">${escapeHtml(weekday)}</span>` : "";
+      return `<div class="standup-save-row" data-id="${save.id}" style="position:relative; padding:10px 12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; background:var(--surface);">
+        <span aria-hidden="true" class="standup-save-dot" style="position:absolute; left:-31px; top:16px; width:10px; height:10px; box-sizing:border-box; border-radius:50%; border:2px solid var(--cw-primary, #38d430); background:var(--body-bg, #1b1b1d);"></span>
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <button type="button" class="standup-save-chevron" aria-expanded="${collapsed ? "false" : "true"}" title="Show or hide this day" style="display:flex; align-items:center; gap:6px; background:none; border:0; padding:0; cursor:pointer; font-weight:600; font-size:14px; color:var(--text);"><span class="standup-save-chevron-mark" aria-hidden="true" style="display:inline-block; width:14px;">${collapsed ? "▸" : "▾"}</span>${escapeHtml(mmddyyyy)}</button>
+            <button type="button" class="standup-save-chevron" aria-expanded="${collapsed ? "false" : "true"}" title="Show or hide this day" style="display:flex; align-items:center; gap:6px; background:none; border:0; padding:0; cursor:pointer; font-weight:600; font-size:14px; color:var(--text);"><span class="standup-save-chevron-mark" aria-hidden="true" style="display:inline-block; width:14px;">${collapsed ? "▸" : "▾"}</span>${weekdayBadge}<span>${escapeHtml(mmddyyyy)}</span></button>
             <div style="font-size:12px; color:var(--text); margin-left:20px;">${escapeHtml(meta.join(" — "))}</div>
           </div>
           <div style="display:flex; gap:8px;">
@@ -9004,7 +9012,9 @@ async function renderStandupSavedList() {
   const searchNote = searchResults
     ? `<p class="standup-saved-count" style="font-size:12px; color:var(--muted); margin:0 0 8px;">${standupSearchCountText(searchResults)} match "${escapeHtml(searchQuery)}", best match first.</p>`
     : "";
-  if (!standupSetHtml(standupSavedListEl, searchNote + rowsHtml.join(""))) return;
+  // (Stage 25) A vertical timeline line down the left; each day hangs off it with a dot.
+  const timelineHtml = `<div class="standup-saved-timeline" style="border-left:2px solid var(--border); padding-left:24px; margin-left:6px;">${rowsHtml.join("")}</div>`;
+  if (!standupSetHtml(standupSavedListEl, searchNote + timelineHtml)) return;
   // Location-candidates prompts need each row's own <div> in the DOM first
   // (just built above) - same prompt the old "View report" click handler
   // used to populate on open, now populated for every already-expanded row.
