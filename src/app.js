@@ -5914,11 +5914,10 @@ function standupSearchSaves(saves, query) {
     const day = [standupDateToMMDDYYYY(save.date), save.date || ""];
     const dayScore = standupSearchScore(tokens, [...day, save.summaryIntroText || ""]);
     let best = 0;
+    let matched = 0; // (Stage 24) entries of this day that match, for the "N entries in M days" line
     for (const item of Array.isArray(save.items) ? save.items : []) {
       const keys = Array.isArray(item.tags) && item.tags.length ? item.tags : item.tag ? [item.tag] : [];
-      best = Math.max(
-        best,
-        standupSearchScore(tokens, [
+      const itemScore = standupSearchScore(tokens, [
           item.text,
           item.subject,
           item.threadSummary,
@@ -5928,12 +5927,20 @@ function standupSearchSaves(saves, query) {
           effectiveEntryLocation(item) || "",
           ...keys.map((k) => labelOf.get(k) || k),
           ...day,
-        ])
-      );
+        ]);
+      if (itemScore) matched++;
+      best = Math.max(best, itemScore);
     }
-    if (best || dayScore) results.push({ save, score: Math.max(best, dayScore) });
+    if (best || dayScore) results.push({ save, score: Math.max(best, dayScore), matched });
   }
   return results.sort((a, b) => b.score - a.score || String(b.save.date || "").localeCompare(String(a.save.date || "")));
+}
+
+// (Stage 24) "N entries in M days" for the search results line (CWAPP's saved.searchResults), with singular forms.
+function standupSearchCountText(results) {
+  const entries = results.reduce((n, r) => n + (r.matched || 0), 0);
+  const days = results.length;
+  return `${entries} ${entries === 1 ? "entry" : "entries"} in ${days} ${days === 1 ? "day" : "days"}`;
 }
 
 let standupSavedSearchTimer = null;
@@ -8995,7 +9002,7 @@ async function renderStandupSavedList() {
   // Identical HTML = the DOM (and the location-candidates prompts already
   // populated into it below) is still correct - leave it alone.
   const searchNote = searchResults
-    ? `<p style="font-size:12px; color:var(--muted); margin:0 0 8px;">${savesToRender.length} saved day${savesToRender.length === 1 ? "" : "s"} match "${escapeHtml(searchQuery)}", best match first.</p>`
+    ? `<p class="standup-saved-count" style="font-size:12px; color:var(--muted); margin:0 0 8px;">${standupSearchCountText(searchResults)} match "${escapeHtml(searchQuery)}", best match first.</p>`
     : "";
   if (!standupSetHtml(standupSavedListEl, searchNote + rowsHtml.join(""))) return;
   // Location-candidates prompts need each row's own <div> in the DOM first

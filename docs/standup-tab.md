@@ -401,3 +401,12 @@ Each saved day's header now starts with a chevron and the date as one button (â–
 - A day you collapse stays collapsed when the list refreshes (for example after a save or a new snapshot) until you open it again. Collapsed days are not built, which also saves work. A typed search always shows days open.
 - Reopening rebuilds the day from the saved data, so unsaved edits in a day's entries editor are lost when it is collapsed (same as "Hide report" before).
 - Page-only. Code: `standupSavedCollapsedIds`, `standupSaveSyncChevron` in `src/app.js`; the click handler for `.standup-save-chevron` shares the `.standup-save-view` branch. The Daily To-Do saved list is not changed.
+
+## Stage 24 - "N entries in M days" search count (2026-12-19)
+
+The line above the Saved search results now reads, for example, "3 entries in 2 days match "badge", best match first." (CWAPP: "{entries} entries in {days} days"), with singular forms ("1 entry in 1 day").
+
+- The entry count is the number of entries that match the search, summed over the matching days. `standupSearchSaves` now also returns `matched` per day. An entry counts when its own fields match (text, subject, summaries, requester, ticket, location, tag labels) or when the day's date matches, so searching a date counts that day's entries.
+- A day that matches only through its summary intro text counts 0 entries, so the line can read "0 entries in 1 day".
+- Keycard still shows whole days while searching (CWAPP trims each day to its matching entries). Not changed.
+- Page-only. Code: `standupSearchCountText` and `standupSearchSaves` in `src/app.js`.
