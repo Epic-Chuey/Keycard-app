@@ -392,3 +392,12 @@ Deleting a saved day no longer uses the browser's `confirm()`. A dialog titled "
 - While the delete runs the row button shows "Deleting…". On success a line above the list says "Deleted the saved standup for MM/DD/YYYY." and fades after 6 seconds. On failure a red "Could not delete: ..." line shows and the row's button comes back (it was a browser alert before).
 - Page-only. Code: `standupConfirmDelete`, `standupShowDeleteMsg` in `src/app.js`; markup `#standupDeleteModal` and `#standupSavedDeleteMsg` in `public/index.html`.
 - The Daily To-Do saved-day delete (a separate list) still uses `confirm()`.
+
+## Stage 23 - Per-day chevron collapse (2026-12-19)
+
+Each saved day's header now starts with a chevron and the date as one button (▾ open, ▸ collapsed, with `aria-expanded`), as in CWAPP. Clicking it opens or closes that day.
+
+- It does the same as the existing "Hide report" / "View report" button, and the two stay in step. "Collapse all" flips every chevron too.
+- A day you collapse stays collapsed when the list refreshes (for example after a save or a new snapshot) until you open it again. Collapsed days are not built, which also saves work. A typed search always shows days open.
+- Reopening rebuilds the day from the saved data, so unsaved edits in a day's entries editor are lost when it is collapsed (same as "Hide report" before).
+- Page-only. Code: `standupSavedCollapsedIds`, `standupSaveSyncChevron` in `src/app.js`; the click handler for `.standup-save-chevron` shares the `.standup-save-view` branch. The Daily To-Do saved list is not changed.

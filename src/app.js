@@ -7637,6 +7637,8 @@ standupSavedCollapseAllBtn?.addEventListener("click", () => {
       previewEl.innerHTML = "";
     }
     if (toggleBtn) toggleBtn.textContent = "View report";
+    if (row.dataset.id) standupSavedCollapsedIds.add(row.dataset.id);
+    standupSaveSyncChevron(row);
   });
 });
 
@@ -8904,6 +8906,21 @@ function standupUpdateExportAllState() {
   standupExportAllBtn.title = none ? "Nothing saved yet" : "Export every saved day to one Excel workbook";
 }
 
+// ---- Per-day chevron collapse (2026-12-19, Stage 23) ----
+// A day collapsed with its chevron (or "Hide report" / "Collapse all") stays
+// collapsed across list refreshes until you open it again. A typed search
+// always shows days open, as in CWAPP.
+const standupSavedCollapsedIds = new Set();
+function standupSaveSyncChevron(row) {
+  const previewEl = row.querySelector(".standup-save-preview");
+  const chev = row.querySelector(".standup-save-chevron");
+  if (!previewEl || !chev) return;
+  const open = previewEl.style.display !== "none";
+  chev.setAttribute("aria-expanded", open ? "true" : "false");
+  const mark = chev.querySelector(".standup-save-chevron-mark");
+  if (mark) mark.textContent = open ? "▾" : "▸";
+}
+
 async function renderStandupSavedList() {
   standupUpdateExportAllState();
   if (!standupSavedListEl) return;
@@ -8955,22 +8972,23 @@ async function renderStandupSavedList() {
       const meta = [`${count} task${count === 1 ? "" : "s"}`];
       if (savedAt) meta.push(`saved ${savedAt}`);
       if (save.savedBy) meta.push(`by ${save.savedBy}`);
-      const previewHtml = await buildStandupSavePreviewHtml(save, issueRegions);
+      const collapsed = !searchResults && standupSavedCollapsedIds.has(save.id);
+      const previewHtml = collapsed ? "" : await buildStandupSavePreviewHtml(save, issueRegions);
       return `<div class="standup-save-row" data-id="${save.id}" style="padding:10px 12px; border:1px solid var(--border); border-radius:8px; margin-bottom:8px; background:var(--surface);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <div>
-            <div style="font-weight:600; font-size:14px; color:var(--text);">${escapeHtml(mmddyyyy)}</div>
-            <div style="font-size:12px; color:var(--text);">${escapeHtml(meta.join(" — "))}</div>
+            <button type="button" class="standup-save-chevron" aria-expanded="${collapsed ? "false" : "true"}" title="Show or hide this day" style="display:flex; align-items:center; gap:6px; background:none; border:0; padding:0; cursor:pointer; font-weight:600; font-size:14px; color:var(--text);"><span class="standup-save-chevron-mark" aria-hidden="true" style="display:inline-block; width:14px;">${collapsed ? "▸" : "▾"}</span>${escapeHtml(mmddyyyy)}</button>
+            <div style="font-size:12px; color:var(--text); margin-left:20px;">${escapeHtml(meta.join(" — "))}</div>
           </div>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="standup-save-view secondary" style="font-size:12px; padding:5px 10px;">Hide report</button>
+            <button type="button" class="standup-save-view secondary" style="font-size:12px; padding:5px 10px;">${collapsed ? "View report" : "Hide report"}</button>
             <button type="button" class="standup-save-export-summary secondary" style="font-size:12px; padding:5px 10px;">Export Summary for Kuan Goh</button>
             ${canEdit() ? '<button type="button" class="standup-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Checklist</button>' : ""}
             <button type="button" class="standup-save-export secondary" style="font-size:12px; padding:5px 10px;">Export to Excel</button>
             ${canEdit() ? `<button type="button" class="standup-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>` : ""}
           </div>
         </div>
-        <div class="standup-save-preview" style="display:block; margin-top:10px;">${previewHtml}</div>
+        <div class="standup-save-preview" style="display:${collapsed ? "none" : "block"}; margin-top:10px;">${previewHtml}</div>
       </div>`;
     })
   );
@@ -9195,24 +9213,29 @@ standupSavedListEl?.addEventListener("click", async (e) => {
   const save = allStandupSaves.find((s) => s.id === row.dataset.id);
   if (!save) return;
 
-  if (e.target.closest(".standup-save-view")) {
+  if (e.target.closest(".standup-save-view, .standup-save-chevron")) {
     // Rows render already expanded (see renderStandupSavedList's 2026-08-18
     // comment) - this button is now just a manual collapse/reopen toggle,
     // its label tracking state instead of always reading "View report".
-    const toggleBtn = e.target.closest(".standup-save-view");
+    // (Stage 23) The chevron + date and the "Hide report" button do the same thing.
+    const toggleBtn = row.querySelector(".standup-save-view");
     const previewEl = row.querySelector(".standup-save-preview");
     if (!previewEl) return;
     const isOpen = previewEl.style.display !== "none";
     if (isOpen) {
       previewEl.style.display = "none";
       previewEl.innerHTML = "";
-      toggleBtn.textContent = "View report";
+      if (toggleBtn) toggleBtn.textContent = "View report";
+      standupSavedCollapsedIds.add(save.id);
+      standupSaveSyncChevron(row);
       return;
     }
     previewEl.style.display = "block";
+    standupSavedCollapsedIds.delete(save.id);
+    standupSaveSyncChevron(row);
     previewEl.innerHTML = await buildStandupSavePreviewHtml(save);
     standupRenderSaveLocationCandidates(row, save);
-    toggleBtn.textContent = "Hide report";
+    if (toggleBtn) toggleBtn.textContent = "Hide report";
     return;
   }
 
