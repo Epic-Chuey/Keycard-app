@@ -258,3 +258,7 @@ Ported from the Cubework IT page (`standup-row.tsx`, `standup-learn.ts`). Changi
 - The prompt only appears for users with the edit role, when the subject has at least 2 meaningful words, at least one real category is picked, and the choice differs from what the app chose (or last remembered) for that row.
 - The bar is screen state only (`item.learnPrompt`), never saved. A save failure shows "Could not save the rule" and the row keeps its categories.
 - Applying a rule to similar rows marks them "learned", so the existing 🎓 badge shows, and a later correction of one of them updates the rule by its pattern.
+
+## Stage 9: type-and-Enter task box (Pull step)
+
+Ported from the Cubework IT page. A text box next to **+ Add task** (`#standupAddTaskInput`, max 500 characters): type a task and press Enter (or click **+ Add task**) to add it as an included row with that text, category "Other". The box clears and keeps focus so several tasks can be typed in a row. With the box empty, **+ Add task** still adds a blank row to fill in, as before. Enter during IME composition is ignored.

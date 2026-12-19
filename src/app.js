@@ -700,6 +700,7 @@ const standupPullBtn = document.getElementById("standupPullBtn");
 const standupPullAllBtn = document.getElementById("standupPullAllBtn");
 const standupPullStatusEl = document.getElementById("standupPullStatus");
 const standupAddTaskBtn = document.getElementById("standupAddTaskBtn");
+const standupAddTaskInput = document.getElementById("standupAddTaskInput");
 // 2026-09-14: the only thing that groups the checklist by category now -
 // see the "no automatic sort" rewrite of renderStandupChecklist below.
 const standupSortAllBtn = document.getElementById("standupSortAllBtn");
@@ -4072,10 +4073,13 @@ standupChecklistListEl?.addEventListener("click", (e) => {
   renderStandupChecklist();
 });
 
-standupAddTaskBtn?.addEventListener("click", () => {
+// (Stage 9) Typing a task in #standupAddTaskInput and pressing Enter (or "+ Add task") adds it with that text, as on the Cubework IT page;
+// with the box empty, "+ Add task" still adds a blank row to fill in, as before.
+function standupAddManualTask() {
+  const typed = (standupAddTaskInput?.value || "").trim().slice(0, 500);
   standupChecklistItems.push({
     id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    text: "",
+    text: typed,
     tag: "other",
     tags: ["other"],
     included: true,
@@ -4090,8 +4094,21 @@ standupAddTaskBtn?.addEventListener("click", () => {
     conversationMessages: [],
   });
   renderStandupChecklist();
+  if (typed) {
+    // Keep typing the next one: clear the box, leave focus there.
+    standupAddTaskInput.value = "";
+    standupAddTaskInput.focus();
+    return;
+  }
   const textInputs = standupChecklistListEl?.querySelectorAll(".standup-task-text");
   textInputs?.[textInputs.length - 1]?.focus();
+}
+standupAddTaskBtn?.addEventListener("click", standupAddManualTask);
+standupAddTaskInput?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    if ((standupAddTaskInput.value || "").trim()) standupAddManualTask();
+  }
 });
 
 // "Sort All" (2026-09-14) - the only place standupChecklistItems itself gets

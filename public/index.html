@@ -1205,6 +1205,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
         </details>
         <div class="standup-card">
           <div class="standup-toolbar-row" style="margin-bottom:12px;">
+            <input type="text" id="standupAddTaskInput" maxlength="500" placeholder="Add a task by hand - type it and press Enter" aria-label="Add a task by hand" style="flex:1; min-width:200px; max-width:420px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px; box-sizing:border-box;" />
             <button id="standupAddTaskBtn" class="secondary">+ Add task</button>
             <!-- 2026-09-14: sorting is no longer automatic (see
                  renderStandupChecklist in app.js) - selecting/deselecting a
