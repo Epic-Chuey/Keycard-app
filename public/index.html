@@ -7099,8 +7099,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
      so what Huy sees here is exactly what Kuan/Huy receive - not a
      re-rendering of it. -->
 <div id="standupEmailPreviewModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.85); z-index:1500; align-items:center; justify-content:center;">
-  <div style="background:#232326; border-radius:10px; padding:20px; max-width:760px; width:94vw; max-height:90vh; display:flex; flex-direction:column; gap:12px;">
-    <h3 style="margin:0; font-size:16px; color:#f4f4f5;">Preview email</h3>
+  <div id="standupEmailPreviewPanel" style="background:#232326; border-radius:10px; padding:20px; max-width:760px; width:94vw; max-height:90vh; display:flex; flex-direction:column; gap:12px; box-sizing:border-box;">
+    <!-- (Stage 20) Drag this header to move the popup; the button on the right toggles full screen (see standupEmailPanel* in app.js). -->
+    <div id="standupEmailPreviewHeader" title="Drag to move" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:move; user-select:none; touch-action:none;">
+      <h3 style="margin:0; font-size:16px; color:#f4f4f5;">Preview email</h3>
+      <button type="button" class="secondary" id="standupEmailFullScreenBtn" title="Full screen" aria-label="Full screen" style="cursor:pointer; min-width:30px; height:26px; padding:0 8px; font-size:14px; line-height:1;">⛶</button>
+    </div>
     <div style="font-size:13px; color:#a6a6ad; line-height:1.6;">
       <!-- (Stage 13) Editable To / Cc / Bcc chips, drawn by renderStandupRecipients() in app.js. -->
       <div id="standupEmailRecipients" style="display:flex; flex-direction:column; gap:6px; margin-bottom:4px;"></div>

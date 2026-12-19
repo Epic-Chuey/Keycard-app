@@ -359,3 +359,9 @@ Ported from the Cubework IT page's email preview ribbon. Turning **Format** on i
 Buttons keep the text selection (mousedown is cancelled); drop-downs and boxes put the cursor back where it was before acting. The ribbon is built by `standupRibbonBuild()` the first time Format is turned on; it resets (group, zoom, notes) when the popup closes. The old element ids for font, size and color are kept. Submit still sends the edited body when Format was used.
 
 Differences from CWAPP: **no Insert picture** (a pasted picture becomes a data: URL that Outlook does not display; sending it properly would need inline attachments), a find match that spans two formatting runs is not found, and keycard's ribbon uses text/emoji icons rather than an icon set. Fixed while porting: adding a column to a table now creates a header cell in the header row (CWAPP's version made a plain cell that kept the header look).
+
+## Stage 20: draggable / full-screen email popup
+
+Ported from the Cubework IT page's email preview. The popup header (the "Preview email" title row) is now a drag handle: press and drag to move the popup anywhere, kept at least half on screen. A **⛶** button on the right of the header toggles **full screen**: the popup fills the window (no rounded corners, the email body grows to use the room, no dragging) and the button becomes 🗗 to go back. **Escape** leaves full screen first, and only then does anything else.
+
+A popup that opens (or closes) is always centered and not full screen, so a previous position or size never carries over. Pressing the button, or anything inside the header that is a control, does not start a drag. Recipients, the ribbon, attachments, the Download / Excel / Save row and Submit are unchanged; they just have more room in full screen. Full screen sizes to the page's popup layer rather than the screen units, so it also fits when a browser's own toolbar changes the window height.

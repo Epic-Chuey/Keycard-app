@@ -8074,6 +8074,78 @@ async function standupBuildEmailAttachments() {
   return out;
 }
 
+// ---- Draggable / full-screen popup (2026-12-19, Stage 20, ported from the Cubework IT page's email preview) ----
+// Drag the header to move the popup (kept at least partly on screen); the button on the header's right toggles full screen, in which
+// the popup fills the window and cannot be dragged. Escape leaves full screen before it does anything else. A freshly opened popup
+// is always centered and not full screen.
+const standupEmailPanelEl = document.getElementById("standupEmailPreviewPanel");
+const standupEmailHeaderEl = document.getElementById("standupEmailPreviewHeader");
+const standupEmailFullScreenBtn = document.getElementById("standupEmailFullScreenBtn");
+let standupEmailPanelFull = false;
+let standupEmailPanelOffset = { x: 0, y: 0 };
+let standupEmailPanelDrag = null;
+
+function standupEmailPanelApply() {
+  if (!standupEmailPanelEl) return;
+  if (standupEmailPanelFull) {
+    Object.assign(standupEmailPanelEl.style, { width: "100%", maxWidth: "none", height: "100%", maxHeight: "none", borderRadius: "0", transform: "none" });
+  } else {
+    Object.assign(standupEmailPanelEl.style, { width: "94vw", maxWidth: "760px", height: "", maxHeight: "90vh", borderRadius: "10px", transform: `translate(${standupEmailPanelOffset.x}px, ${standupEmailPanelOffset.y}px)` });
+  }
+  if (standupEmailHeaderEl) standupEmailHeaderEl.style.cursor = standupEmailPanelFull ? "default" : "move";
+  if (standupEmailFullScreenBtn) {
+    const label = standupEmailPanelFull ? "Exit full screen" : "Full screen";
+    standupEmailFullScreenBtn.textContent = standupEmailPanelFull ? "🗗" : "⛶";
+    standupEmailFullScreenBtn.title = label;
+    standupEmailFullScreenBtn.setAttribute("aria-label", label);
+  }
+}
+
+function standupEmailPanelReset() {
+  standupEmailPanelFull = false;
+  standupEmailPanelOffset = { x: 0, y: 0 };
+  standupEmailPanelDrag = null;
+  standupEmailPanelApply();
+}
+
+standupEmailFullScreenBtn?.addEventListener("click", () => {
+  standupEmailPanelFull = !standupEmailPanelFull;
+  standupEmailPanelOffset = { x: 0, y: 0 };
+  standupEmailPanelApply();
+});
+standupEmailHeaderEl?.addEventListener("pointerdown", (e) => {
+  if (standupEmailPanelFull || e.button !== 0 || e.target.closest("button,input,select,a")) return;
+  standupEmailPanelDrag = { px: e.clientX, py: e.clientY, ox: standupEmailPanelOffset.x, oy: standupEmailPanelOffset.y };
+  standupEmailHeaderEl.setPointerCapture?.(e.pointerId);
+});
+standupEmailHeaderEl?.addEventListener("pointermove", (e) => {
+  const d = standupEmailPanelDrag;
+  if (!d) return;
+  const limitX = window.innerWidth / 2;
+  const limitY = window.innerHeight / 2;
+  standupEmailPanelOffset = {
+    x: Math.max(-limitX, Math.min(limitX, d.ox + e.clientX - d.px)),
+    y: Math.max(-limitY, Math.min(limitY, d.oy + e.clientY - d.py)),
+  };
+  standupEmailPanelApply();
+});
+const standupEmailPanelEndDrag = () => {
+  standupEmailPanelDrag = null;
+};
+standupEmailHeaderEl?.addEventListener("pointerup", standupEmailPanelEndDrag);
+standupEmailHeaderEl?.addEventListener("pointercancel", standupEmailPanelEndDrag);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape" && standupEmailPanelFull && standupEmailPreviewModalEl && standupEmailPreviewModalEl.style.display !== "none") {
+      e.stopImmediatePropagation();
+      standupEmailPanelFull = false;
+      standupEmailPanelApply();
+    }
+  },
+  true
+);
+
 let standupPendingCaliIssuesEmail = null;
 
 // (Stage 18, 2026-12-19) Download HTML / Download PDF / Export to Excel / Save inside the email preview. Each button runs the Report
@@ -8107,6 +8179,7 @@ standupEmailToolsRowEl?.addEventListener("click", async (e) => {
 });
 
 function closeStandupEmailPreview() {
+  standupEmailPanelReset();
   if (standupEmailToolsMsgEl) standupEmailToolsMsgEl.textContent = "";
   standupPendingCaliIssuesEmail = null;
   standupEmailAttachFiles = []; // picked files are forgotten with the popup
@@ -8596,6 +8669,7 @@ standupEmailOpenBtn?.addEventListener("click", async (e) => {
     renderStandupAttachments();
     if (standupEmailPreviewSubjectEl) standupEmailPreviewSubjectEl.textContent = standupPendingCaliIssuesEmail.subject;
     if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.innerHTML = html;
+    standupEmailPanelReset();
     if (standupEmailPreviewModalEl) standupEmailPreviewModalEl.style.display = "flex";
     if (standupReportStatusEl) standupReportStatusEl.textContent = "Review the email, then click Send in the preview.";
   } catch (err) {
