@@ -7034,8 +7034,8 @@ function standupApplyTaskColumnSizing(ws, rows, taskKey) {
 // Entry), Section 2 (every entry, included or not, striped), Cali and Outside Cali (the day's entries by location, then the Issue
 // tab's open Active and Pending issues with Status and Ticket) and Categories (counts). Export All: an Overview (one row a day)
 // plus one sheet per category with that category's entries from every day (Date | Entry | Location | Summary).
-// The intro text is not in the workbook (the Cubework IT page does not have it either). items is any array shaped like
-// standupChecklistItems / save.items.
+// Section 1 also keeps keycard's intro text (the editable "Summary for Kuan Goh" lines, or a freshly built one) under the band -
+// the one thing added to the Cubework IT layout. items is any array shaped like standupChecklistItems / save.items.
 const STANDUP_XL_NAVY = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B2E48" } };
 const STANDUP_XL_PALE = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F6F9" } };
 const STANDUP_XL_STRIPE = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF9FAFB" } };
@@ -7086,7 +7086,7 @@ async function standupXlSave(wb, fileName) {
   trackingDownloadBlob(new Blob([buf], { type: STANDUP_XL_TYPE }), fileName);
 }
 
-async function buildStandupExcelWorkbook(dateStr, items) {
+async function buildStandupExcelWorkbook(dateStr, items, introText) {
   await ensureExcelJS();
   const allItems = (items || []).filter((i) => (i.text || "").trim());
   if (!allItems.length) {
@@ -7110,6 +7110,15 @@ async function buildStandupExcelWorkbook(dateStr, items) {
   band.alignment = { vertical: "middle", indent: 1 };
   band.getCell(1).border = { bottom: { style: "thick", color: { argb: "FF34AC38" } } };
   s1.addRow([]);
+  // The intro (the day's edited text when there is one, else a freshly built one), one wrapped line per row across both columns.
+  const intro = typeof introText === "string" && introText.trim() ? introText : buildStandupSummaryIntroText(allItems, "today");
+  for (const line of String(intro || "").split("\n")) {
+    const row = s1.addRow([line]);
+    s1.mergeCells(row.number, 1, row.number, 2);
+    row.alignment = { wrapText: true, vertical: "top", indent: 1 };
+    row.height = Math.max(1, Math.ceil(line.length / 130)) * 15;
+  }
+  if (String(intro || "").trim()) s1.addRow([]);
   for (const section of standupXlDetailSections(allItems)) {
     const color = "FF" + (/^#[0-9a-fA-F]{6}$/.test(section.tag.color || "") ? section.tag.color.slice(1).toUpperCase() : "6B7280");
     const total = section.locations.reduce((n, loc) => n + loc.lines.length, 0);
@@ -7184,9 +7193,8 @@ async function buildStandupExcelWorkbook(dateStr, items) {
   return wb;
 }
 
-// introText is accepted for the existing callers but not used (see the note above).
-async function exportStandupToExcel(dateStr, items) {
-  const wb = await buildStandupExcelWorkbook(dateStr, items);
+async function exportStandupToExcel(dateStr, items, introText) {
+  const wb = await buildStandupExcelWorkbook(dateStr, items, introText);
   if (!wb) return;
   await standupXlSave(wb, `Cubework_Standup_${dateStr}_${nextStandupExportFileTag(dateStr)}.xlsx`);
 }
