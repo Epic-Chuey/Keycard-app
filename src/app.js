@@ -9504,18 +9504,64 @@ standupSavedListEl?.addEventListener("click", async (e) => {
     // listener (subscribeToStandupSaves) already re-renders this list the
     // moment the delete actually lands in Firestore, so there's nothing
     // else to do on success. On failure the row is simply left as-is.
-    if (!confirm(`Delete the saved standup for ${standupDateToMMDDYYYY(save.date)}? This can't be undone.`)) return;
+    if (!(await standupConfirmDelete(standupDateToMMDDYYYY(save.date)))) return;
     const deleteBtn = e.target.closest(".standup-save-delete");
     deleteBtn.disabled = true;
     deleteBtn.textContent = "Deleting…";
-    deleteStandupSaveFn({ date: save.date }).catch((err) => {
+    standupShowDeleteMsg("", false);
+    deleteStandupSaveFn({ date: save.date }).then(() => {
+      standupShowDeleteMsg(`Deleted the saved standup for ${standupDateToMMDDYYYY(save.date)}.`, false);
+    }).catch((err) => {
       console.error(err);
-      alert("Could not delete: " + (err?.message || "Something went wrong."));
+      standupShowDeleteMsg("Could not delete: " + (err?.message || "Something went wrong."), true);
       deleteBtn.disabled = false;
       deleteBtn.textContent = "Delete";
     });
   }
 });
+
+// ---- Styled delete dialog (2026-12-19, Stage 22) ----
+// Replaces confirm() for deleting a saved day. Resolves true on Delete,
+// false on Cancel / Escape / clicking the dark backdrop. Cancel has focus
+// first so a stray Enter does not delete.
+let standupDeleteMsgTimer = null;
+function standupShowDeleteMsg(text, isError) {
+  const el = document.getElementById("standupSavedDeleteMsg");
+  if (!el) return;
+  clearTimeout(standupDeleteMsgTimer);
+  el.textContent = text;
+  el.style.display = text ? "block" : "none";
+  el.style.color = isError ? "#dc2626" : "var(--muted)";
+  if (text && !isError) standupDeleteMsgTimer = setTimeout(() => standupShowDeleteMsg("", false), 6000);
+}
+function standupConfirmDelete(dateText) {
+  const modal = document.getElementById("standupDeleteModal");
+  const body = document.getElementById("standupDeleteBody");
+  const okBtn = document.getElementById("standupDeleteConfirmBtn");
+  const cancelBtn = document.getElementById("standupDeleteCancelBtn");
+  if (!modal || !okBtn || !cancelBtn) return Promise.resolve(confirm(`Delete the saved standup for ${dateText}? This can't be undone.`));
+  body.textContent = `The saved standup for ${dateText} will be removed. This cannot be undone.`;
+  modal.style.display = "flex";
+  cancelBtn.focus();
+  return new Promise((resolve) => {
+    const done = (result) => {
+      modal.style.display = "none";
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      modal.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey, true);
+      resolve(result);
+    };
+    const onOk = () => done(true);
+    const onCancel = () => done(false);
+    const onBackdrop = (ev) => { if (ev.target === modal) done(false); };
+    const onKey = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); done(false); } };
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    modal.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey, true);
+  });
+}
 
 // Location field for a "View report" entries-editor row (see
 // standupSaveEditRowHtml) - same "empty until you type" datalist pattern as

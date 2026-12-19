@@ -383,3 +383,12 @@ Two small items from the second Saved-step comparison with the Cubework IT page.
 - **Export All state:** `standupUpdateExportAllState()` greys out **Export All** (tooltip "Nothing saved yet") while no day is saved, and enables it when one exists. It runs every time the list renders and when the saves listener restarts; the click handler also does nothing when there is nothing to export, so there is no failing click.
 
 Not done (left as optional): the "N entries in M days" count line, a styled delete dialog with a success message, the timeline / weekday-badge day header, and a per-day chevron. Search still shows whole days (each row is an editor), unlike the Cubework IT page, which trims each day to the matching entries.
+
+## Stage 22 - Styled delete dialog (2026-12-19)
+
+Deleting a saved day no longer uses the browser's `confirm()`. A dialog titled "Delete this saved day?" opens instead (as in CWAPP), saying the saved standup for that date will be removed and that this cannot be undone.
+
+- Buttons are Cancel and a red Delete. Cancel has focus first, so a stray Enter does not delete. Escape or a click on the dark backdrop also cancels.
+- While the delete runs the row button shows "Deleting…". On success a line above the list says "Deleted the saved standup for MM/DD/YYYY." and fades after 6 seconds. On failure a red "Could not delete: ..." line shows and the row's button comes back (it was a browser alert before).
+- Page-only. Code: `standupConfirmDelete`, `standupShowDeleteMsg` in `src/app.js`; markup `#standupDeleteModal` and `#standupSavedDeleteMsg` in `public/index.html`.
+- The Daily To-Do saved-day delete (a separate list) still uses `confirm()`.

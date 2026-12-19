@@ -1494,7 +1494,19 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <button id="standupSavedCollapseAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Collapse all</button>
           <button id="standupExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export All</button>
         </div>
+        <div id="standupSavedDeleteMsg" role="status" style="display:none; font-size:13px; margin-bottom:8px; color:var(--muted);"></div>
         <div id="standupSavedList"></div>
+        <!-- (Stage 22) Styled delete dialog, replaces the browser's confirm() for a saved day (CWAPP: AlertDialog "Delete this saved day?"). -->
+        <div id="standupDeleteModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:1600; align-items:center; justify-content:center;">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="standupDeleteTitle" aria-describedby="standupDeleteBody" style="background:var(--card-bg, var(--bg, #fff)); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:18px 20px; width:min(420px, 92%); box-shadow:0 10px 30px rgba(0,0,0,.35);">
+            <div id="standupDeleteTitle" style="font-size:16px; font-weight:600; margin-bottom:8px;">Delete this saved day?</div>
+            <div id="standupDeleteBody" style="font-size:13px; color:var(--muted); margin-bottom:16px;"></div>
+            <div style="display:flex; justify-content:flex-end; gap:8px;">
+              <button type="button" id="standupDeleteCancelBtn" class="secondary" style="font-size:13px; padding:6px 14px;">Cancel</button>
+              <button type="button" id="standupDeleteConfirmBtn" style="font-size:13px; padding:6px 14px; background:#dc2626; color:#fff; border:1px solid #b91c1c; border-radius:6px; cursor:pointer;">Delete</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <!-- Daily To-Do tab: a running list of voice-or-typed to-do entries
