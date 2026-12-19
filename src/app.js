@@ -8082,7 +8082,38 @@ async function standupBuildEmailAttachments() {
 
 let standupPendingCaliIssuesEmail = null;
 
+// (Stage 18, 2026-12-19) Download HTML / Download PDF / Export to Excel / Save inside the email preview. Each button runs the Report
+// step's own button (same handler, same file name, same Save), then shows what that button said: its "Saving…" / "Saved ✓" label, or
+// the status line for an error, since the Report step is hidden behind this popup.
+const standupEmailToolsRowEl = document.getElementById("standupEmailToolsRow");
+const standupEmailToolsMsgEl = document.getElementById("standupEmailToolsMsg");
+standupEmailToolsRowEl?.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button[data-standup-tool]");
+  if (!btn || btn.disabled) return;
+  const source = document.getElementById(btn.dataset.standupTool);
+  if (!source) return;
+  const label = btn.textContent;
+  const before = standupReportStatusEl ? standupReportStatusEl.textContent : "";
+  const sourceLabel = source.textContent;
+  if (standupEmailToolsMsgEl) standupEmailToolsMsgEl.textContent = "";
+  standupEmailToolsRowEl.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  btn.textContent = btn.dataset.standupTool === "standupSaveBtn" ? "Saving…" : "Working…";
+  source.click();
+  // The handlers are async and signal through their own button (disabled while running), so wait for that to clear.
+  await new Promise((r) => setTimeout(r, 150));
+  for (let i = 0; i < 300 && source.disabled; i++) await new Promise((r) => setTimeout(r, 100));
+  const after = standupReportStatusEl ? standupReportStatusEl.textContent : "";
+  let msg = "";
+  if (btn.dataset.standupTool === "standupSaveBtn") msg = source.textContent !== sourceLabel ? source.textContent : after && after !== before ? after : "Save finished.";
+  else if (after && after !== before && /could not|failed|error/i.test(after)) msg = after;
+  else msg = btn.dataset.standupTool === "standupExportExcelBtn" ? "Excel file downloaded." : "Downloaded.";
+  btn.textContent = label;
+  standupEmailToolsRowEl.querySelectorAll("button").forEach((b) => (b.disabled = false));
+  if (standupEmailToolsMsgEl) standupEmailToolsMsgEl.textContent = msg;
+});
+
 function closeStandupEmailPreview() {
+  if (standupEmailToolsMsgEl) standupEmailToolsMsgEl.textContent = "";
   standupPendingCaliIssuesEmail = null;
   standupEmailAttachFiles = []; // picked files are forgotten with the popup
   if (standupEmailPreviewModalEl) standupEmailPreviewModalEl.style.display = "none";

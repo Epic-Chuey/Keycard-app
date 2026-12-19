@@ -336,3 +336,10 @@ Ported from the Cubework IT page. A **Report day** date box (`#standupReportDayI
 ## Stage 17: address count line (Report step)
 
 The Cubework IT page shows "N entries look like addresses but match no property" after Generate. Keycard already had a fuller version of that: the "ask before adding" prompt under the report (`renderStandupLocationCandidates`) lists every included entry that has a 2+ digit number but no matching location, with + California / + Outside CA / Not a location buttons. What it lacked was the count, so its first line now starts with it ("3 entries look like they mention a location that's not in the catalog yet", or "1 entry looks like it mentions…"). The prompt is still hidden when nothing needs asking, and it is rebuilt every time Generate runs.
+
+## Stage 18: Download / Excel / Save inside the email preview
+
+Ported from the Cubework IT page, whose preview popup carries these actions. A row of four buttons (**Download HTML**, **Download PDF**, **Export to Excel**, **Save**) now sits between the email preview and the Submit row, so the report can be kept without closing the popup. They do not duplicate any logic: each one clicks the Report step's own button (same handler, same file name, same Save to the picked day), then shows the result beside the row because the Report step is hidden behind the popup.
+
+- The row is disabled while one action runs (Save/PDF wait for the page button to finish), then shows "Downloaded.", "Excel file downloaded.", "Saved ✓", or the error text ("Could not export to Excel: …", "Save failed", "Generate the report first.").
+- The message clears when the popup closes. The popup itself, recipients, attachments and Submit are unchanged. View-only users cannot open the popup, so the row follows the same role rule as the existing buttons.

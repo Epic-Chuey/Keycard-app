@@ -7148,6 +7148,14 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
       <div id="standupEmailAttachMsg" style="color:#fca5a5;"></div>
     </div>
     <div id="standupEmailPreviewBody" style="flex:1; overflow-y:auto; border:1px solid #38383c; border-radius:8px; padding:14px 16px; background:#ffffff; color:#0f172a;"></div>
+    <!-- (Stage 18) The report's own Download / Excel / Save actions, so the report can be kept without closing this preview (CWAPP has them here too). They run the same handlers as the Report step's buttons. -->
+    <div id="standupEmailToolsRow" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+      <button type="button" class="secondary" data-standup-tool="standupDownloadHtmlBtn">Download HTML</button>
+      <button type="button" class="secondary" data-standup-tool="standupDownloadPdfBtn">Download PDF</button>
+      <button type="button" class="secondary" data-standup-tool="standupExportExcelBtn">Export to Excel</button>
+      <button type="button" class="secondary" data-standup-tool="standupSaveBtn">Save</button>
+      <span id="standupEmailToolsMsg" style="font-size:12px; color:#a6a6ad;"></span>
+    </div>
     <div class="toggles-row" style="justify-content:flex-end; gap:8px;">
       <button type="button" class="secondary" id="standupEmailPreviewFormatBtn">Format</button>
       <button class="secondary" id="standupEmailPreviewCancelBtn">Edit</button>
