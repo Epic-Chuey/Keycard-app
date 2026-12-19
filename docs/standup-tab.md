@@ -475,3 +475,15 @@ Report step, compared with CWAPP again.
 - Switch labels follow CWAPP: "HikCentral Access Level", "Open Issues", "Roadmap", "Tracking" (were "Open issues", "Current Roadmap", "Current Tracking"). The card titles keep "Current Roadmap" / "Current Tracking".
 - Section 2's heading shows the entry count (`#standupReportSection2Count`), refreshed whenever the entries list is rebuilt (`buildStandupReportEntriesEditorHtml`).
 - Already covered, no change: the address warning (Stage 17) and the empty-state line (the Report hint reads "No entries yet. Pull some mail in step 1, or type notes below…", Generate is greyed out per Stage 28).
+
+## Stage 33 - Saved step wording follows CWAPP (2026-12-19)
+
+Saved step, compared with CWAPP again. Wording and two buttons only; behavior is unchanged.
+
+- Day header says "N entries" / "1 entry" (was "N tasks"); the "saved <time> - by <name>" part stays.
+- The "View report" / "Hide report" button is gone: the chevron and the date already expand and collapse the day (its handler is untouched and ignores a missing button).
+- "Export Summary for Kuan Goh" is now "Download report" and, as in CWAPP, only appears for a day that has a saved report (before, it showed always and alerted when there was none). File name unchanged.
+- Search box: "Search all saved entries..."; no match: "No saved entries match."; nothing saved (or an empty range): "No saved standups here yet."
+- Delete dialog: title "Delete this saved standup?", body "The standup for <date> will be deleted. This cannot be undone."; after deleting: "Saved standup deleted."
+- Load failure: "Failed to load the saved standups". "Export All" is "Export all".
+- Not changed on purpose: search shows whole days (editors), Delete follows edit access, Load into Checklist and the saved-by line stay. Daily To-Do's Saved step is untouched.

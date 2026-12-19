@@ -9012,7 +9012,7 @@ async function renderStandupSavedList() {
   if (!allStandupSaves.length) {
     standupSetHtml(
       standupSavedListEl,
-      '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>'
+      '<p style="font-size:13px; color:var(--text);">No saved standups here yet.</p>'
     );
     return;
   }
@@ -9037,10 +9037,10 @@ async function renderStandupSavedList() {
     standupSetHtml(
       standupSavedListEl,
       searchResults
-        ? '<p style="font-size:13px; color:var(--text);">No saved day matches that search.</p>'
+        ? '<p style="font-size:13px; color:var(--text);">No saved entries match.</p>'
         : rangeActive
-        ? '<p style="font-size:13px; color:var(--text);">No saved days in that range.</p>'
-        : '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>'
+        ? '<p style="font-size:13px; color:var(--text);">No saved standups here yet.</p>'
+        : '<p style="font-size:13px; color:var(--text);">No saved standups here yet.</p>'
     );
     return;
   }
@@ -9054,7 +9054,7 @@ async function renderStandupSavedList() {
       const mmddyyyy = standupDateToMMDDYYYY(save.date);
       const count = Array.isArray(save.items) ? save.items.length : 0;
       const savedAt = save.savedAt?.toDate ? save.savedAt.toDate().toLocaleString() : "";
-      const meta = [`${count} task${count === 1 ? "" : "s"}`];
+      const meta = [`${count} ${count === 1 ? "entry" : "entries"}`];
       if (savedAt) meta.push(`saved ${savedAt}`);
       if (save.savedBy) meta.push(`by ${save.savedBy}`);
       const collapsed = !searchResults && standupSavedCollapsedIds.has(save.id);
@@ -9069,8 +9069,7 @@ async function renderStandupSavedList() {
             <div style="font-size:12px; color:var(--text); margin-left:20px;">${escapeHtml(meta.join(" — "))}</div>
           </div>
           <div style="display:flex; gap:8px;">
-            <button type="button" class="standup-save-view secondary" style="font-size:12px; padding:5px 10px;">${collapsed ? "View report" : "Hide report"}</button>
-            <button type="button" class="standup-save-export-summary secondary" style="font-size:12px; padding:5px 10px;">Export Summary for Kuan Goh</button>
+            ${save.reportHtml ? '<button type="button" class="standup-save-export-summary secondary" style="font-size:12px; padding:5px 10px;">Download report</button>' : ""}
             ${canEdit() ? '<button type="button" class="standup-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Checklist</button>' : ""}
             <button type="button" class="standup-save-export secondary" style="font-size:12px; padding:5px 10px;">Export to Excel</button>
             ${canEdit() ? `<button type="button" class="standup-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>` : ""}
@@ -9623,7 +9622,7 @@ standupSavedListEl?.addEventListener("click", async (e) => {
     deleteBtn.textContent = "Deleting…";
     standupShowDeleteMsg("", false);
     deleteStandupSaveFn({ date: save.date }).then(() => {
-      standupShowDeleteMsg(`Deleted the saved standup for ${standupDateToMMDDYYYY(save.date)}.`, false);
+      standupShowDeleteMsg("Saved standup deleted.", false);
     }).catch((err) => {
       console.error(err);
       standupShowDeleteMsg("Could not delete: " + (err?.message || "Something went wrong."), true);
@@ -9653,7 +9652,7 @@ function standupConfirmDelete(dateText) {
   const okBtn = document.getElementById("standupDeleteConfirmBtn");
   const cancelBtn = document.getElementById("standupDeleteCancelBtn");
   if (!modal || !okBtn || !cancelBtn) return Promise.resolve(confirm(`Delete the saved standup for ${dateText}? This can't be undone.`));
-  body.textContent = `The saved standup for ${dateText} will be removed. This cannot be undone.`;
+  body.textContent = `The standup for ${dateText} will be deleted. This cannot be undone.`;
   modal.style.display = "flex";
   cancelBtn.focus();
   return new Promise((resolve) => {
@@ -11245,7 +11244,7 @@ function subscribeToStandupSaves() {
       if (standupSavedListEl) {
         standupSetHtml(
           standupSavedListEl,
-          '<div style="text-align:center; color:var(--text); padding:20px 0;">Could not load saved standups.</div>'
+          '<div style="text-align:center; color:var(--text); padding:20px 0;">Failed to load the saved standups</div>'
         );
       }
     }

@@ -1495,21 +1495,21 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <label style="font-size:12px; color:var(--muted);">To <input type="date" id="standupSavedToInput" style="font-size:13px; padding:4px 6px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;"></label>
           <!-- Saved search (2026-12-18, Stage 3) - fuzzy search over every saved day's entries; see standupSearchSaves in app.js. -->
           <span style="position:relative; display:inline-flex; align-items:center;">
-            <input type="search" id="standupSavedSearchInput" placeholder="Search saved entries…" aria-label="Search saved entries" style="font-size:13px; padding:5px 26px 5px 8px; min-width:200px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;">
+            <input type="search" id="standupSavedSearchInput" placeholder="Search all saved entries…" aria-label="Search all saved entries" style="font-size:13px; padding:5px 26px 5px 8px; min-width:200px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;">
             <!-- (Stage 21) Clear button: empties the search and shows the normal list straight away (the browser's own clear mark is hidden so there is only one). -->
             <button type="button" id="standupSavedSearchClearBtn" title="Clear search" aria-label="Clear search" style="display:none; position:absolute; right:3px; top:50%; transform:translateY(-50%); width:20px; height:20px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted); font-size:13px; line-height:1; cursor:pointer;">✕</button>
           </span>
           <style>#standupSavedSearchInput::-webkit-search-cancel-button { display: none; }</style>
           <button id="standupSavedViewBtn" class="secondary" style="font-size:13px; padding:6px 12px;">View</button>
           <button id="standupSavedCollapseAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Collapse all</button>
-          <button id="standupExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export All</button>
+          <button id="standupExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export all</button>
         </div>
         <div id="standupSavedDeleteMsg" role="status" style="display:none; font-size:13px; margin-bottom:8px; color:var(--muted);"></div>
         <div id="standupSavedList"></div>
-        <!-- (Stage 22) Styled delete dialog, replaces the browser's confirm() for a saved day (CWAPP: AlertDialog "Delete this saved day?"). -->
+        <!-- (Stage 22) Styled delete dialog, replaces the browser's confirm() for a saved day (CWAPP: AlertDialog "Delete this saved standup?"). -->
         <div id="standupDeleteModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:1600; align-items:center; justify-content:center;">
           <div role="alertdialog" aria-modal="true" aria-labelledby="standupDeleteTitle" aria-describedby="standupDeleteBody" style="background:var(--card-bg, var(--bg, #fff)); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:18px 20px; width:min(420px, 92%); box-shadow:0 10px 30px rgba(0,0,0,.35);">
-            <div id="standupDeleteTitle" style="font-size:16px; font-weight:600; margin-bottom:8px;">Delete this saved day?</div>
+            <div id="standupDeleteTitle" style="font-size:16px; font-weight:600; margin-bottom:8px;">Delete this saved standup?</div>
             <div id="standupDeleteBody" style="font-size:13px; color:var(--muted); margin-bottom:16px;"></div>
             <div style="display:flex; justify-content:flex-end; gap:8px;">
               <button type="button" id="standupDeleteCancelBtn" class="secondary" style="font-size:13px; padding:6px 14px;">Cancel</button>
