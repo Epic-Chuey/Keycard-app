@@ -1067,11 +1067,68 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
         gap: 6px;
       }
     </style>
+    <!-- Standup look (2026-12-18): the Cubework IT (CWAPP) Standup page is a light theme with white rounded cards, a green accent
+         (#34ac38) and a pill stepper. The whole app's colors are CSS variables, so the Standup tab gets that look by re-defining the
+         variables inside #standupView only (every other tab stays dark). Purely cosmetic: no id, class or layout that app.js reads
+         is changed. The generated report/email HTML is its own white document and is untouched. -->
+    <style>
+      #standupView {
+        color-scheme: light;
+        --surface: #ffffff; --surface-2: #f4f4f5; --surface-3: #fafafa; --body-bg: #fafafa;
+        --border: #e0e0e0; --border-strong: #c9c9ce; --text: #18181b; --muted: #666666;
+        --input-bg: #ffffff; --hover-bg: #f1f1f2;
+        --green-50: #eef8f0; --green-100: #d9f0dd; --success-text: #1d7a3b;
+        --info-text: #1d4ed8; --info-bg: #eaf1fd; --info-border: #bcd0f5; --info-hover-bg: #dde9fb;
+        --warning: #b45309; --warning-bg: #fff7e0; --warning-border: #f0c36d;
+        --danger-light: #dc2626; --danger-bg: #fdecec; --danger-border: #f3b4b4;
+        background: #fafafa; color: var(--text);
+        border-radius: 20px; padding: 18px 20px 8px;
+      }
+      /* Stepper: centered pills with a numbered circle, sticky while the page scrolls (like the PremiumStepper). */
+      #standupView #standupWorkflowNav {
+        display: flex; justify-content: center; gap: 8px; flex-wrap: wrap;
+        position: sticky; top: 0; z-index: 5; background: #fafafa;
+        padding: 4px 0 14px; margin: 0 0 6px; border: 0; box-shadow: none;
+      }
+      #standupView #standupWorkflowNav .tab {
+        display: inline-flex; align-items: center; gap: 10px;
+        padding: 4px 14px 4px 4px; border-radius: 999px; border: 1px solid transparent;
+        background: transparent; color: var(--muted); font-size: 13px; font-weight: 500;
+        text-shadow: none; box-shadow: none;
+      }
+      #standupView #standupWorkflowNav .tab:hover:not(.active) { color: var(--text); text-shadow: none; background: transparent; }
+      #standupView #standupWorkflowNav .tab.active { color: var(--text); background: #ffffff; border-color: var(--border); text-shadow: none; }
+      #standupView .standup-step-num {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 20px; height: 20px; border-radius: 999px; font-size: 11px; font-weight: 600;
+        background: #e6e6e8; color: var(--muted);
+      }
+      #standupView #standupWorkflowNav .tab.active .standup-step-num { background: #34ac38; color: #ffffff; }
+      /* Cards: white, rounded, green top accent, soft shadow (the Next.js card look). */
+      #standupView .standup-card {
+        background: #ffffff; border: 1px solid var(--border); border-top: 4px solid #34ac38;
+        border-radius: 16px; padding: 16px 18px;
+        box-shadow: 0 1px 2px rgba(13, 27, 18, 0.04), 0 8px 24px -12px rgba(13, 27, 18, 0.14);
+      }
+      #standupView .standup-section-title { color: var(--text); border-bottom-color: var(--border); }
+      #standupView summary { color: var(--text); }
+      /* Buttons and fields. */
+      #standupView button:not(.secondary):not(#standupPullAllBtn):not(.tab) { background: #34ac38; color: #ffffff; border: 1px solid #34ac38; }
+      #standupView button:not(.secondary):not(#standupPullAllBtn):not(.tab):hover:not(:disabled) { background: #2d9831; }
+      #standupView #standupPullAllBtn { color: #ffffff; }
+      #standupView button.secondary { background: #ffffff; color: var(--text); border: 1px solid var(--border); }
+      #standupView button.secondary:hover:not(:disabled) { background: var(--hover-bg); }
+      #standupView input:not([type="checkbox"]):not([type="radio"]), #standupView textarea, #standupView select {
+        background: #ffffff; color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+      }
+      #standupView textarea { box-sizing: border-box; max-width: 100%; }
+      #standupView input:focus, #standupView textarea:focus, #standupView select:focus { outline: 2px solid rgba(52, 172, 56, 0.35); border-color: #34ac38; }
+    </style>
     <div id="standupView" style="display:none;">
       <div id="standupWorkflowNav" class="tabs">
-        <button class="tab active" data-step="pull">1. Pull</button>
-        <button class="tab" data-step="report">2. Report</button>
-        <button class="tab" data-step="saved">3. Saved</button>
+        <button class="tab active" data-step="pull"><span class="standup-step-num">1</span>Pull</button>
+        <button class="tab" data-step="report"><span class="standup-step-num">2</span>Report</button>
+        <button class="tab" data-step="saved"><span class="standup-step-num">3</span>Saved</button>
       </div>
 
       <!-- Step 1: pull the target PT day's mail (primary date-range pull +
@@ -1200,7 +1257,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <button id="standupDownloadPdfBtn" class="secondary" style="display:none;">Download PDF</button>
           <button id="standupExportExcelBtn" class="secondary" style="display:none;">Export to Excel</button>
           <button id="standupSaveBtn" class="secondary" style="display:none;">Save</button>
-          <span id="standupReportStatus" style="font-size:13px; color:#a6a6ad;"></span>
+          <span id="standupReportStatus" style="font-size:13px; color:var(--muted);"></span>
         </div>
         <!-- Additional updates (2026-12-18, ported from the Cubework IT Next.js
              Standup) - pasted text such as "Cubework - Site Access Level
@@ -1211,12 +1268,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              when Generate is pressed. See standupParseNotes and
              standupRecordAccessLevels in app.js. -->
         <div class="standup-card" style="margin-bottom:14px;">
-          <label for="standupNotesInput" style="display:block; font-size:12px; color:#a6a6ad; margin-bottom:4px;">Additional updates (optional) — paste a title line, then one site per line ending in its systems in parentheses, e.g. <em>101 Cottontail Ln (HikCentral)</em>. A blank line starts a new group.</label>
-          <textarea id="standupNotesInput" placeholder="Cubework - Site Access Level Completed:&#10;101 Cottontail Ln (HikCentral)&#10;218 Machlin Walnut (HikCentral/Unifi)&#10;&#10;Decommissioned:&#10;55 Old Rd (HikCentral)" style="width:100%; min-height:110px; padding:10px 12px; border:1px solid #38383c; border-radius:8px; font-family:inherit; font-size:13px; color:#f4f4f5; background:#141416; resize:vertical;"></textarea>
+          <label for="standupNotesInput" style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">Additional updates (optional) — paste a title line, then one site per line ending in its systems in parentheses, e.g. <em>101 Cottontail Ln (HikCentral)</em>. A blank line starts a new group.</label>
+          <textarea id="standupNotesInput" placeholder="Cubework - Site Access Level Completed:&#10;101 Cottontail Ln (HikCentral)&#10;218 Machlin Walnut (HikCentral/Unifi)&#10;&#10;Decommissioned:&#10;55 Old Rd (HikCentral)" style="width:100%; min-height:110px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:13px; color:var(--text); background:var(--input-bg); resize:vertical;"></textarea>
           <!-- Stage 2 (2026-12-18): links and "- " bullets under a title are kept exactly as typed; plain sentences are merged into
                one Notes card, which "Organize" rewrites as topic headings + a summary on Generate. Lines titled Issue / Roadmap /
                Tracking / HikCentral go to the bottom of the report. See standupParseNotes / standupOrganizeNotesIfWanted in app.js. -->
-          <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:12px; color:#a6a6ad;">
+          <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:12px; color:var(--muted);">
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupOrganizeToggle" checked /> Use AI on Generate (organize plain notes, reword lines that name a location)</label>
             <span>Include in the email:</span>
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeAccess" checked /> HikCentral Access Level</label>
@@ -1226,28 +1283,28 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           </div>
         </div>
         <details id="standupAccessLevelsWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">HikCentral Access Level Project <span id="standupAccessLevelsCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:#1f3d2b; color:#4ade80; font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:#a6a6ad; margin-top:6px;">Every site recorded from the pasted updates, across all days. A site already on the list is never added again; it goes into every report and email.</div>
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">HikCentral Access Level Project <span id="standupAccessLevelsCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">Every site recorded from the pasted updates, across all days. A site already on the list is never added again; it goes into every report and email.</div>
           <div id="standupAccessLevelsList" style="margin-top:6px;"></div>
         </details>
         <!-- Open issues + Current Roadmap cards (2026-12-18, Stage 3, ported from the Cubework IT Next.js Standup). Read-only views of the
              Issue tab's Active/Pending items and the Roadmap's Active/Pending/Planning items, read fresh on Generate and when opened;
              the Roadmap also goes into the report and the email as tables. See renderStandupOpenIssuesCard / renderStandupRoadmapCard. -->
         <details id="standupOpenIssuesWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Open issues (Cali / Outside Cali) <span id="standupOpenIssuesCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:#1f3d2b; color:#4ade80; font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:#a6a6ad; margin-top:6px;">The Issue tab's Active and Pending items by location. The report's own Cali Issues text above is unchanged.</div>
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Open issues (Cali / Outside Cali) <span id="standupOpenIssuesCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Issue tab's Active and Pending items by location. The report's own Cali Issues text above is unchanged.</div>
           <div id="standupOpenIssuesList" style="margin-top:6px;"></div>
         </details>
         <details id="standupRoadmapWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Roadmap <span id="standupRoadmapCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:#1f3d2b; color:#4ade80; font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:#a6a6ad; margin-top:6px;">The Roadmap's Active, Pending and Planning items with deployment dates and cost. It goes into every report and email.</div>
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Roadmap <span id="standupRoadmapCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Roadmap's Active, Pending and Planning items with deployment dates and cost. It goes into every report and email.</div>
           <div id="standupRoadmapList" style="margin-top:6px;"></div>
         </details>
         <!-- Current Tracking card (2026-12-18, Stage 4) - the Tracking tab's open records (Issue, Pending, In Transit, Delivered), read
              fresh on Generate and when opened; goes into the report and the email as tables. See renderStandupTrackingCard. -->
         <details id="standupTrackingWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Tracking <span id="standupTrackingCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:#1f3d2b; color:#4ade80; font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:#a6a6ad; margin-top:6px;">The Tracking tab's Issue, Pending, In Transit and Delivered records by status. It goes into every report and email.</div>
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Tracking <span id="standupTrackingCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Tracking tab's Issue, Pending, In Transit and Delivered records by status. It goes into every report and email.</div>
           <div id="standupTrackingList" style="margin-top:6px;"></div>
         </details>
         <!-- Editable intro line only - the colored per-tag breakdown that
@@ -1266,8 +1323,8 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              Standup pull; still plain, still freely editable here exactly
              as before. -->
         <div id="standupSummaryEditWrap" style="display:none; margin-bottom:14px;">
-          <label for="standupSummaryInput" style="display:block; font-size:12px; color:#a6a6ad; margin-bottom:4px;">Cali Issues / Outside Cali Issues for Kuan Goh (editable, pulled from the Issue tab's Active issues) — the colored breakdown below it stays in sync with the checklist from step 1:</label>
-          <textarea id="standupSummaryInput" style="width:100%; min-height:70px; padding:10px 12px; border:1px solid #38383c; border-radius:8px; font-family:inherit; font-size:13px; color:#f4f4f5; background:#141416; resize:vertical;"></textarea>
+          <label for="standupSummaryInput" style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">Cali Issues / Outside Cali Issues for Kuan Goh (editable, pulled from the Issue tab's Active issues) — the colored breakdown below it stays in sync with the checklist from step 1:</label>
+          <textarea id="standupSummaryInput" style="width:100%; min-height:70px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:13px; color:var(--text); background:var(--input-bg); resize:vertical;"></textarea>
           <!-- Images/attachments for the Summary block (2026-09-14) - upload
                goes straight to Storage via addStandupAttachmentFn (mirrors
                addIssueAttachment) and lands on the standupSaves/{date} doc's
@@ -1277,7 +1334,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
             <button type="button" id="standupSummaryAttachBtn" class="secondary" style="font-size:12.5px; padding:6px 12px;">📎 Add image / attachment</button>
             <input type="file" id="standupSummaryAttachmentsInput" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx" style="display:none;" />
-            <span id="standupSummaryAttachStatus" style="font-size:12px; color:#a6a6ad;"></span>
+            <span id="standupSummaryAttachStatus" style="font-size:12px; color:var(--muted);"></span>
           </div>
           <div id="standupSummaryAttachmentsList" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;"></div>
         </div>
@@ -1323,8 +1380,8 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              handler in app.js) so an edit made back in step 1 never looks
              stale here. -->
         <div id="standupReportSection2Wrap" style="display:none; margin-top:24px;">
-          <div style="font-weight:700; font-size:14px; color:#f4f4f5; margin-bottom:4px;">Section 2 — Pull entries (edit, add)</div>
-          <div style="font-size:12px; color:#a6a6ad; margin-bottom:10px;">Exactly what step 1 pulled — check/edit/add here or in step 1; either place reflects in Summary for Kuan Goh above right away.</div>
+          <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:4px;">Section 2 — Pull entries (edit, add)</div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Exactly what step 1 pulled — check/edit/add here or in step 1; either place reflects in Summary for Kuan Goh above right away.</div>
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
             <button type="button" id="standupReportAddEntryBtn" class="secondary" style="font-size:13px; padding:6px 12px;">+ Add entry</button>
           </div>
@@ -1332,12 +1389,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
                the Issue tab (addIssueItem). Own selection checkbox per row,
                separate from "included". See docs/standup-tab.md. -->
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
-            <span style="font-size:12px; color:#a6a6ad;">Send to Issue:</span>
+            <span style="font-size:12px; color:var(--muted);">Send to Issue:</span>
             <button type="button" id="standupTransferSelectAllBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select all</button>
             <button type="button" id="standupTransferSelectNoneBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select none</button>
             <button type="button" id="standupTransferToIssueBtn" style="font-size:13px; padding:6px 12px;">Transfer to Issue →</button>
           </div>
-          <div id="standupTransferToIssueStatus" style="font-size:12px; color:#a6a6ad; margin-bottom:10px;"></div>
+          <div id="standupTransferToIssueStatus" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
           <!-- Unresolved-location prompt - shown when a selected entry has
                no catalog-matched location, so Cali/Outside Cali can't be
                inferred (renderStandupTransferLocationPrompt in app.js). -->
@@ -1358,10 +1415,10 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              "Export All" (pools every saved day into one workbook) is
              untouched. -->
         <div class="standup-card standup-toolbar-row" style="margin-bottom:12px;">
-          <label style="font-size:12px; color:#a6a6ad;">From <input type="date" id="standupSavedFromInput" style="font-size:13px; padding:4px 6px; background:#141416; color:#f4f4f5; border:1px solid #38383c; border-radius:6px;"></label>
-          <label style="font-size:12px; color:#a6a6ad;">To <input type="date" id="standupSavedToInput" style="font-size:13px; padding:4px 6px; background:#141416; color:#f4f4f5; border:1px solid #38383c; border-radius:6px;"></label>
+          <label style="font-size:12px; color:var(--muted);">From <input type="date" id="standupSavedFromInput" style="font-size:13px; padding:4px 6px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;"></label>
+          <label style="font-size:12px; color:var(--muted);">To <input type="date" id="standupSavedToInput" style="font-size:13px; padding:4px 6px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;"></label>
           <!-- Saved search (2026-12-18, Stage 3) - fuzzy search over every saved day's entries; see standupSearchSaves in app.js. -->
-          <input type="search" id="standupSavedSearchInput" placeholder="Search saved entries…" aria-label="Search saved entries" style="font-size:13px; padding:5px 8px; min-width:200px; background:#141416; color:#f4f4f5; border:1px solid #38383c; border-radius:6px;">
+          <input type="search" id="standupSavedSearchInput" placeholder="Search saved entries…" aria-label="Search saved entries" style="font-size:13px; padding:5px 8px; min-width:200px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;">
           <button id="standupSavedViewBtn" class="secondary" style="font-size:13px; padding:6px 12px;">View</button>
           <button id="standupSavedCollapseAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Collapse all</button>
           <button id="standupExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export All</button>

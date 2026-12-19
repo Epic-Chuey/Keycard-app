@@ -5400,7 +5400,7 @@ function renderStandupRoadmapCard() {
   const groups = standupOpenRoadmapGroups();
   if (countEl) countEl.textContent = String(groups.reduce((n, g) => n + g.rows.length, 0));
   if (!listEl) return;
-  const note = (msg) => `<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">${escapeHtml(msg)}</p>`;
+  const note = (msg) => `<p style="font-size:12px; color:var(--muted); margin:6px 0;">${escapeHtml(msg)}</p>`;
   if (standupRoadmapItems === null) return void standupSetHtml(listEl, note("Open this card or press Generate report to load the Roadmap."));
   if (standupRoadmapNote) return void standupSetHtml(listEl, note(standupRoadmapNote));
   if (!groups.length) return void standupSetHtml(listEl, note("No Active, Pending or Planning items on the Roadmap."));
@@ -5410,15 +5410,15 @@ function renderStandupRoadmapCard() {
       .map((g) => {
         const rows = g.rows
           .map(
-            ({ it, range }) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
-              <span style="flex:1 1 40%; font-weight:600;">${escapeHtml(it.title || "(untitled)")}${g.status === "pending" && it.pendingReason ? `<span style="display:block; font-weight:400; font-size:12px; color:#a6a6ad;">Pending: ${escapeHtml(it.pendingReason)}</span>` : ""}</span>
-              <span style="flex:0 0 60px; color:#a6a6ad;">${escapeHtml(it.state || "")}</span>
-              <span style="flex:1 1 25%; color:#a6a6ad;">${range ? escapeHtml(formatDeployRangeLabel(range)) : "No date"}</span>
+            ({ it, range }) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid var(--border); font-size:13px;">
+              <span style="flex:1 1 40%; font-weight:600;">${escapeHtml(it.title || "(untitled)")}${g.status === "pending" && it.pendingReason ? `<span style="display:block; font-weight:400; font-size:12px; color:var(--muted);">Pending: ${escapeHtml(it.pendingReason)}</span>` : ""}</span>
+              <span style="flex:0 0 60px; color:var(--muted);">${escapeHtml(it.state || "")}</span>
+              <span style="flex:1 1 25%; color:var(--muted);">${range ? escapeHtml(formatDeployRangeLabel(range)) : "No date"}</span>
               <span style="flex:0 0 90px; text-align:right;">${escapeHtml(formatCurrency(roadmapItemTotal(it)))}</span>
             </div>`
           )
           .join("");
-        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(ROADMAP_STATUS_LABELS[g.status])} <span style="color:#a6a6ad; font-weight:400;">(${g.rows.length}) · ${escapeHtml(formatCurrency(g.total))}</span></div>${rows}`;
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(ROADMAP_STATUS_LABELS[g.status])} <span style="color:var(--muted); font-weight:400;">(${g.rows.length}) · ${escapeHtml(formatCurrency(g.total))}</span></div>${rows}`;
       })
       .join("")
   );
@@ -5500,7 +5500,7 @@ function renderStandupTrackingCard() {
   const groups = standupOpenTrackingGroups();
   if (countEl) countEl.textContent = String(groups.reduce((n, g) => n + g.items.length, 0));
   if (!listEl) return;
-  const note = (msg) => `<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">${escapeHtml(msg)}</p>`;
+  const note = (msg) => `<p style="font-size:12px; color:var(--muted); margin:6px 0;">${escapeHtml(msg)}</p>`;
   if (standupTrackingItems === null) return void standupSetHtml(listEl, note("Open this card or press Generate report to load Tracking."));
   if (standupTrackingNote) return void standupSetHtml(listEl, note(standupTrackingNote));
   if (!groups.length) return void standupSetHtml(listEl, note("No Issue, Pending, In Transit or Delivered records on Tracking."));
@@ -5510,16 +5510,16 @@ function renderStandupTrackingCard() {
       .map((g) => {
         const rows = g.items
           .map(
-            (it) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
+            (it) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid var(--border); font-size:13px;">
               <span style="flex:1 1 30%; font-weight:600;">${escapeHtml(it.name || "(no name)")}</span>
-              <span style="flex:0 0 60px; color:#a6a6ad;">${escapeHtml(standupTrackingCarrier(it))}</span>
+              <span style="flex:0 0 60px; color:var(--muted);">${escapeHtml(standupTrackingCarrier(it))}</span>
               <span style="flex:1 1 22%; word-break:break-all; font-variant-numeric:tabular-nums;">${escapeHtml(trackingNumbersOf(it).join(", "))}</span>
-              <span style="flex:1 1 20%; color:#a6a6ad;">${escapeHtml(standupTrackingWhere(it))}</span>
-              <span style="flex:0 0 80px; color:#a6a6ad;">${escapeHtml(standupTrackingDate(it.dateTime)) || "No date"}</span>
+              <span style="flex:1 1 20%; color:var(--muted);">${escapeHtml(standupTrackingWhere(it))}</span>
+              <span style="flex:0 0 80px; color:var(--muted);">${escapeHtml(standupTrackingDate(it.dateTime)) || "No date"}</span>
             </div>`
           )
           .join("");
-        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(trackingStatusLabel(g.status))} <span style="color:#a6a6ad; font-weight:400;">(${g.items.length})</span></div>${rows}`;
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(trackingStatusLabel(g.status))} <span style="color:var(--muted); font-weight:400;">(${g.items.length})</span></div>${rows}`;
       })
       .join("")
   );
@@ -5555,8 +5555,8 @@ function renderStandupOpenIssuesCard() {
   ].map(([title, region]) => ({ title, groups: items ? standupOpenIssueGroups(items, region) : [] }));
   if (countEl) countEl.textContent = String(regions.reduce((n, r) => n + r.groups.reduce((m, g) => m + g.items.length, 0), 0));
   if (!listEl) return;
-  if (items === null) return void standupSetHtml(listEl, '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">Open this card or press Generate report to load the Issue list.</p>');
-  if (!regions.some((r) => r.groups.length)) return void standupSetHtml(listEl, '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">No Active or Pending issues.</p>');
+  if (items === null) return void standupSetHtml(listEl, '<p style="font-size:12px; color:var(--muted); margin:6px 0;">Open this card or press Generate report to load the Issue list.</p>');
+  if (!regions.some((r) => r.groups.length)) return void standupSetHtml(listEl, '<p style="font-size:12px; color:var(--muted); margin:6px 0;">No Active or Pending issues.</p>');
   standupSetHtml(
     listEl,
     regions
@@ -5566,9 +5566,9 @@ function renderStandupOpenIssuesCard() {
           .map(
             (g) => `<div style="margin:8px 0 2px; font-weight:600; font-size:13px;">${escapeHtml(g.location)}</div>${g.items
               .map(
-                (it) => `<div style="padding:4px 0 4px 12px; border-top:1px solid #38383c; font-size:13px;">
+                (it) => `<div style="padding:4px 0 4px 12px; border-top:1px solid var(--border); font-size:13px;">
                   <span style="font-weight:600;">${escapeHtml(it.title || "(untitled)")}</span>${effectiveIssueStatus(it) === "pending" ? ' <span style="color:#fbbf24; font-size:11px; font-weight:600;">PENDING</span>' : ""}
-                  ${(it.notes || "").trim() ? `<span style="display:block; color:#a6a6ad; font-size:12px;">${escapeHtml(String(it.notes).trim())}</span>` : ""}
+                  ${(it.notes || "").trim() ? `<span style="display:block; color:var(--muted); font-size:12px;">${escapeHtml(String(it.notes).trim())}</span>` : ""}
                 </div>`
               )
               .join("")}`
@@ -5727,7 +5727,7 @@ function renderStandupAccessLevelsList() {
   if (!groups.length) {
     standupSetHtml(
       listEl,
-      '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">No sites recorded yet. Paste a "Cubework - Site Access Level Completed" update above and press Generate report.</p>'
+      '<p style="font-size:12px; color:var(--muted); margin:6px 0;">No sites recorded yet. Paste a "Cubework - Site Access Level Completed" update above and press Generate report.</p>'
     );
     return;
   }
@@ -5738,15 +5738,15 @@ function renderStandupAccessLevelsList() {
         const muted = g.section === "decommissioned";
         const rows = g.rows
           .map(
-            (r) => `<div class="standup-access-row" data-id="${standupAttr(r.id)}" style="display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
+            (r) => `<div class="standup-access-row" data-id="${standupAttr(r.id)}" style="display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid var(--border); font-size:13px;">
               <span style="flex:1 1 40%; font-weight:600;">${escapeHtml(r.site)}</span>
-              <span style="flex:1 1 30%; color:${muted ? "#a6a6ad" : "#4ade80"};">${escapeHtml((r.systems || []).join(", "))}</span>
-              <span style="flex:0 0 90px; color:#a6a6ad;">${escapeHtml(r.first_added_date || "")}</span>
+              <span style="flex:1 1 30%; color:${muted ? "var(--muted)" : "#4ade80"};">${escapeHtml((r.systems || []).join(", "))}</span>
+              <span style="flex:0 0 90px; color:var(--muted);">${escapeHtml(r.first_added_date || "")}</span>
               <button type="button" class="secondary standup-access-del" aria-label="Remove ${standupAttr(r.site)}" style="font-size:12px; padding:2px 8px;">✕</button>
             </div>`
           )
           .join("");
-        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(g.title)} <span style="color:#a6a6ad; font-weight:400;">(${g.rows.length})</span></div>${rows}`;
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(g.title)} <span style="color:var(--muted); font-weight:400;">(${g.rows.length})</span></div>${rows}`;
       })
       .join("")
   );
@@ -7449,7 +7449,7 @@ async function renderStandupSavedList() {
   // Identical HTML = the DOM (and the location-candidates prompts already
   // populated into it below) is still correct - leave it alone.
   const searchNote = searchResults
-    ? `<p style="font-size:12px; color:#a6a6ad; margin:0 0 8px;">${savesToRender.length} saved day${savesToRender.length === 1 ? "" : "s"} match "${escapeHtml(searchQuery)}", best match first.</p>`
+    ? `<p style="font-size:12px; color:var(--muted); margin:0 0 8px;">${savesToRender.length} saved day${savesToRender.length === 1 ? "" : "s"} match "${escapeHtml(searchQuery)}", best match first.</p>`
     : "";
   if (!standupSetHtml(standupSavedListEl, searchNote + rowsHtml.join(""))) return;
   // Location-candidates prompts need each row's own <div> in the DOM first
