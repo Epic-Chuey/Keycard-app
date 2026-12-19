@@ -7029,119 +7029,166 @@ function standupApplyTaskColumnSizing(ws, rows, taskKey) {
 // Report step's own call site passes the current (possibly hand-edited)
 // standupSummaryIntroText instead, same "reflect whatever's actually being
 // shown" principle as everything else in this step.
-async function buildStandupExcelWorkbook(dateStr, items, introText) {
-  await ensureXLSX();
-  const allItems = items || [];
-  if (!allItems.some((i) => (i.text || "").trim())) {
+// ---- Excel export (2026-12-18, ported from the Cubework IT page: standup-export.ts) ----
+// Styled ExcelJS workbooks like the Cubework IT page's. One day: Section 1 (navy band + a colored block per category, Location |
+// Entry), Section 2 (every entry, included or not, striped), Cali and Outside Cali (the day's entries by location, then the Issue
+// tab's open Active and Pending issues with Status and Ticket) and Categories (counts). Export All: an Overview (one row a day)
+// plus one sheet per category with that category's entries from every day (Date | Entry | Location | Summary).
+// The intro text is not in the workbook (the Cubework IT page does not have it either). items is any array shaped like
+// standupChecklistItems / save.items.
+const STANDUP_XL_NAVY = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0B2E48" } };
+const STANDUP_XL_PALE = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F6F9" } };
+const STANDUP_XL_STRIPE = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF9FAFB" } };
+const STANDUP_XL_HEADER = { type: "pattern", pattern: "solid", fgColor: { argb: "FF475569" } };
+const STANDUP_XL_LINE = "FFE5E7EB";
+const STANDUP_XL_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+function standupXlHeaderRow(sheet, values) {
+  const row = sheet.addRow(values);
+  row.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  row.fill = STANDUP_XL_HEADER;
+  return row;
+}
+
+// Excel sheet names: at most 31 characters, none of []:*?/\ , and no repeats.
+function standupXlSheetName(name, used) {
+  const base = (String(name || "").replace(/[[\]:*?/\\]/g, " ").trim() || "Sheet").slice(0, 31);
+  let candidate = base;
+  for (let n = 2; used.has(candidate.toLowerCase()); n++) candidate = `${base.slice(0, 31 - String(n).length - 1)} ${n}`;
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
+// Included entries by category (same priority/alphabetical order and de-duplication as the report), each category's entries by
+// location (a known location A-Z, no location last): [{ tag: { label, color }, locations: [{ location, lines }] }].
+function standupXlDetailSections(items) {
+  return standupTagGroupsAlphabetical()
+    .map((tag) => {
+      const list = dedupeStandupItemsByText(
+        tag.keys.flatMap((key) => items.filter((i) => i.included !== false && standupPrimaryTag(i) === key && (i.text || "").trim())),
+        standupItemDisplayText
+      );
+      const byLocation = new Map();
+      for (const item of list) {
+        const loc = effectiveEntryLocation(item) || null;
+        byLocation.set(loc, [...(byLocation.get(loc) || []), standupItemDisplayText(item)]);
+      }
+      const locations = [...byLocation.entries()]
+        .sort((a, b) => (a[0] === null ? 1 : b[0] === null ? -1 : a[0].localeCompare(b[0])))
+        .map(([location, lines]) => ({ location, lines }));
+      return { tag, locations };
+    })
+    .filter((s) => s.locations.length);
+}
+
+async function standupXlSave(wb, fileName) {
+  const buf = await wb.xlsx.writeBuffer();
+  trackingDownloadBlob(new Blob([buf], { type: STANDUP_XL_TYPE }), fileName);
+}
+
+async function buildStandupExcelWorkbook(dateStr, items) {
+  await ensureExcelJS();
+  const allItems = (items || []).filter((i) => (i.text || "").trim());
+  if (!allItems.length) {
     alert("Nothing to export yet.");
     return null;
   }
+  const issues = await fetchActiveIssueItemsFresh(STANDUP_SAVED_ISSUES_MAX_AGE_MS); // the Issue tab's current records
+  const wb = new ExcelJS.Workbook();
+  wb.created = new Date();
   const mmddyyyy = standupDateToMMDDYYYY(dateStr);
-  const resolvedIntroText = typeof introText === "string" && introText ? introText : buildStandupSummaryIntroText(allItems, "today");
+  const thin = { style: "thin", color: { argb: STANDUP_XL_LINE } };
 
-  // Same post-summary dedup as the HTML report (standupReportDedupe) - a
-  // live-checklist export can hit the same "two different subjects, same
-  // AI summary" duplicate the report does; a Saved-day export just never
-  // has aiReportSummary set (not persisted - see saveCurrentStandupSnapshot),
-  // so this is a no-op there and falls back to plain raw-text dedup. Grouped
-  // by standupTagGroupsAlphabetical (2026-08-18: priority-then-alphabetical,
-  // despite the name kept for its existing call sites - see its own
-  // comment), same as the live Summary block. Membership is keyed off
-  // standupPrimaryTag (2026-08-18), not a raw i.tag === key check, since an
-  // entry can now carry more than one tag but must still land in exactly one
-  // section here too.
-  const alphaByTag = standupTagGroupsAlphabetical()
-    .map((tag) => ({
-      tag,
-      items: dedupeStandupItemsByText(
-        tag.keys.flatMap((key) => allItems.filter((i) => i.included !== false && standupPrimaryTag(i) === key && (i.text || "").trim())),
-        standupItemDisplayText
-      ),
-    }))
-    .filter((c) => c.items.length);
+  // Section 1: a navy band with a green rule, one block per category (Location | Entry).
+  const s1 = wb.addWorksheet("Section 1", { views: [{ showGridLines: false }] });
+  s1.columns = [{ width: 38 }, { width: 100 }];
+  const band = s1.addRow([`CUBEWORK  -  DAILY IT  -  Standup  -  ${mmddyyyy}`]);
+  s1.mergeCells(band.number, 1, band.number, 2);
+  band.height = 28;
+  band.font = { bold: true, size: 14, color: { argb: "FFFFFFFF" } };
+  band.fill = STANDUP_XL_NAVY;
+  band.alignment = { vertical: "middle", indent: 1 };
+  band.getCell(1).border = { bottom: { style: "thick", color: { argb: "FF34AC38" } } };
+  s1.addRow([]);
+  for (const section of standupXlDetailSections(allItems)) {
+    const color = "FF" + (/^#[0-9a-fA-F]{6}$/.test(section.tag.color || "") ? section.tag.color.slice(1).toUpperCase() : "6B7280");
+    const total = section.locations.reduce((n, loc) => n + loc.lines.length, 0);
+    const head = s1.addRow([`${section.tag.label}  (${total})`]);
+    s1.mergeCells(head.number, 1, head.number, 2);
+    head.font = { bold: true, size: 12, color: { argb: color } };
+    head.height = 22;
+    head.alignment = { vertical: "middle", indent: 1 };
+    head.getCell(1).border = { left: { style: "thick", color: { argb: color } }, bottom: thin };
+    const cols = s1.addRow(["Location", "Entry"]);
+    cols.font = { bold: true, size: 10, color: { argb: "FF0B2E48" } };
+    cols.fill = STANDUP_XL_PALE;
+    cols.eachCell((c) => (c.border = { bottom: { style: "medium", color: { argb: STANDUP_XL_LINE } } }));
+    for (const loc of section.locations) {
+      loc.lines.forEach((line, i) => {
+        const row = s1.addRow([i === 0 ? loc.location || "No location on file" : "", line]);
+        row.alignment = { wrapText: true, vertical: "top", indent: 1 };
+        row.getCell(1).font = { bold: true, color: { argb: "FF0B2E48" } };
+        row.eachCell((c) => (c.border = { bottom: thin }));
+      });
+    }
+    s1.addRow([]);
+  }
 
-  const wb = XLSX.utils.book_new();
+  // Section 2: every entry, included or not, striped; ✓ = included, ☐ = left out.
+  const s2 = wb.addWorksheet("Section 2", { views: [{ state: "frozen", ySplit: 1, showGridLines: false }] });
+  s2.columns = [{ width: 26 }, { width: 80 }, { width: 34 }];
+  standupXlHeaderRow(s2, ["Category", "Entry", "Location"]).fill = STANDUP_XL_NAVY;
+  let n = 0;
+  for (const tag of standupTagGroupsAlphabetical()) {
+    for (const item of tag.keys.flatMap((key) => allItems.filter((i) => standupPrimaryTag(i) === key))) {
+      const row = s2.addRow([`${item.included !== false ? "\u2713" : "\u2610"} ${tag.label}`, item.text, effectiveEntryLocation(item) || ""]);
+      row.alignment = { wrapText: true, vertical: "top" };
+      row.eachCell((c) => {
+        c.border = { bottom: thin };
+        if (n % 2) c.fill = STANDUP_XL_STRIPE;
+      });
+      n++;
+    }
+  }
 
-  // ---- Sheet 1: Section 1 (Summary for Kuan Goh, as text) ----
-  const section1Aoa = [
-    [`Summary for Kuan Goh — ${mmddyyyy}`],
-    [],
-    ...resolvedIntroText.split("\n").map((line) => [line]),
-    [],
-    ...alphaByTag.flatMap((c) => [[c.tag.label], ...c.items.map((i) => [`- ${standupItemDisplayText(i)}`]), []]),
-  ];
-  const section1Ws = XLSX.utils.aoa_to_sheet(section1Aoa);
-  section1Ws["!cols"] = [{ wch: 100 }];
-  XLSX.utils.book_append_sheet(wb, section1Ws, "Section 1");
+  // Cali / Outside Cali: one block per location, the day's entries first, then the open Issues (Active, then Pending).
+  const { groups } = groupItemsByLocation(standupReportDedupe(standupIncludedItems(allItems)));
+  for (const [name, region, locGroups] of [
+    ["Cali", "cali", groups.filter((g) => g.state === "CA")],
+    ["Outside Cali", "outsideCali", groups.filter((g) => g.state !== "CA")],
+  ]) {
+    const sheet = wb.addWorksheet(name);
+    sheet.columns = [{ width: 36 }, { width: 100 }, { width: 12 }, { width: 16 }];
+    standupXlHeaderRow(sheet, ["Location", "Entry", "Status", "Ticket"]);
+    for (const g of locGroups) {
+      g.items.forEach((item, i) => (sheet.addRow([i === 0 ? g.label : "", standupItemDisplayText(item), "", ""]).alignment = { wrapText: true, vertical: "top" }));
+    }
+    for (const g of standupOpenIssueGroups(issues, region)) {
+      g.items.forEach((it, i) => {
+        const pending = effectiveIssueStatus(it) === "pending";
+        const text = pending && it.pendingReason ? `${it.title} (Pending: ${it.pendingReason})` : it.title || "(untitled)";
+        sheet.addRow([i === 0 ? g.location : "", text, pending ? "Pending" : "Active", it.ticket || ""]).alignment = { wrapText: true, vertical: "top" };
+      });
+    }
+  }
 
-  // ---- Sheet 2: Section 2 (every pulled entry, exactly as-is) ----
-  // Priority-then-alphabetical tag order (2026-08-18 - see
-  // standupSortByTagThenLocation), same as Section 1 and everywhere else.
-  // Every entry, included or not, matching the live Section 2 editor's own
-  // "exactly as is" scope (buildStandupReportEntriesEditorHtml).
-  const allTagsForSort = standupAllTags();
-  const section2Items = standupSortByTagThenLocation(
-    allItems.filter((i) => (i.text || "").trim()),
-    allTagsForSort
-  );
-  const section2Rows = section2Items.map((i, idx) => {
-    // Category lists every tag the entry carries (not just the primary one
-    // it's grouped/sorted under) - same "full picture" treatment as the
-    // static HTML export (standupReportEntriesStaticHtml).
-    const tagLabels = standupItemTags(i).map(
-      (key) => (allTagsForSort.find((t) => t.key === key) || STANDUP_TAGS.find((t) => t.key === "other")).label
-    );
-    return {
-      "#": idx + 1,
-      Included: i.included !== false ? "Yes" : "No",
-      Category: tagLabels.join(", "),
-      Location: effectiveEntryLocation(i) || "",
-      Task: standupItemDisplayText(i),
-    };
-  });
-  const section2Ws = XLSX.utils.json_to_sheet(section2Rows);
-  section2Ws["!cols"] = [{ wch: 5 }, { wch: 9 }, { wch: 16 }, { wch: 28 }, { wch: 80 }];
-  standupApplyTaskColumnSizing(section2Ws, section2Rows, "Task");
-  XLSX.utils.book_append_sheet(wb, section2Ws, "Section 2");
-
-  // ---- Sheets 3 & 4: Cali / Outside Cali ----
-  // Same groupItemsByLocation buckets the live Summary breakdown uses
-  // (standupBuildLocationBreakdown) - CA-state groups then everything else,
-  // alphabetical by location within each (groupItemsByLocation's own sort).
-  const { groups: locationGroups } = groupItemsByLocation(standupReportDedupe(standupIncludedItems(allItems)));
-  const caRows = standupLocationSheetRows(locationGroups.filter((g) => g.state === "CA"));
-  const otherRows = standupLocationSheetRows(locationGroups.filter((g) => g.state !== "CA"));
-  const caWs = XLSX.utils.json_to_sheet(caRows.length ? caRows : [{ Location: "", Task: "No entries." }]);
-  const otherWs = XLSX.utils.json_to_sheet(otherRows.length ? otherRows : [{ Location: "", Task: "No entries." }]);
-  [caWs, otherWs].forEach((ws) => (ws["!cols"] = [{ wch: 28 }, { wch: 80 }]));
-  standupApplyTaskColumnSizing(caWs, caRows, "Task");
-  standupApplyTaskColumnSizing(otherWs, otherRows, "Task");
-  XLSX.utils.book_append_sheet(wb, caWs, "Cali");
-  XLSX.utils.book_append_sheet(wb, otherWs, "Outside Cali");
-
-  // ---- Sheet 5: Categories (alphabetical, with counts) ----
-  // The old "Overview" sheet's Category/Tasks columns, renamed/moved to
-  // last per Huy's request, and now alphabetical (standupTagGroupsAlphabetical)
-  // instead of the fixed Critical/Urgent-first order.
-  const totalIncluded = alphaByTag.reduce((sum, c) => sum + c.items.length, 0);
-  const categoriesAoa = [
-    ["Category", "Tasks"],
-    ...alphaByTag.map((c) => [c.tag.label, c.items.length]),
-    ["Total", totalIncluded],
-  ];
-  const categoriesWs = XLSX.utils.aoa_to_sheet(categoriesAoa);
-  categoriesWs["!cols"] = [{ wch: 24 }, { wch: 10 }];
-  XLSX.utils.book_append_sheet(wb, categoriesWs, "Categories");
-
+  // Categories: how many included entries each category has, alphabetical.
+  const cats = wb.addWorksheet("Categories");
+  cats.columns = [{ width: 30 }, { width: 12 }];
+  standupXlHeaderRow(cats, ["Category", "Entries"]);
+  standupTagGroupsAlphabetical()
+    .map((tag) => [tag.label, tag.keys.reduce((sum, key) => sum + allItems.filter((i) => i.included !== false && standupPrimaryTag(i) === key).length, 0)])
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .forEach((row) => cats.addRow(row));
   return wb;
 }
 
-async function exportStandupToExcel(dateStr, items, introText) {
-  const wb = await buildStandupExcelWorkbook(dateStr, items, introText);
+// introText is accepted for the existing callers but not used (see the note above).
+async function exportStandupToExcel(dateStr, items) {
+  const wb = await buildStandupExcelWorkbook(dateStr, items);
   if (!wb) return;
-  const version = nextStandupExportFileTag(dateStr);
-  const stamp = standupDateToFilenameStamp(dateStr);
-  XLSX.writeFile(wb, `Huy_Nguyen_Standup_${stamp}_${version}.xlsx`);
+  await standupXlSave(wb, `Cubework_Standup_${dateStr}_${nextStandupExportFileTag(dateStr)}.xlsx`);
 }
 
 standupExportExcelBtn?.addEventListener("click", async () => {
@@ -7166,72 +7213,56 @@ standupExportExcelBtn?.addEventListener("click", async () => {
 // distinguishes which day each row came from) rather than one sheet set per
 // day - 45+ saved days x 8 tags would otherwise mean 300+ sheets, which
 // nobody could actually navigate.
-function nextStandupExportAllFileTag() {
-  const dateStr = dateToInputValue(new Date());
-  const storageKey = "standupExportAllCount_" + dateStr;
-  const count = parseInt(localStorage.getItem(storageKey) || "0", 10) + 1;
-  localStorage.setItem(storageKey, String(count));
-  return { dateStr, version: `V1.${count - 1}` };
-}
-
+// Export All: an Overview (one row a day, newest first, how many entries each category has) and one sheet per category with that
+// category's included entries from every day (Date | Entry | Location | Summary) - ported from the Cubework IT page.
 async function buildStandupAllSavesExcelWorkbook(saves) {
-  await ensureXLSX();
+  await ensureExcelJS();
   if (!saves.length) {
     alert("Nothing saved yet to export.");
     return null;
   }
-
-  // Most recent day first, then working backwards - matches the Saved
-  // list's own newest-first display order (subscribeToStandupSaves'
-  // orderBy("date", "desc")) and Huy's 2026-08-04 request that the export
-  // read newest-on-top rather than as an oldest-first timeline.
-  const sortedSaves = [...saves].sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
-
-  const allTags = standupAllTags();
-  const byTag = allTags.map((tag) => ({ tag, rows: [] }));
-  const byTagLookup = new Map(byTag.map((c) => [c.tag.key, c]));
-  const overviewRows = [];
-
-  sortedSaves.forEach((save) => {
-    const items = (save.items || []).filter((i) => i.included !== false && (i.text || "").trim());
-    const perTagCounts = {};
-    items.forEach((i) => {
-      const bucket = byTagLookup.get(i.tag) || byTagLookup.get("other");
-      bucket.rows.push({ Date: standupDateToMMDDYYYY(save.date), Task: i.text });
-      perTagCounts[bucket.tag.key] = (perTagCounts[bucket.tag.key] || 0) + 1;
-    });
-    overviewRows.push({
-      Date: standupDateToMMDDYYYY(save.date),
-      "Total Tasks": items.length,
-      ...Object.fromEntries(allTags.map((t) => [t.label, perTagCounts[t.key] || 0])),
-    });
-  });
-
-  const wb = XLSX.utils.book_new();
-
-  const overviewWs = XLSX.utils.json_to_sheet(overviewRows);
-  overviewWs["!cols"] = [{ wch: 12 }, { wch: 12 }, ...allTags.map(() => ({ wch: 14 }))];
-  XLSX.utils.book_append_sheet(wb, overviewWs, "Overview");
-
-  byTag
-    .filter((c) => c.rows.length)
-    .forEach((c) => {
-      const ws = XLSX.utils.json_to_sheet(c.rows);
-      ws["!cols"] = [{ wch: 12 }, { wch: 90 }];
-      const headerRow = { hpt: 18 };
-      const dataRows = c.rows.map((row) => ({ hpt: Math.max(1, row.Task.split("\n").length) * 15 }));
-      ws["!rows"] = [headerRow, ...dataRows];
-      XLSX.utils.book_append_sheet(wb, ws, standupExcelSheetName(c.tag.label));
-    });
-
+  const wb = new ExcelJS.Workbook();
+  wb.created = new Date();
+  const days = [...saves].sort((a, b) => (a.date > b.date ? -1 : a.date < b.date ? 1 : 0));
+  const tags = standupTagGroupsAlphabetical();
+  const pooled = new Map(); // tag label -> [{ date, item }]
+  const perDay = new Map(); // date -> Map(tag label -> count)
+  for (const s of days) {
+    const counts = new Map();
+    const included = (s.items || []).filter((i) => i.included !== false && (i.text || "").trim());
+    for (const tag of tags) {
+      const list = tag.keys.flatMap((key) => included.filter((i) => standupPrimaryTag(i) === key));
+      if (!list.length) continue;
+      counts.set(tag.label, list.length);
+      pooled.set(tag.label, [...(pooled.get(tag.label) || []), ...list.map((item) => ({ date: s.date, item }))]);
+    }
+    perDay.set(s.date, counts);
+  }
+  const ordered = tags.filter((t) => pooled.has(t.label)).sort((a, b) => a.label.localeCompare(b.label));
+  const used = new Set(["overview"]);
+  const overview = wb.addWorksheet("Overview");
+  overview.columns = [{ width: 14 }, { width: 10 }, ...ordered.map(() => ({ width: 16 }))];
+  standupXlHeaderRow(overview, ["Date", "Entries", ...ordered.map((t) => t.label)]);
+  for (const s of days) {
+    const counts = perDay.get(s.date);
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    overview.addRow([standupDateToMMDDYYYY(s.date), total, ...ordered.map((t) => counts.get(t.label) || 0)]);
+  }
+  for (const tag of ordered) {
+    const sheet = wb.addWorksheet(standupXlSheetName(tag.label, used));
+    sheet.columns = [{ width: 14 }, { width: 60 }, { width: 28 }, { width: 70 }];
+    standupXlHeaderRow(sheet, ["Date", "Entry", "Location", "Summary"]);
+    for (const { date, item } of pooled.get(tag.label)) {
+      sheet.addRow([standupDateToMMDDYYYY(date), item.text, effectiveEntryLocation(item) || "", item.threadSummary || item.aiReportSummary || ""]).alignment = { wrapText: true, vertical: "top" };
+    }
+  }
   return wb;
 }
 
 async function exportAllStandupSavesToExcel() {
   const wb = await buildStandupAllSavesExcelWorkbook(allStandupSaves);
   if (!wb) return;
-  const { dateStr, version } = nextStandupExportAllFileTag();
-  XLSX.writeFile(wb, `Huy_Nguyen_Standup_AllSaved_${dateStr}_${version}.xlsx`);
+  await standupXlSave(wb, "Cubework_Standup_All_Saved.xlsx");
 }
 
 standupExportAllBtn?.addEventListener("click", async () => {
