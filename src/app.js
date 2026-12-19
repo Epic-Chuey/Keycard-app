@@ -7715,6 +7715,193 @@ function buildStandupEmailBody() {
 // preview and Send). Cleared (back to null) on both Cancel and after a
 // successful/failed Send, so a stale payload can never linger and get sent
 // by a later, unrelated click.
+// ---- Editable email recipients (2026-12-18, Stage 13, ported from the Cubework IT page's Preview Email popup) ----
+// To / Cc / Bcc are address chips: type an address and press Enter, comma, semicolon or space (or just leave the box); paste a list;
+// Backspace on an empty box removes the last chip; drag a chip to another row to move it. An address lives in one row only. The choice
+// is remembered in this browser (localStorage) and starts as the two original recipients, both in To. Only @cubework.com addresses are
+// accepted (the mail goes out from the shared Microsoft sign-in; the server checks too), at most 50 in all, at least one in To.
+// Suggestions are local: addresses used before plus the people in the pulled conversations (the shared sign-in has no directory access).
+const STANDUP_EMAIL_RECIPIENTS_KEY = "keycardStandupEmailRecipients";
+const STANDUP_EMAIL_DOMAIN = "cubework.com";
+const STANDUP_EMAIL_MAX_RECIPIENTS = 50;
+const STANDUP_EMAIL_FIELDS = ["to", "cc", "bcc"];
+const STANDUP_EMAIL_FIELD_LABELS = { to: "To", cc: "Cc", bcc: "Bcc" };
+const STANDUP_EMAIL_DEFAULTS = { to: ["kuan.goh@cubework.com", "huy.nguyen@cubework.com"], cc: [], bcc: [] };
+const standupEmailRecipientsEl = document.getElementById("standupEmailRecipients");
+const standupEmailRecipientsMsgEl = document.getElementById("standupEmailRecipientsMsg");
+const standupEmailSuggestionsEl = document.getElementById("standupEmailSuggestions");
+
+// "" when the text is a usable address, else why not.
+function standupEmailProblem(addr) {
+  if (!/^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(addr) || addr.length > 254) return "is not a valid email address";
+  if (addr.split("@")[1] !== STANDUP_EMAIL_DOMAIN) return `must be an @${STANDUP_EMAIL_DOMAIN} address`;
+  return "";
+}
+function standupParseEmailList(text) {
+  return String(text || "").split(/[;,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+}
+function standupLoadRecipients() {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(STANDUP_EMAIL_RECIPIENTS_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      const out = { to: [], cc: [], bcc: [] };
+      const seen = new Set();
+      for (const field of STANDUP_EMAIL_FIELDS) {
+        for (const raw of Array.isArray(saved[field]) ? saved[field] : []) {
+          const a = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+          if (a && !standupEmailProblem(a) && !seen.has(a)) {
+            seen.add(a);
+            out[field].push(a);
+          }
+        }
+      }
+      if (out.to.length) return out;
+    }
+  } catch {
+    /* unreadable saved choice: use the defaults */
+  }
+  return { to: [...STANDUP_EMAIL_DEFAULTS.to], cc: [], bcc: [] };
+}
+let standupRecipients = standupLoadRecipients();
+function standupSaveRecipients() {
+  try {
+    window.localStorage.setItem(STANDUP_EMAIL_RECIPIENTS_KEY, JSON.stringify(standupRecipients));
+  } catch {
+    /* private mode: the choice just is not remembered */
+  }
+}
+// Adds the addresses in `text` to a row (moving any that sit in another row). Returns the ones that were refused, with the reason.
+function standupAddRecipients(field, text) {
+  const refused = [];
+  for (const addr of standupParseEmailList(text)) {
+    const why = standupEmailProblem(addr);
+    if (why) {
+      refused.push(`${addr} ${why}`);
+      continue;
+    }
+    for (const other of STANDUP_EMAIL_FIELDS) if (other !== field) standupRecipients[other] = standupRecipients[other].filter((x) => x !== addr);
+    if (!standupRecipients[field].includes(addr)) standupRecipients[field].push(addr);
+  }
+  standupSaveRecipients();
+  return refused;
+}
+function standupMoveRecipient(from, to, addr) {
+  if (!STANDUP_EMAIL_FIELDS.includes(from) || !STANDUP_EMAIL_FIELDS.includes(to) || from === to || !standupRecipients[from].includes(addr)) return;
+  standupRecipients[from] = standupRecipients[from].filter((x) => x !== addr);
+  if (!standupRecipients[to].includes(addr)) standupRecipients[to].push(addr);
+  standupSaveRecipients();
+}
+// What Submit sends, or { error } when it cannot go yet.
+function standupRecipientsForSend() {
+  const { to, cc, bcc } = standupRecipients;
+  if (!to.length) return { error: "Enter at least one To address." };
+  if (to.length + cc.length + bcc.length > STANDUP_EMAIL_MAX_RECIPIENTS) return { error: `At most ${STANDUP_EMAIL_MAX_RECIPIENTS} recipients.` };
+  return { to: [...to], cc: [...cc], bcc: [...bcc] };
+}
+function standupRecipientSuggestions() {
+  const mine = new Set(STANDUP_EMAIL_FIELDS.flatMap((f) => standupRecipients[f]));
+  const found = new Set();
+  for (const item of standupChecklistItems) {
+    for (const addr of [item.senderEmail, item.initial?.senderEmail, ...(item.conversationMessages || []).map((m) => m?.senderEmail)]) {
+      const a = typeof addr === "string" ? addr.trim().toLowerCase() : "";
+      if (a && !standupEmailProblem(a) && !mine.has(a)) found.add(a);
+    }
+  }
+  for (const a of STANDUP_EMAIL_DEFAULTS.to) if (!mine.has(a)) found.add(a);
+  return [...found].sort();
+}
+function renderStandupRecipients(focusField) {
+  if (!standupEmailRecipientsEl) return;
+  standupEmailRecipientsEl.innerHTML = STANDUP_EMAIL_FIELDS.map((field) => {
+    const chips = standupRecipients[field]
+      .map(
+        (a) =>
+          `<span class="standup-rcpt-chip" draggable="true" data-field="${field}" data-email="${escapeHtml(a)}" style="display:inline-flex; align-items:center; gap:4px; padding:2px 4px 2px 8px; border-radius:9999px; background:#2a3a55; border:1px solid #3b82f6; color:#e0e7ff; font-size:12px; cursor:grab;">${escapeHtml(a)}<button type="button" class="standup-rcpt-remove" data-field="${field}" data-email="${escapeHtml(a)}" title="Remove ${escapeHtml(a)}" style="border:0; background:transparent; color:#e0e7ff; cursor:pointer; padding:0 4px; font-size:13px; line-height:1;">×</button></span>`
+      )
+      .join("");
+    return `<div class="standup-rcpt-row" data-field="${field}" style="display:flex; gap:8px; align-items:flex-start;"><strong style="width:30px; padding-top:5px; font-size:13px;">${STANDUP_EMAIL_FIELD_LABELS[field]}:</strong><div class="standup-rcpt-box" data-field="${field}" style="flex:1; display:flex; flex-wrap:wrap; gap:4px; align-items:center; min-height:30px; padding:3px 6px; border:1px solid #38383c; border-radius:8px; background:#19191b;">${chips}<input type="text" class="standup-rcpt-input" data-field="${field}" list="standupEmailSuggestions" placeholder="${standupRecipients[field].length ? "" : "Add address"}" aria-label="${STANDUP_EMAIL_FIELD_LABELS[field]} address" style="flex:1; min-width:140px; border:0; outline:0; background:transparent; color:#f4f4f5; font-size:13px; padding:4px 2px;" /></div></div>`;
+  }).join("");
+  if (standupEmailSuggestionsEl) standupEmailSuggestionsEl.innerHTML = standupRecipientSuggestions().map((a) => `<option value="${escapeHtml(a)}"></option>`).join("");
+  if (focusField) standupEmailRecipientsEl.querySelector(`.standup-rcpt-input[data-field="${focusField}"]`)?.focus();
+}
+// Returns true when something typed was refused (its text stays in the box to be fixed). refocus: put the cursor back in that row's box
+// (typing, pasting); leaving the box must never pull focus back.
+function standupCommitRecipientInput(input, refocus = false) {
+  const field = input.dataset.field;
+  const text = input.value;
+  if (!text.trim()) return false;
+  const refused = standupAddRecipients(field, text);
+  if (standupEmailRecipientsMsgEl) standupEmailRecipientsMsgEl.textContent = refused.length ? `Not added: ${refused.join("; ")}.` : "";
+  renderStandupRecipients(refocus ? field : undefined);
+  // keep any refused text in the box so it can be fixed
+  if (refused.length) {
+    const box = standupEmailRecipientsEl?.querySelector(`.standup-rcpt-input[data-field="${field}"]`);
+    if (box) box.value = refused.map((x) => x.split(" ")[0]).join(", ");
+  }
+  return refused.length > 0;
+}
+standupEmailRecipientsEl?.addEventListener("keydown", (e) => {
+  const input = e.target.closest?.(".standup-rcpt-input");
+  if (!input || e.isComposing) return;
+  if (e.key === "Enter" || e.key === "," || e.key === ";" || e.key === " ") {
+    if (!input.value.trim() && e.key !== "Enter") return e.preventDefault();
+    e.preventDefault();
+    standupCommitRecipientInput(input, true);
+  } else if (e.key === "Backspace" && !input.value) {
+    const field = input.dataset.field;
+    if (standupRecipients[field].length) {
+      standupRecipients[field].pop();
+      standupSaveRecipients();
+      renderStandupRecipients(field);
+    }
+  }
+});
+standupEmailRecipientsEl?.addEventListener("paste", (e) => {
+  const input = e.target.closest?.(".standup-rcpt-input");
+  if (!input) return;
+  e.preventDefault();
+  input.value = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+  standupCommitRecipientInput(input, true);
+});
+standupEmailRecipientsEl?.addEventListener("focusout", (e) => {
+  const input = e.target.closest?.(".standup-rcpt-input");
+  if (input && input.value.trim()) standupCommitRecipientInput(input);
+});
+standupEmailRecipientsEl?.addEventListener("input", (e) => {
+  // picking a suggestion from the list fills the whole address at once
+  const input = e.target.closest?.(".standup-rcpt-input");
+  if (input && e.inputType === "insertReplacementText") standupCommitRecipientInput(input, true);
+});
+standupEmailRecipientsEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest?.(".standup-rcpt-remove");
+  if (!btn) return;
+  const { field, email } = btn.dataset;
+  standupRecipients[field] = standupRecipients[field].filter((x) => x !== email);
+  standupSaveRecipients();
+  if (standupEmailRecipientsMsgEl) standupEmailRecipientsMsgEl.textContent = "";
+  renderStandupRecipients();
+});
+standupEmailRecipientsEl?.addEventListener("dragstart", (e) => {
+  const chip = e.target.closest?.(".standup-rcpt-chip");
+  if (!chip) return;
+  e.dataTransfer?.setData("text/plain", JSON.stringify({ field: chip.dataset.field, email: chip.dataset.email }));
+});
+standupEmailRecipientsEl?.addEventListener("dragover", (e) => {
+  if (e.target.closest?.(".standup-rcpt-box")) e.preventDefault();
+});
+standupEmailRecipientsEl?.addEventListener("drop", (e) => {
+  const box = e.target.closest?.(".standup-rcpt-box");
+  if (!box) return;
+  e.preventDefault();
+  try {
+    const { field, email } = JSON.parse(e.dataTransfer?.getData("text/plain") || "{}");
+    standupMoveRecipient(field, box.dataset.field, email);
+  } catch {
+    /* not one of our chips */
+  }
+  renderStandupRecipients();
+});
+
 let standupPendingCaliIssuesEmail = null;
 
 function closeStandupEmailPreview() {
@@ -7773,6 +7960,10 @@ standupEmailFmtColorInput?.addEventListener("input", (e) => standupEmailExecCmd(
 
 standupEmailOpenBtn?.addEventListener("click", async (e) => {
   e.preventDefault();
+  if (!canEdit()) {
+    if (standupReportStatusEl) standupReportStatusEl.textContent = "You have view access. Sending email needs edit access.";
+    return;
+  }
   standupRefreshReportIfGenerated();
   standupEmailOpenBtn.disabled = true;
   const originalBtnText = standupEmailOpenBtn.textContent;
@@ -7792,6 +7983,8 @@ standupEmailOpenBtn?.addEventListener("click", async (e) => {
     }
     standupPendingCaliIssuesEmail = { subject: standupEmailSubject(), html };
     standupResetEmailFormatMode();
+    if (standupEmailRecipientsMsgEl) standupEmailRecipientsMsgEl.textContent = "";
+    renderStandupRecipients();
     if (standupEmailPreviewSubjectEl) standupEmailPreviewSubjectEl.textContent = standupPendingCaliIssuesEmail.subject;
     if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.innerHTML = html;
     if (standupEmailPreviewModalEl) standupEmailPreviewModalEl.style.display = "flex";
@@ -7821,13 +8014,24 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
   // "htmlBodyOverride" pattern as the CW Email Request tool's own Submit
   // handler (pt() in its bundled script).
   const outgoing = standupEmailFormatModeOn && standupEmailPreviewBodyEl ? { ...pending, html: standupEmailPreviewBodyEl.innerHTML } : pending;
+  // Anything still typed in a recipient box counts as typed (and is checked) before the send.
+  let refusedTyped = false;
+  standupEmailRecipientsEl?.querySelectorAll(".standup-rcpt-input").forEach((input) => {
+    if (standupCommitRecipientInput(input)) refusedTyped = true;
+  });
+  if (refusedTyped) return; // a typed address was refused: its text stays in the box and the reason is shown
+  const rcpt = standupRecipientsForSend();
+  if (rcpt.error) {
+    if (standupEmailRecipientsMsgEl) standupEmailRecipientsMsgEl.textContent = rcpt.error;
+    return;
+  }
   standupEmailPreviewSendBtn.disabled = true;
   standupEmailPreviewCancelBtn.disabled = true;
   const originalSendText = standupEmailPreviewSendBtn.textContent;
   standupEmailPreviewSendBtn.textContent = "Sending…";
   if (standupReportStatusEl) standupReportStatusEl.textContent = "Sending…";
   try {
-    await sendStandupCaliIssuesEmailFn(outgoing);
+    await sendStandupCaliIssuesEmailFn({ ...outgoing, to: rcpt.to, cc: rcpt.cc, bcc: rcpt.bcc });
     closeStandupEmailPreview();
     if (standupReportStatusEl) standupReportStatusEl.textContent = "Sending… saving…";
     try {

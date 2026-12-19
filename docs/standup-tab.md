@@ -293,3 +293,15 @@ Ported from the Cubework IT page. The one day queue with a shared Pull button be
 - One shared status line under both boxes. All four Pull buttons are disabled together while a pull runs, so two pulls never overlap (before, only the clicked button was).
 - Chips remove from their own queue. Load from Saved resets the single queue to that day and clears the range queue. The view-only hiding (Stage 10) still hides the whole "Target day(s)" card.
 - Ids: `#standupPullBtn` / `#standupPullAllBtn` / `#standupDateChips` belong to the single-day box; new `#standupRangeChips`, `#standupRangePullBtn`, `#standupRangePullAllBtn` to the range box. `standupRunPull(button, pullFn, sourceTag, days)` takes the days to pull.
+
+## Stage 13: editable email recipients (Report step, Preview email)
+
+Ported from the Cubework IT page's Preview Email popup. The To line was fixed text (kuan.goh@ and huy.nguyen@, both in To, no Cc). Now the popup has **To / Cc / Bcc** rows of address chips:
+
+- Type an address and press Enter, comma, semicolon or space (or just click away); paste a list; Backspace on an empty box removes the last chip; click × to remove; **drag a chip** to another row to move it. An address sits in one row only.
+- The choice is remembered per browser (`localStorage` key `keycardStandupEmailRecipients`). It starts as the two original recipients, both in To, so nothing changes until someone edits it.
+- Only **@cubework.com** addresses are accepted, at most **50** in all, at least one in To. A refused address stays in the box with the reason shown. The server repeats every check, so a hand-made call cannot bypass them.
+- Suggestions (a native address list) are local: addresses used before plus the people in the pulled conversations. The shared Microsoft sign-in only has Mail.Read and Mail.Send, so CWAPP's directory search is not possible without a new consent.
+- **Server:** `sendStandupCaliIssuesEmail` now needs the **edit** role (it was view), validates `to`/`cc`/`bcc`, drops an address from Cc/Bcc when it is already in To/Cc, and sends with Graph `toRecipients` / `ccRecipients` / `bccRecipients`. A page that sends no `to` still gets the two original recipients. Subject is capped at 300 characters, body at 2,000,000.
+- A view-only user clicking Preview & Send Email sees "You have view access. Sending email needs edit access."
+- The old comment that Cc "silently drops on this licensee" was about the Outlook deeplink; Graph `sendMail` handles Cc and Bcc normally.
