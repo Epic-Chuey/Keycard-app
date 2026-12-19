@@ -693,6 +693,9 @@ const standupRangeFromInput = document.getElementById("standupRangeFromInput");
 const standupRangeToInput = document.getElementById("standupRangeToInput");
 const standupAddRangeBtn = document.getElementById("standupAddRangeBtn");
 const standupDateChipsEl = document.getElementById("standupDateChips");
+const standupRangeChipsEl = document.getElementById("standupRangeChips");
+const standupRangePullBtn = document.getElementById("standupRangePullBtn");
+const standupRangePullAllBtn = document.getElementById("standupRangePullAllBtn");
 const standupPullBtn = document.getElementById("standupPullBtn");
 // 2026-09-11: "Pull All" - additive sibling of standupPullBtn, same queued
 // date(s), calls pullStandupMailboxAllFn (full-mailbox $search) instead of
@@ -2947,37 +2950,43 @@ function ensureStandupDateDefault() {
 // time to add via #standupAddDateBtn, and this array is what #standupPullBtn
 // actually pulls - and merges the results of - when clicked).
 let standupSelectedDates = [];
+// (Stage 12) The date-range box has its own queue; each box's Pull buttons pull only that box's days.
+let standupRangeDates = [];
 
-function addStandupSelectedDate(isoDate) {
-  if (!isoDate || standupSelectedDates.includes(isoDate)) return;
-  standupSelectedDates.push(isoDate);
-  standupSelectedDates.sort();
+function addStandupSelectedDate(isoDate, kind = "single") {
+  const queue = kind === "range" ? standupRangeDates : standupSelectedDates;
+  if (!isoDate || queue.includes(isoDate)) return;
+  queue.push(isoDate);
+  queue.sort();
   renderStandupDateChips();
 }
 
-function removeStandupSelectedDate(isoDate) {
-  standupSelectedDates = standupSelectedDates.filter((d) => d !== isoDate);
+function removeStandupSelectedDate(isoDate, kind = "single") {
+  if (kind === "range") standupRangeDates = standupRangeDates.filter((d) => d !== isoDate);
+  else standupSelectedDates = standupSelectedDates.filter((d) => d !== isoDate);
   renderStandupDateChips();
 }
 
 // standupDateToMMDDYYYY is defined further down (Steps 3 & 4's shared date
 // helpers) but hoisted the same as every other top-level `function` in this
 // file, so calling it here at click-time is safe regardless of file order.
+function standupChipsHtml(days, kind) {
+  const chips = days.map((d) => `<span class="standup-date-chip" data-date="${d}">${standupDateToMMDDYYYY(d)}<button type="button" data-remove-date="${d}" data-queue="${kind}" title="Remove ${d}">×</button></span>`).join("");
+  const span = days.length > 1 ? `<span class="standup-subtle">${standupDateToMMDDYYYY(days[0])} – ${standupDateToMMDDYYYY(days[days.length - 1])}</span>` : "";
+  return chips + span;
+}
 function renderStandupDateChips() {
-  if (!standupDateChipsEl) return;
-  standupDateChipsEl.innerHTML = standupSelectedDates
-    .map(
-      (d) =>
-        `<span class="standup-date-chip" data-date="${d}">${standupDateToMMDDYYYY(d)}<button type="button" data-remove-date="${d}" title="Remove ${d}">×</button></span>`
-    )
-    .join("");
+  if (standupDateChipsEl) standupDateChipsEl.innerHTML = standupChipsHtml(standupSelectedDates, "single");
+  if (standupRangeChipsEl) standupRangeChipsEl.innerHTML = standupChipsHtml(standupRangeDates, "range");
 }
 
-standupDateChipsEl?.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-remove-date]");
-  if (!btn) return;
-  removeStandupSelectedDate(btn.dataset.removeDate);
-});
+for (const el of [standupDateChipsEl, standupRangeChipsEl]) {
+  el?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove-date]");
+    if (!btn) return;
+    removeStandupSelectedDate(btn.dataset.removeDate, btn.dataset.queue === "range" ? "range" : "single");
+  });
+}
 
 standupAddDateBtn?.addEventListener("click", () => {
   if (!canEdit()) return;
@@ -3027,7 +3036,7 @@ standupAddRangeBtn?.addEventListener("click", () => {
   }
   const allDays = enumerateStandupDateRange(from, to);
   const capped = allDays.slice(0, STANDUP_ADD_RANGE_MAX_DAYS);
-  capped.forEach(addStandupSelectedDate);
+  capped.forEach((d) => addStandupSelectedDate(d, "range"));
   if (standupPullStatusEl) {
     standupPullStatusEl.textContent =
       allDays.length > capped.length
@@ -3608,17 +3617,19 @@ async function standupFillThreadSummaries(items, runId, headline) {
   await Promise.all(Array.from({ length: Math.min(STANDUP_SUMMARY_CONCURRENCY, convIds.length) }, worker));
 }
 
-async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
+async function standupRunPull(buttonEl, pullFn, pullSourceTag, days = standupSelectedDates) {
   const runId = ++standupPullRunId;
-  if (!standupSelectedDates.length) {
+  if (!days.length) {
     if (standupPullStatusEl) standupPullStatusEl.textContent = "Add a target day first.";
     return;
   }
-  buttonEl.disabled = true;
+  // All four Pull buttons wait together, so two pulls never run at once.
+  const allPullButtons = [standupPullBtn, standupPullAllBtn, standupRangePullBtn, standupRangePullAllBtn].filter(Boolean);
+  allPullButtons.forEach((b) => (b.disabled = true));
   const originalText = buttonEl.textContent;
   if (standupPullStatusEl) standupPullStatusEl.textContent = "";
   try {
-    const datesToPull = [...standupSelectedDates];
+    const datesToPull = [...days];
     const pulledByDate = [];
     let earliestStart = null;
     let latestEnd = null;
@@ -3732,7 +3743,7 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
     if (standupPullStatusEl) standupPullStatusEl.textContent = err?.message || "Something went wrong.";
     console.error(err);
   } finally {
-    buttonEl.disabled = false;
+    allPullButtons.forEach((b) => (b.disabled = false));
     setTimeout(() => {
       if (buttonEl.textContent === "Pull failed") buttonEl.textContent = originalText;
     }, 3000);
@@ -3764,6 +3775,18 @@ standupPullAllBtn?.addEventListener("click", () => {
   if (!standupRequireEdit(standupPullStatusEl)) return;
   if (standupPullAllBtn) standupPullAllBtn.textContent = "Pull All";
   standupRunPull(standupPullAllBtn, pullStandupMailboxAllFn, "mailboxAll");
+});
+
+// (Stage 12) The date-range box: same two actions, over its own queued days.
+standupRangePullBtn?.addEventListener("click", () => {
+  if (!standupRequireEdit(standupPullStatusEl)) return;
+  standupRangePullBtn.textContent = "Pull";
+  standupRunPull(standupRangePullBtn, pullStandupEmailsWithSummaryFn, null, standupRangeDates);
+});
+standupRangePullAllBtn?.addEventListener("click", () => {
+  if (!standupRequireEdit(standupPullStatusEl)) return;
+  standupRangePullAllBtn.textContent = "Pull All";
+  standupRunPull(standupRangePullAllBtn, pullStandupMailboxAllFn, "mailboxAll", standupRangeDates);
 });
 
 // ---- Step 1 (cont'd): the inline checklist itself --------------------------
@@ -8417,6 +8440,7 @@ standupSavedListEl?.addEventListener("click", async (e) => {
     // reflect reality instead of whatever was queued before Load was clicked.
     standupLastPulledDates = [save.date];
     standupSelectedDates = [save.date];
+    standupRangeDates = [];
     if (standupDateInput) standupDateInput.value = save.date;
     renderStandupDateChips();
     // Jump to the Pull step (reuses the nav's own click handler so the

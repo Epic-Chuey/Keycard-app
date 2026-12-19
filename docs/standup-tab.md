@@ -283,3 +283,13 @@ Ported from the Cubework IT page (`standup-pull.tsx`). Pull and Pull All used to
 - Starting a new pull stops the old summarizing run. The final status reads "N task(s) ... , M with summaries".
 - Backward compatible: an old server ignores `skipSummaries` and returns summaries inline, in which case no per-thread calls are made.
 - Server: `pullStandupEmailsWithSummary` and `pullStandupMailboxAll` skip the summary step when `skipSummaries` is set; `summarizeStandupThread` is new in `functions/index.js`. Deploy the functions before (or with) the page.
+
+## Stage 12: separate Single day and Date range boxes (Pull step)
+
+Ported from the Cubework IT page. The one day queue with a shared Pull button became two boxes under "Target day(s)":
+
+- **Single day**: day picker, + Add day, its own chips, its own **Pull** and **Pull All**. Pulls only the days queued here.
+- **Date range**: From / To, + Add range, its own chips (with the first-to-last span), its own **Pull** and **Pull All**. Pulls only the days queued here. The existing checks stay: both days required, start not after end, at most 31 days per click ("add the rest as another range").
+- One shared status line under both boxes. All four Pull buttons are disabled together while a pull runs, so two pulls never overlap (before, only the clicked button was).
+- Chips remove from their own queue. Load from Saved resets the single queue to that day and clears the range queue. The view-only hiding (Stage 10) still hides the whole "Target day(s)" card.
+- Ids: `#standupPullBtn` / `#standupPullAllBtn` / `#standupDateChips` belong to the single-day box; new `#standupRangeChips`, `#standupRangePullBtn`, `#standupRangePullAllBtn` to the range box. `standupRunPull(button, pullFn, sourceTag, days)` takes the days to pull.

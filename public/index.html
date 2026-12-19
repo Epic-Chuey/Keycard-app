@@ -1171,29 +1171,42 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              full-mailbox Graph $search, not folder-scoped) instead of
              pullStandupEmailsWithSummaryFn - see that handler in app.js. -->
         <div id="standupViewOnlyNote" class="standup-card" style="display:none; font-size:13px;">You have view access. Pulling email and editing entries need edit access, so those controls are hidden. The report, saved days and downloads still work.</div>
+        <!-- (Stage 12) Two boxes, as on the Cubework IT page: "Single day" and "Date range" each keep their own queued days (chips)
+             and their own Pull / Pull All, and each pulls only its own days. #standupPullBtn / #standupPullAllBtn belong to the single
+             day box; #standupRangePullBtn / #standupRangePullAllBtn to the range box. Both share the one status line below. -->
         <div class="standup-card">
           <div class="standup-section-title">Target day(s)</div>
-          <div class="standup-toolbar-row" style="margin-bottom:8px;">
-            <label for="standupDateInput" class="standup-subtle">Target day(s) (PT):</label>
-            <input type="date" id="standupDateInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
-            <button id="standupAddDateBtn" class="secondary">+ Add day</button>
-            <button id="standupPullBtn">Pull</button>
-            <button id="standupPullAllBtn" title="Full-mailbox search (not just Sent Items) for the same target day(s)">Pull All</button>
-            <span id="standupPullStatus" class="standup-subtle"></span>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px;">
+            <div style="display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2);">
+              <div class="standup-subtle" style="font-size:10px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase;">Single day</div>
+              <div class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;">
+                <label for="standupDateInput" class="standup-subtle">Day (PT):</label>
+                <input type="date" id="standupDateInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
+                <button id="standupAddDateBtn" class="secondary">+ Add day</button>
+              </div>
+              <div id="standupDateChips" class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;"></div>
+              <div class="standup-toolbar-row" style="margin:auto 0 0; padding-top:8px; border-top:1px solid var(--border); justify-content:flex-start;">
+                <button id="standupPullBtn">Pull</button>
+                <button id="standupPullAllBtn" title="Full-mailbox search (not just Sent Items) for these days">Pull All</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2);">
+              <div class="standup-subtle" style="font-size:10px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase;">Date range</div>
+              <div class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;">
+                <label for="standupRangeFromInput" class="standup-subtle">From:</label>
+                <input type="date" id="standupRangeFromInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
+                <label for="standupRangeToInput" class="standup-subtle">To:</label>
+                <input type="date" id="standupRangeToInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
+                <button id="standupAddRangeBtn" class="secondary">+ Add range</button>
+              </div>
+              <div id="standupRangeChips" class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;"></div>
+              <div class="standup-toolbar-row" style="margin:auto 0 0; padding-top:8px; border-top:1px solid var(--border); justify-content:flex-start;">
+                <button id="standupRangePullBtn">Pull</button>
+                <button id="standupRangePullAllBtn" title="Full-mailbox search (not just Sent Items) for these days">Pull All</button>
+              </div>
+            </div>
           </div>
-          <!-- Range shortcut (2026-08-10) - queues every day From/To (inclusive)
-               in one click instead of clicking "+ Add day" once per day. Just a
-               faster way to fill standupSelectedDates - each day still gets its
-               own chip above and its own pullStandupEmailsWithSummary call when
-               Pull runs, same as adding them one at a time would. -->
-          <div class="standup-toolbar-row standup-subtle" style="margin-bottom:10px;">
-            <span>or a range:</span>
-            <input type="date" id="standupRangeFromInput" aria-label="Range start" style="padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:13px;" />
-            <span>to</span>
-            <input type="date" id="standupRangeToInput" aria-label="Range end" style="padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:13px;" />
-            <button id="standupAddRangeBtn" class="secondary">+ Add range</button>
-          </div>
-          <div id="standupDateChips" class="standup-toolbar-row" style="margin-bottom:0;"></div>
+          <div style="margin-top:10px;"><span id="standupPullStatus" class="standup-subtle"></span></div>
         </div>
         <!-- Learned categories (2026-09-29) - the subject-pattern -> category
              associations Standup has learned from what you finally selected
