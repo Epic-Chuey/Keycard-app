@@ -487,3 +487,13 @@ Saved step, compared with CWAPP again. Wording and two buttons only; behavior is
 - Delete dialog: title "Delete this saved standup?", body "The standup for <date> will be deleted. This cannot be undone."; after deleting: "Saved standup deleted."
 - Load failure: "Failed to load the saved standups". "Export All" is "Export all".
 - Not changed on purpose: search shows whole days (editors), Delete follows edit access, Load into Checklist and the saved-by line stay. Daily To-Do's Saved step is untouched.
+
+## Stage 34 - Pull step wording and Transfer bar follow CWAPP (2026-12-19)
+
+Pull step, compared with CWAPP again. Wording, plus the Transfer to Issue button.
+
+- Labels: "Day", "From", "To" (no colons, no "(PT)"); the "Target day(s)" heading is gone; Pull All tooltip "Read every folder of your mailbox, not just Sent Items"; task box placeholder "Add a task by hand"; "Sort all"; the rules panel is "Learned rules".
+- Empty list: "No entries yet. Add a day and press Pull."; the pull result says "N entries" (was "N task(s)"); the rest of that line (days, merged duplicates, date window, summaries) stays.
+- Day and range messages: one range error "Choose a From day that is not after the To day."; a capped range says "Added the first N days. Click again to add more."; a successful add clears the line; Add day with no date does nothing.
+- Transfer to Issue (Pull step and Report Section 2): the button reads "Transfer to Issue → (N)" with the ticked count and "Sending…" while it runs; the browser confirm popup is gone, so it sends straight away; result "N new Issues (x → Cali, y → Outside Cali), N added to existing Issues." plus any failures; nothing ticked says "Tick at least one entry to transfer."
+- Not changed on purpose: the inline region prompt and "Continue transfer", the richer pull status line, the row labels.

@@ -1184,34 +1184,33 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              and their own Pull / Pull All, and each pulls only its own days. #standupPullBtn / #standupPullAllBtn belong to the single
              day box; #standupRangePullBtn / #standupRangePullAllBtn to the range box. Both share the one status line below. -->
         <div class="standup-card">
-          <div class="standup-section-title">Target day(s)</div>
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:12px;">
             <div style="display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2);">
               <div class="standup-subtle" style="font-size:10px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase;">Single day</div>
               <div class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;">
-                <label for="standupDateInput" class="standup-subtle">Day (PT):</label>
+                <label for="standupDateInput" class="standup-subtle">Day</label>
                 <input type="date" id="standupDateInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
                 <button id="standupAddDateBtn" class="secondary">+ Add day</button>
               </div>
               <div id="standupDateChips" class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;"></div>
               <div class="standup-toolbar-row" style="margin:auto 0 0; padding-top:8px; border-top:1px solid var(--border); justify-content:flex-start;">
                 <button id="standupPullBtn">Pull</button>
-                <button id="standupPullAllBtn" title="Full-mailbox search (not just Sent Items) for these days">Pull All</button>
+                <button id="standupPullAllBtn" title="Read every folder of your mailbox, not just Sent Items">Pull All</button>
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2);">
               <div class="standup-subtle" style="font-size:10px; font-weight:700; letter-spacing:0.2em; text-transform:uppercase;">Date range</div>
               <div class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;">
-                <label for="standupRangeFromInput" class="standup-subtle">From:</label>
+                <label for="standupRangeFromInput" class="standup-subtle">From</label>
                 <input type="date" id="standupRangeFromInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
-                <label for="standupRangeToInput" class="standup-subtle">To:</label>
+                <label for="standupRangeToInput" class="standup-subtle">To</label>
                 <input type="date" id="standupRangeToInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
                 <button id="standupAddRangeBtn" class="secondary">+ Add range</button>
               </div>
               <div id="standupRangeChips" class="standup-toolbar-row" style="margin-bottom:0; justify-content:flex-start;"></div>
               <div class="standup-toolbar-row" style="margin:auto 0 0; padding-top:8px; border-top:1px solid var(--border); justify-content:flex-start;">
                 <button id="standupRangePullBtn">Pull</button>
-                <button id="standupRangePullAllBtn" title="Full-mailbox search (not just Sent Items) for these days">Pull All</button>
+                <button id="standupRangePullAllBtn" title="Read every folder of your mailbox, not just Sent Items">Pull All</button>
               </div>
             </div>
           </div>
@@ -1223,12 +1222,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              default; lets you delete a rule that learned something wrong.
              See renderStandupCategoryRulesList in app.js. -->
         <details id="standupCategoryRulesWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-size:13px; color:var(--accent-blue);">Learned categories (from your Transfer to Issue selections)</summary>
+          <summary style="cursor:pointer; font-size:13px; color:var(--accent-blue);">Learned rules</summary>
           <div id="standupCategoryRulesList" style="margin-top:8px;"></div>
         </details>
         <div class="standup-card">
           <div class="standup-toolbar-row" style="margin-bottom:12px;">
-            <input type="text" id="standupAddTaskInput" maxlength="500" placeholder="Add a task by hand - type it and press Enter" aria-label="Add a task by hand" style="flex:1; min-width:200px; max-width:420px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px; box-sizing:border-box;" />
+            <input type="text" id="standupAddTaskInput" maxlength="500" placeholder="Add a task by hand" aria-label="Add a task by hand" style="flex:1; min-width:200px; max-width:420px; padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px; box-sizing:border-box;" />
             <button id="standupAddTaskBtn" class="secondary">+ Add task</button>
             <!-- 2026-09-14: sorting is no longer automatic (see
                  renderStandupChecklist in app.js) - selecting/deselecting a
@@ -1236,7 +1235,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
                  order it's already in, so nothing jumps around underneath a
                  click. This button is now the only thing that groups the
                  list by category - see standupSortAllBtn in app.js. -->
-            <button id="standupSortAllBtn" class="secondary" title="Group the list by category - the list otherwise never re-sorts itself">Sort All</button>
+            <button id="standupSortAllBtn" class="secondary" title="Group the list by category - the list otherwise never re-sorts itself">Sort all</button>
             <span id="standupChecklistStatus" class="standup-subtle"></span>
           </div>
           <!-- "Transfer to Issue" straight from Pull (2026-09-29) - shown as
@@ -1251,7 +1250,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
               <span class="standup-subtle">Send to Issue:</span>
               <button type="button" id="standupPullTransferSelectAllBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select all</button>
               <button type="button" id="standupPullTransferSelectNoneBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select none</button>
-              <button type="button" id="standupPullTransferToIssueBtn" style="font-size:13px; padding:6px 12px;">Transfer to Issue →</button>
+              <button type="button" id="standupPullTransferToIssueBtn" style="font-size:13px; padding:6px 12px;">Transfer to Issue → (0)</button>
             </div>
             <div id="standupPullTransferStatus" class="standup-subtle" style="margin-bottom:6px;"></div>
             <div id="standupPullTransferLocationPrompt" style="display:none; margin-bottom:10px; padding:12px; border:1px solid #fbbf24; border-radius:8px; background:#fffbeb;"></div>
@@ -1418,7 +1417,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
             <span style="font-size:12px; color:var(--muted);">Send to Issue:</span>
             <button type="button" id="standupTransferSelectAllBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select all</button>
             <button type="button" id="standupTransferSelectNoneBtn" class="secondary" style="font-size:12px; padding:4px 10px;">Select none</button>
-            <button type="button" id="standupTransferToIssueBtn" style="font-size:13px; padding:6px 12px;">Transfer to Issue →</button>
+            <button type="button" id="standupTransferToIssueBtn" style="font-size:13px; padding:6px 12px;">Transfer to Issue → (0)</button>
           </div>
           <div id="standupTransferToIssueStatus" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
           <!-- Unresolved-location prompt - shown when a selected entry has

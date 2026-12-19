@@ -2987,7 +2987,7 @@ for (const el of [standupDateChipsEl, standupRangeChipsEl]) {
 standupAddDateBtn?.addEventListener("click", () => {
   if (!canEdit()) return;
   if (!standupDateInput?.value) {
-    if (standupPullStatusEl) standupPullStatusEl.textContent = "Pick a day first.";
+    /* CWAPP ignores an empty day */
     return;
   }
   addStandupSelectedDate(standupDateInput.value);
@@ -3023,11 +3023,11 @@ standupAddRangeBtn?.addEventListener("click", () => {
   const from = standupRangeFromInput?.value;
   const to = standupRangeToInput?.value;
   if (!from || !to) {
-    if (standupPullStatusEl) standupPullStatusEl.textContent = "Pick both a start and end day for the range.";
+    if (standupPullStatusEl) standupPullStatusEl.textContent = "Choose a From day that is not after the To day.";
     return;
   }
   if (from > to) {
-    if (standupPullStatusEl) standupPullStatusEl.textContent = "Range start is after its end — swap them.";
+    if (standupPullStatusEl) standupPullStatusEl.textContent = "Choose a From day that is not after the To day.";
     return;
   }
   const allDays = enumerateStandupDateRange(from, to);
@@ -3036,8 +3036,8 @@ standupAddRangeBtn?.addEventListener("click", () => {
   if (standupPullStatusEl) {
     standupPullStatusEl.textContent =
       allDays.length > capped.length
-        ? `Queued ${capped.length} of ${allDays.length} days (capped at ${STANDUP_ADD_RANGE_MAX_DAYS} per range) — add the rest as another range.`
-        : `Queued ${capped.length} day(s): ${standupDateToMMDDYYYY(capped[0])} – ${standupDateToMMDDYYYY(capped[capped.length - 1])}.`;
+        ? `Added the first ${capped.length} days. Click again to add more.`
+        : "";
   }
 });
 
@@ -3652,7 +3652,7 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag, days = standupSel
       const rawCount = pulledByDate.reduce((sum, p) => sum + p.rawCount, 0);
       const dupeNote = allDeduped.length < rawCount ? ` (${rawCount - allDeduped.length} duplicate subject(s) merged)` : "";
       const dayNote = datesToPull.length > 1 ? ` across ${datesToPull.length} days` : "";
-      pullHeadline = `${allDeduped.length} task(s)${dayNote}${dupeNote} — ${earliestStart} → ${latestEnd}.`;
+      pullHeadline = `${allDeduped.length} ${allDeduped.length === 1 ? "entry" : "entries"}${dayNote}${dupeNote} — ${earliestStart} → ${latestEnd}.`;
       standupPullStatusEl.textContent = pullHeadline;
     }
     const allTags = standupAllTags();
@@ -3800,6 +3800,7 @@ function renderStandupChecklist() {
 }
 function renderStandupChecklistRows() {
   if (!standupChecklistListEl) return;
+  standupUpdateTransferButtons();
   if (standupChecklistStatusEl) {
     const includedCount = standupChecklistItems.filter((i) => i.included).length;
     standupChecklistStatusEl.textContent = standupChecklistItems.length
@@ -3810,7 +3811,7 @@ function renderStandupChecklistRows() {
   // no need to open 2. Report first. Both branches set explicitly (pitfall #14).
   if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = canEdit() && standupChecklistItems.length ? "block" : "none";
   if (!standupChecklistItems.length) {
-    standupSetHtml(standupChecklistListEl, `<p style="font-size:13px; color:var(--text); text-align:center;">No tasks yet — pull in step 1, or add one manually.</p>`);
+    standupSetHtml(standupChecklistListEl, `<p style="font-size:13px; color:var(--text); text-align:center;">No entries yet. Add a day and press Pull.</p>`);
     return;
   }
   // Sorted by tag for display (same alphabetical order as everywhere else,
@@ -4022,6 +4023,7 @@ standupChecklistListEl?.addEventListener("change", (e) => {
   if (!item) return;
   if (e.target.classList.contains("standup-task-transfer-select")) {
     item.selectedForTransfer = e.target.checked;
+    standupUpdateTransferButtons();
     return; // nothing else on the page depends on this
   }
   if (e.target.classList.contains("standup-task-included")) {
@@ -6333,6 +6335,7 @@ standupReportEntriesEditEl?.addEventListener("change", (e) => {
   }
   if (e.target.classList.contains("standup-report-transfer-select")) {
     item.selectedForTransfer = e.target.checked;
+    standupUpdateTransferButtons();
     return; // no re-render needed - nothing else on the page depends on this
   }
   // 2026-08-18: multi-select checkbox tag picker, same as step 1's own
@@ -6396,12 +6399,23 @@ function setStandupTransferStatus(text) {
     if (el) el.textContent = text;
   });
 }
+var standupTransferBusy = false; // var: read by renderStandupChecklistRows before this line runs
 function setStandupTransferBusy(busy) {
+  standupTransferBusy = busy;
   [standupTransferToIssueBtn, standupPullTransferToIssueBtn].forEach((btn) => {
     if (btn) btn.disabled = busy;
   });
+  standupUpdateTransferButtons();
+}
+// (Stage 34) "Transfer to Issue → (N)" with the number of ticked entries, "Sending…" while it runs, as in CWAPP.
+function standupUpdateTransferButtons() {
+  const n = standupChecklistItems.filter((i) => i.selectedForTransfer && !i.transferredToIssueId && (i.text || "").trim()).length;
+  [standupTransferToIssueBtn, standupPullTransferToIssueBtn].forEach((btn) => {
+    if (btn) btn.textContent = standupTransferBusy ? "Sending…" : `Transfer to Issue → (${n})`;
+  });
 }
 function standupRefreshTransferViews() {
+  standupUpdateTransferButtons();
   renderStandupChecklist();
   standupRefreshReportEntriesEditor();
 }
@@ -6543,11 +6557,9 @@ async function standupRunIssueTransfer(resolved) {
   }
   const learned = await standupLearnFromTransferredItems(done);
   standupRefreshTransferViews();
-  const parts = [`Transferred ${done.length} of ${resolved.length}:`];
-  const kinds = [];
-  if (created) kinds.push(`${created} new Issue${created === 1 ? "" : "s"} (${cali} → Cali, ${outsideCali} → Outside Cali)`);
-  if (updated) kinds.push(`${updated} added to existing Issue${updated === 1 ? "" : "s"}`);
-  if (kinds.length) parts.push(kinds.join(", "));
+  const parts = [];
+  const kinds = [`${created} new Issue${created === 1 ? "" : "s"}${created ? ` (${cali} → Cali, ${outsideCali} → Outside Cali)` : ""}`, `${updated} added to existing Issue${updated === 1 ? "" : "s"}`];
+  parts.push(kinds.join(", ") + ".");
   if (learned) parts.push("· category choices saved for future Pulls");
   if (failures.length) parts.push(`— ${failures.length} failed: ${failures.join("; ")}`);
   setStandupTransferStatus(parts.join(" "));
@@ -6622,7 +6634,7 @@ function standupBeginIssueTransfer() {
   const selected = standupEntriesSelectedForTransfer();
   if (!selected.length) {
     renderStandupTransferLocationPrompt([]);
-    setStandupTransferStatus('Nothing selected to transfer — check a row\'s "→ Issue" box first.');
+    setStandupTransferStatus("Tick at least one entry to transfer.");
     return;
   }
   const { resolved, unresolved } = standupCategorizeForTransfer(selected);
@@ -6643,25 +6655,8 @@ function standupBeginIssueTransfer() {
   standupRunIssueTransfer(resolved).finally(() => setStandupTransferBusy(false));
 }
 
+// (Stage 34) No browser confirm any more: CWAPP sends straight away, and the button shows how many entries are ticked.
 function standupTransferButtonClick() {
-  const selected = standupEntriesSelectedForTransfer();
-  if (!selected.length) {
-    setStandupTransferStatus('Nothing selected to transfer — check a row\'s "→ Issue" box first.');
-    return;
-  }
-  const { resolved, unresolved, skipped } = standupCategorizeForTransfer(selected);
-  const existingCount = resolved.filter((r) => r.item.issueLink).length;
-  const newOnes = resolved.filter((r) => !r.item.issueLink);
-  const caliCount = newOnes.filter((r) => r.payload.region === "cali").length;
-  const outsideCount = newOnes.filter((r) => r.payload.region === "outsideCali").length;
-  const parts = [`Transfer ${selected.length} entr${selected.length === 1 ? "y" : "ies"} to Issue?`];
-  if (existingCount) parts.push(`${existingCount} already belong${existingCount === 1 ? "s" : ""} to an existing Issue and will be added to it (no duplicate).`);
-  if (caliCount) parts.push(`${caliCount} → Cali`);
-  if (outsideCount) parts.push(`${outsideCount} → Outside Cali`);
-  if (unresolved.length) parts.push(`${unresolved.length} need a location decision first`);
-  if (skipped) parts.push(`${skipped} already marked Skip`);
-  parts.push("A new Issue is created only for an entry that doesn't already belong to one; nothing in Standup is removed or changed.");
-  if (!confirm(parts.join(" "))) return;
   standupBeginIssueTransfer();
 }
 standupTransferToIssueBtn?.addEventListener("click", standupTransferButtonClick);
