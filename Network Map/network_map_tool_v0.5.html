@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Network Map — Device Overlay Tool v4</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#151b23; --panel2:#1c2530; --border:#2a3542;
+    --text:#d7dee6; --text-dim:#7d8a99; --mono: 'SFMono-Regular', Consolas, monospace;
+    --accent:#4fd1c5; --accent-dim:#2c7a72;
+    --checker1:#11161c; --checker2:#0a0e13;
+  }
+  html[data-theme="light"]{
+    --bg:#eef1f4; --panel:#ffffff; --panel2:#eef1f4; --border:#d5dbe1;
+    --text:#1b232c; --text-dim:#5a6672;
+    --accent:#0d9488; --accent-dim:#0f766e;
+    --checker1:#e4e8ec; --checker2:#f7f9fa;
+  }
+  #themeToggleBtn{margin-left:auto;}
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:13px;}
+  #app{display:grid;grid-template-columns:280px 1fr 300px;height:100vh;}
+  .panel{background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;overflow-x:hidden;padding:14px;}
+  .panel h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin:18px 0 8px;font-weight:600;}
+  .panel h2:first-child{margin-top:0;}
+  button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:6px 10px;font-size:12px;cursor:pointer;}
+  button:hover{border-color:var(--accent-dim);}
+  button.active{background:var(--accent-dim);border-color:var(--accent);color:#fff;}
+  .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;align-items:center;}
+  .type-row{display:flex;gap:4px;margin-bottom:5px;}
+  .type-btn{display:flex;align-items:center;gap:6px;flex:1;justify-content:flex-start;}
+  .icon-edit-btn{flex:none;width:30px;padding:0;}
+  .swatch{width:10px;height:10px;border-radius:2px;flex:none;}
+  input[type=file]{font-size:11px;width:100%;color:var(--text-dim);}
+  select,input[type=text],input[type=number]{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:5px;padding:5px;font-size:12px;width:100%;margin-bottom:6px;}
+  input[type=color]{width:34px;height:28px;padding:2px;border:1px solid var(--border);border-radius:5px;background:var(--panel2);margin-bottom:6px;}
+  label.chk{display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:12px;color:var(--text-dim);cursor:pointer;}
+  #canvasWrap{position:relative;overflow:hidden;background:
+    linear-gradient(45deg,var(--checker1) 25%,transparent 25%),
+    linear-gradient(-45deg,var(--checker1) 25%,transparent 25%),
+    linear-gradient(45deg,transparent 75%,var(--checker1) 75%),
+    linear-gradient(-45deg,transparent 75%,var(--checker1) 75%);
+    background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;
+    background-color:var(--checker2); cursor:grab;}
+  #canvasWrap.placing{cursor:crosshair;}
+  #canvasWrap:active{cursor:grabbing;}
+  #stage{position:absolute;top:0;left:0;transform-origin:0 0;}
+  #bgImg{display:block;user-select:none;pointer-events:none;max-width:none;}
+  .marker{position:absolute;cursor:pointer;}
+  .icon{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%;display:flex;align-items:center;justify-content:center;border:3px solid #888;box-shadow:0 0 0 1px rgba(0,0,0,.4);overflow:visible;cursor:grab;}
+  .icon:active{cursor:grabbing;}
+  .icon-inner{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;}
+  .icon-inner svg{width:60%;height:60%;}
+  .icon-inner img{width:100%;height:100%;object-fit:cover;}
+  .rot-handle{position:absolute;width:20px;height:20px;cursor:grab;z-index:3;filter:drop-shadow(0 0 2px rgba(0,0,0,.8));}
+  .rot-handle:active{cursor:grabbing;}
+  .label{position:absolute;color:#000;background:rgba(255,255,255,.9);padding:1px 4px;border-radius:2px;line-height:1.25;white-space:pre;font-family:var(--mono);}
+  .marker.selected .icon{outline:3px solid #4fd1c5;outline-offset:3px;box-shadow:0 0 0 6px rgba(79,209,197,.4);}
+  #topbar{position:absolute;top:0;left:0;right:0;height:44px;display:flex;gap:8px;padding:8px 12px;background:linear-gradient(180deg,rgba(13,17,23,.92),rgba(13,17,23,.5));z-index:5;}
+  #zoomInfo{color:var(--text-dim);font-size:11px;align-self:center;font-family:var(--mono);}
+  .detail-field{margin-bottom:8px;}
+  .detail-field .k{font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+  .statusdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;}
+  #tooltip{position:fixed;background:#0b0e13;color:#fff;padding:8px 10px;border-radius:6px;font-size:11px;font-family:var(--mono);pointer-events:none;z-index:50;display:none;box-shadow:0 4px 14px rgba(0,0,0,.6);white-space:pre-wrap;max-width:280px;word-break:break-word;border:1px solid #2a3542;}
+  #tooltip table{border-collapse:collapse;}
+  .hint{color:var(--text-dim);font-size:11px;line-height:1.5;margin-bottom:10px;}
+  .small-btn{font-size:11px;padding:4px 8px;}
+  #emptyMsg{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--text-dim);text-align:center;font-size:13px;}
+  #mappingPanel{border:1px solid var(--border);border-radius:6px;padding:10px;margin-top:6px;}
+  .col-map-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;}
+  .col-map-row .k{flex:1;font-size:11px;color:var(--text-dim);}
+  .col-map-row select{width:110px;margin-bottom:0;}
+  .chip{display:inline-flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:2px 4px 2px 10px;font-size:11px;margin:0 5px 5px 0;}
+  .chip button{background:none;border:none;color:var(--text-dim);padding:2px 6px;font-size:12px;cursor:pointer;}
+  .chip button:hover{color:#fff;}
+  .rule-row{display:flex;align-items:center;gap:5px;font-size:11px;margin-bottom:5px;padding:5px;background:var(--panel2);border-radius:5px;}
+  .rule-row .rswatch{width:16px;height:16px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .rswatch svg{width:70%;height:70%;}
+  .rswatch img{width:100%;height:100%;object-fit:cover;}
+  #mapKeyOverlay svg{width:70%;height:70%;}
+  #mapKeyOverlay img{width:100%;height:100%;object-fit:cover;border-radius:50%;}
+  .rule-row .rtext{flex:1;color:var(--text-dim);}
+  .devtable{width:100%;border-collapse:collapse;margin-bottom:6px;}
+  .devtable td{padding:2px;}
+  .devtable input{margin-bottom:0;font-size:11px;padding:3px;}
+  .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;align-items:center;justify-content:center;}
+  .modal-backdrop.open{display:flex;}
+  .modal-box{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px;width:460px;max-height:80vh;overflow-y:auto;}
+  .modal-box h3{margin:0 0 4px;font-size:14px;}
+  .modal-close{float:right;}
+  .icon-tile{text-align:center;cursor:pointer;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--panel2);}
+  .icon-tile:hover{border-color:var(--accent);}
+  .icon-tile svg{width:28px;height:28px;}
+  .icon-edit-btn svg{width:16px;height:16px;display:block;}
+  #placeGhost svg{width:14px;height:14px;display:block;}
+  .dup-flag{cursor:help;font-size:11px;margin-left:4px;}
+  .icon-tile .tlabel{font-size:9px;color:var(--text-dim);margin-top:4px;}
+  #printArea{display:none;}
+  #printArea img{width:100%;height:auto;}
+  @media print{
+    #app{display:none !important;}
+    #printArea{display:block !important;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- LEFT -->
+  <div class="panel">
+    <div id="dateInfo" class="hint" style="margin-bottom:14px;">Revised: —  ·  Updated: —</div>
+    <h2>Background</h2>
+    <div class="hint">Image (PNG/JPG/SVG) or PDF — PDF renders at high resolution automatically.</div>
+    <input type="file" id="bgFile" accept="image/*,.pdf">
+
+    <h2>Place object</h2>
+    <div class="detail-field">
+      <div class="k">Active group (optional)</div>
+      <input type="text" id="activeGroupInput" placeholder="e.g. Exterior — leave blank for none">
+    </div>
+    <div id="typeButtons"></div>
+    <button id="addTypeBtn" class="small-btn" style="width:100%;margin-top:4px;">+ New device type</button>
+    <div class="hint" style="margin-top:8px;">Drag empty space to pan · drag a marker's icon to move it · drag the small white dot to rotate it · Ctrl+C / Ctrl+X / Ctrl+V to copy, cut, paste a selected marker · Delete key removes it.</div>
+
+    <h2>Excel / CSV data</h2>
+    <div class="hint">Multi-sheet supported. Pick a sheet, map its columns, import — repeat per sheet. To update a "contained devices" table instead (e.g. patch panel entries inside an IDF), map one column to "Parent Marker ID" — it must match a placed marker's ID exactly.</div>
+    <input type="file" id="dataFile" accept=".xlsx,.xls,.csv">
+    <div id="mappingPanel"></div>
+    <div id="importSummary2" class="hint"></div>
+
+    <h2>Layout</h2>
+    <div class="row">
+      <button id="saveLayoutBtn" class="small-btn" style="flex:1;">Save</button>
+      <button id="loadLayoutBtn" class="small-btn" style="flex:1;">Load</button>
+    </div>
+    <div class="row">
+      <button id="exportJsonBtn" class="small-btn" style="flex:1;">Export JSON</button>
+      <button id="importJsonBtn" class="small-btn" style="flex:1;">Import JSON</button>
+    </div>
+    <div class="row">
+      <select id="exportFormatSel" style="flex:1;margin-bottom:0;">
+        <option value="png">PNG</option>
+        <option value="jpeg">JPEG</option>
+      </select>
+      <button id="exportBtn" class="small-btn" style="flex:1;">Export</button>
+      <button id="printBtn" class="small-btn" style="flex:1;">Print</button>
+    </div>
+    <input type="file" id="importJsonFile" accept=".json" style="display:none;">
+    <div id="layoutMsg" class="hint"></div>
+  </div>
+
+  <!-- CENTER -->
+  <div id="canvasWrap">
+    <div id="topbar">
+      <button id="zoomOut" class="small-btn">−</button>
+      <span id="zoomInfo">100%</span>
+      <button id="zoomIn" class="small-btn">+</button>
+      <button id="zoomReset" class="small-btn">Fit</button>
+      <span style="flex:1;"></span>
+      <button id="openIconRulesBtn" class="small-btn">Icon variants…</button>
+      <button id="openRulesBtn" class="small-btn">Status colors…</button>
+      <button id="themeToggleBtn" class="small-btn" title="Toggle light/dark">🌙</button>
+    </div>
+    <div id="stage">
+      <img id="bgImg" style="display:none;">
+      <svg id="topoSvg" style="position:absolute;top:0;left:0;pointer-events:none;display:none;"></svg>
+    </div>
+    <div id="emptyMsg">Upload a background image or PDF to begin,<br>then choose a device type and click the map to place markers.</div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="panel">
+    <h2>Marker size</h2>
+    <div class="row">
+      <label class="hint" style="margin:0;">Icon (px)</label>
+      <input type="number" id="markerSizeInput" min="10" max="150" style="width:70px;margin-bottom:0;">
+      <label class="hint" style="margin:0;">Label (px)</label>
+      <input type="number" id="labelFontInput" min="6" max="30" style="width:60px;margin-bottom:0;">
+    </div>
+
+    <h2>Layers</h2>
+    <div id="layerToggles"></div>
+    <label class="chk" style="margin-top:6px;border-top:1px solid var(--border);padding-top:8px;">
+      <input type="checkbox" id="topologyToggle"><span class="swatch" style="background:#ffb400;"></span> Topology (switch connections)
+    </label>
+    <div class="hint">Draws a line from each device to the marker whose "Contained devices" table lists its Switch value — also links IDF-to-IDF if one cage's Switch field matches a switch listed in another. Click-drag any line to bend it around obstacles; double-click a line to straighten it.</div>
+
+    <h2>Group filter</h2>
+    <select id="groupFilter"><option value="">All groups</option></select>
+
+    <h2>Label fields</h2>
+    <select id="labelTypeSelect"></select>
+    <div id="fieldChips"></div>
+    <div class="row">
+      <select id="addFieldSelect" style="flex:1;"></select>
+      <button id="addFieldBtn" class="small-btn">+ Add</button>
+    </div>
+    <div class="row">
+      <input type="text" id="newCustomFieldInput" placeholder="New field name, e.g. Serial #" style="flex:1;">
+      <button id="addCustomFieldBtn" class="small-btn">+ Create</button>
+    </div>
+
+    <h2>Map key</h2>
+    <div class="hint">Auto-built from the device variants actually present on this map — only what's used shows up, not your whole library of status/icon rules.</div>
+    <label class="chk"><input type="checkbox" id="mapKeyToggle"> Show on map &amp; in exports</label>
+    <div id="mapKeyList"></div>
+    <button class="small-btn" id="regenMapKeyBtn" style="width:100%;">Regenerate from map</button>
+
+    <h2>Selected device</h2>
+    <div id="detailPanel" class="hint">Click a marker to view / edit it.</div>
+  </div>
+
+</div>
+<div id="tooltip"></div>
+<div id="printArea"><img id="printImg"></div>
+
+<!-- Status colors modal -->
+<div class="modal-backdrop" id="rulesModal">
+  <div class="modal-box">
+    <button class="small-btn modal-close" id="closeRulesBtn">Close</button>
+    <h3>Status colors</h3>
+    <div class="hint">Outline + interior color by device type, status, and optional model match. Rules with a model match win over type-only rules.</div>
+    <div id="statusRules"></div>
+    <select id="ruleTypeSel"></select>
+    <input type="text" id="ruleModelInput" placeholder="Model contains any of: CMIP9763W-SDZ, CMIP7943WLPR-32R (comma or | separated)">
+    <input type="text" id="ruleStatusInput" placeholder="status contains, e.g. offline  (or a list: offline, needs ran, down)">
+    <div class="row">
+      <span class="hint" style="margin:0;">Outline</span><input type="color" id="ruleOutline" value="#4fd1c5">
+      <span class="hint" style="margin:0;">Interior</span><input type="color" id="ruleInterior" value="#4fd1c5">
+    </div>
+    <button id="addRuleBtn" class="small-btn" style="width:100%;">+ Add rule</button>
+  </div>
+</div>
+
+<!-- Icon variants modal -->
+<div class="modal-backdrop" id="iconRulesModal">
+  <div class="modal-box">
+    <button class="small-btn modal-close" id="closeIconRulesBtn">Close</button>
+    <h3>Icon variants</h3>
+    <div class="hint">Show a different icon image for the same device type based on its Model — e.g. Camera → Dome vs Bullet vs 180°, matching your map key. Falls back to the type's default/custom icon when nothing matches.</div>
+    <div id="iconRules"></div>
+    <select id="iconRuleTypeSel"></select>
+    <input type="text" id="iconRuleModelInput" placeholder="Model contains any of: dome, PTZ (comma or | separated)">
+    <div class="detail-field"><div class="k">Choose a built-in pictogram</div></div>
+    <div id="iconRuleGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;"></div>
+    <div class="detail-field"><div class="k">— or upload a custom image —</div></div>
+    <input type="file" id="iconRuleFile" accept="image/*">
+    <button id="addIconRuleBtn" class="small-btn" style="width:100%;">+ Add icon variant</button>
+  </div>
+</div>
+
+<!-- Icon picker modal (choose a type's default icon) -->
+<div class="modal-backdrop" id="iconPickerModal">
+  <div class="modal-box" style="width:340px;">
+    <button class="small-btn modal-close" id="closeIconPickerBtn">Close</button>
+    <h3>Choose icon</h3>
+    <div id="iconPickerGrid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0;"></div>
+    <button class="small-btn" id="iconPickerUploadBtn" style="width:100%;">Upload custom image instead…</button>
+    <input type="file" id="iconPickerFile" accept="image/*" style="display:none;">
+  </div>
+</div>
+
+<script>
+if(typeof pdfjsLib !== 'undefined'){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+const TOPBAR_H = 44, PAD = 30;
+
+// ---------- state ----------
+let deviceTypes = {
+  camera: {label:'Camera',       color:'#4fd1c5', icon:'camera', customIcon:null},
+  ap:     {label:'Access Point', color:'#7c9eff', icon:'ap',     customIcon:null},
+  idf:    {label:'IDF Cage',     color:'#e0a840', icon:'idf',    customIcon:null},
+  panel:  {label:'Access Panel', color:'#c47cff', icon:'panel',  customIcon:null}
+};
+let markers = [];
+let dataById = {};
+let labelFields = { camera:['name','mac','ip','model'], ap:['name','mac','ip','model'], idf:['name'], panel:['name'] };
+let layerVisible = {};
+let customFields = []; // {key,label}
+let deviceTableColumns = [{key:'name',label:'Name'},{key:'mac',label:'MAC'},{key:'ip',label:'IP'},{key:'note',label:'Note'}];
+let statusStyles = [
+  {type:'camera', modelContains:'LTS|Hik|CMIP|LXIP|VSIP|DS', status:'online',  outline:'#f08c00', interior:'#00ff00'},
+  {type:'camera', modelContains:'LTS|Hik|CMIP|LXIP|VSIP|DS', status:'offline', outline:'#f08c00', interior:'#ff0000'},
+  {type:'camera', modelContains:'G4|G5|G6|AI',               status:'online',  outline:'#008cf0', interior:'#00ff00'},
+  {type:'camera', modelContains:'G4|G5|G6|AI',               status:'offline', outline:'#008cf0', interior:'#ff0000'},
+  {type:'panel',  modelContains:'',         status:'online',  outline:'#00aa00', interior:'#00aa00'},
+  {type:'panel',  modelContains:'',         status:'offline', outline:'#00aa00', interior:'#ff0000'}
+];
+let iconRules = []; // {type, modelContains, iconDataUrl} - picks an icon image by model match, overriding the type's default/custom icon
+let editingRuleIndex = null;
+let activeType = null;
+let activeGroup = '';
+let selectedMarkerIds = new Set();
+let wheelResizeActive = false, wheelResizeTimer = null;
+let scale = 1, panX = 0, panY = 0;
+let bgDataUrl = null, bgWidth = 0, bgHeight = 0;
+let workbookRef = null;
+let dragState = null, canvasDrag = null, rotateState = null;
+let clipboardMarker = null; // fallback array of marker(s) used only if the system clipboard is unavailable
+let showTopology = false;
+let topologyBends = {}; // key "id1|id2" (sorted) -> {x,y}
+let topoDragKey = null;
+let markerSize = 36;
+let labelFontSize = 9;
+let undoStack = [], redoStack = [];
+let revisedDate = null, updatedDate = null;
+let mapKeyEntries = [];
+let showMapKey = false;
+let mapKeyPos = null; // {x,y} in image-space coords; null = default bottom-right corner
+let mapKeyDragState = null;
+
+Object.keys(deviceTypes).forEach(t=>{ if(!labelFields[t]) labelFields[t]=['name']; layerVisible[t]=true; });
+
+const icons = {
+  camera: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 10l5-3v10l-5-3z"/></svg>`,
+  dome:   `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><path d="M4 15a8 8 0 0116 0"/><rect x="4" y="15" width="16" height="4" rx="1"/><circle cx="12" cy="12.5" r="2" fill="#000"/></svg>`,
+  turret: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="7" y="9" width="10" height="8" rx="2"/><circle cx="12" cy="13" r="2" fill="#000"/><path d="M9 9l3-4 3 4"/></svg>`,
+  intercom: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="7" y="3" width="10" height="18" rx="2"/><circle cx="12" cy="8" r="2"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="16" x2="15" y2="16"/></svg>`,
+  cam180: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><path d="M3 15a9 9 0 0118 0"/><circle cx="12" cy="15" r="2" fill="#000"/></svg>`,
+  cam360: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2" fill="#000"/></svg>`,
+  ap:     `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><circle cx="12" cy="17" r="1.5" fill="#000"/><path d="M7 13a7 7 0 0110 0"/><path d="M4 9a12 12 0 0116 0"/></svg>`,
+  idf:    `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M4 8h16M4 13h16M4 18h16"/></svg>`,
+  panel:  `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="9" cy="9" r="1" fill="#000"/><circle cx="15" cy="9" r="1" fill="#000"/><circle cx="9" cy="14" r="1" fill="#000"/><circle cx="15" cy="14" r="1" fill="#000"/></svg>`,
+  eyewash: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.7"><circle cx="9" cy="12" r="2.5"/><circle cx="15" cy="12" r="2.5"/><path d="M12 16v4M6 3l3 4M18 3l-3 4"/></svg>`,
+  firstaid: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.8"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V6a2 2 0 012-2h4a2 2 0 012 2v2"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>`,
+  defib: `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M6 12h3l2-5 3 10 2-5h3"/></svg>`
+};
+const ICON_LIBRARY = [
+  ['camera','Bullet'],['dome','Dome'],['turret','Turret'],
+  ['cam180','180°'],['cam360','360°'],['intercom','Intercom'],
+  ['ap','Access Point'],['idf','IDF Cage'],['panel','Access Panel'],
+  ['eyewash','Eye Wash Station'],['firstaid','First Aid Kit'],['defib','Defibrillator (AED)']
+];
+const FIELD_DEFS = [['name','Name'],['mac','MAC'],['ip','IP'],['model','Model'],['switchport','Switch/Port'],['status','Status']];
+function allFieldDefs(){ return [...FIELD_DEFS, ...customFields.map(c=>[c.key,c.label])]; }
+
+// ---------- device type buttons ----------
+function renderTypeButtons(){
+  const wrap = document.getElementById('typeButtons');
+  wrap.innerHTML = '';
+  Object.entries(deviceTypes).forEach(([key,t])=>{
+    const row = document.createElement('div');
+    row.className = 'type-row';
+    const b = document.createElement('button');
+    b.className = 'type-btn' + (activeType===key ? ' active':'');
+    b.innerHTML = `<span class="swatch" style="background:${t.color}"></span>${t.label}`;
+    b.onclick = ()=>{ activeType = (activeType===key)?null:key; canvasWrap.classList.toggle('placing', !!activeType); if(!activeType){ const g=document.getElementById('placeGhost'); if(g) g.style.display='none'; } renderTypeButtons(); };
+    const iconPickBtn = document.createElement('button');
+    iconPickBtn.className = 'icon-edit-btn small-btn';
+    iconPickBtn.style.width = '34px';
+    iconPickBtn.innerHTML = t.customIcon
+      ? `<img src="${t.customIcon}" style="width:16px;height:16px;object-fit:cover;border-radius:3px;vertical-align:middle;">`
+      : `<span style="display:inline-block;width:16px;height:16px;vertical-align:middle;">${icons[t.icon]||icons.panel}</span>`;
+    iconPickBtn.title = 'Choose icon for '+t.label;
+    iconPickBtn.onclick = (ev)=>{ ev.stopPropagation(); openIconPicker(key); };
+    row.appendChild(b); row.appendChild(iconPickBtn);
+    wrap.appendChild(row);
+  });
+}
+document.getElementById('addTypeBtn').onclick = ()=>{
+  const name = prompt('New device type name (e.g. "Switch", "NVR"):');
+  if(!name) return;
+  let key = name.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+  if(deviceTypes[key]) key = key+'_'+Date.now();
+  const color = '#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0');
+  deviceTypes[key] = {label:name, color, icon:'panel', customIcon:null};
+  labelFields[key]=['name']; layerVisible[key]=true;
+  renderTypeButtons(); renderLayerToggles(); renderLabelFieldEditor(); renderRuleTypeOptions(); renderIconRuleTypeOptions();
+};
+document.getElementById('activeGroupInput').oninput = e=>{ activeGroup = e.target.value.trim(); };
+document.getElementById('markerSizeInput').value = markerSize;
+document.getElementById('labelFontInput').value = labelFontSize;
+document.getElementById('markerSizeInput').oninput = e=>{ markerSize = parseInt(e.target.value)||36; renderMarkers(); };
+document.getElementById('labelFontInput').oninput = e=>{ labelFontSize = parseInt(e.target.value)||9; renderMarkers(); };
+
+// ---------- icon picker (visual, not a text dropdown) ----------
+let iconPickerTargetKey = null;
+function openIconPicker(typeKey){
+  iconPickerTargetKey = typeKey;
+  const grid = document.getElementById('iconPickerGrid');
+  grid.innerHTML = ICON_LIBRARY.map(([k,l])=>`
+    <div class="icon-tile" data-k="${k}">${icons[k]}<div class="tlabel">${l}</div></div>`).join('');
+  grid.querySelectorAll('.icon-tile').forEach(tile=>{
+    tile.onclick = ()=>{
+      deviceTypes[iconPickerTargetKey].icon = tile.dataset.k;
+      deviceTypes[iconPickerTargetKey].customIcon = null;
+      renderTypeButtons(); renderMarkers();
+      document.getElementById('iconPickerModal').classList.remove('open');
+    };
+  });
+  document.getElementById('iconPickerModal').classList.add('open');
+}
+document.getElementById('closeIconPickerBtn').onclick = ()=> document.getElementById('iconPickerModal').classList.remove('open');
+document.getElementById('iconPickerModal').addEventListener('click', e=>{ if(e.target.id==='iconPickerModal') e.currentTarget.classList.remove('open'); });
+document.getElementById('iconPickerUploadBtn').onclick = ()=> document.getElementById('iconPickerFile').click();
+document.getElementById('iconPickerFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f || !iconPickerTargetKey) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    deviceTypes[iconPickerTargetKey].customIcon = r.result;
+    renderTypeButtons(); renderMarkers();
+    document.getElementById('iconPickerModal').classList.remove('open');
+    e.target.value = '';
+  };
+  r.readAsDataURL(f);
+};
+
+// ---------- layer toggles ----------
+function renderLayerToggles(){
+  const wrap = document.getElementById('layerToggles');
+  wrap.innerHTML = '';
+  Object.entries(deviceTypes).forEach(([key,t])=>{
+    const lbl = document.createElement('label');
+    lbl.className = 'chk';
+    lbl.innerHTML = `<input type="checkbox" ${layerVisible[key]?'checked':''}><span class="swatch" style="background:${t.color}"></span> ${t.label}`;
+    lbl.querySelector('input').onchange = e=>{ layerVisible[key]=e.target.checked; renderMarkers(); };
+    wrap.appendChild(lbl);
+  });
+}
+
+// ---------- label field editor ----------
+function renderLabelFieldEditor(){
+  const sel = document.getElementById('labelTypeSelect');
+  const keep = sel.value && deviceTypes[sel.value] ? sel.value : Object.keys(deviceTypes)[0];
+  sel.innerHTML = Object.entries(deviceTypes).map(([k,t])=>`<option value="${k}" ${k===keep?'selected':''}>${t.label}</option>`).join('');
+  sel.onchange = ()=>renderFieldChips(sel.value);
+  renderFieldChips(keep);
+}
+function renderFieldChips(typeKey){
+  if(!labelFields[typeKey]) labelFields[typeKey]=['name'];
+  const wrap = document.getElementById('fieldChips');
+  const current = labelFields[typeKey];
+  const defs = allFieldDefs();
+  wrap.innerHTML = current.length ? current.map(fk=>{
+    const flabel = (defs.find(f=>f[0]===fk)||[fk,fk])[1];
+    return `<span class="chip">${flabel}<button data-fk="${fk}">×</button></span>`;
+  }).join('') : '<div class="hint" style="margin:0 0 6px;">No fields — marker will show only its ID.</div>';
+  wrap.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{ labelFields[typeKey] = labelFields[typeKey].filter(f=>f!==b.dataset.fk); renderFieldChips(typeKey); renderMarkers(); };
+  });
+  const addSel = document.getElementById('addFieldSelect');
+  const remaining = defs.filter(([fk])=>!current.includes(fk));
+  addSel.innerHTML = remaining.length ? remaining.map(([fk,fl])=>`<option value="${fk}">${fl}</option>`).join('') : '<option value="">(all fields added)</option>';
+  document.getElementById('addFieldBtn').onclick = ()=>{
+    const fk = addSel.value; if(!fk) return;
+    labelFields[typeKey].push(fk); renderFieldChips(typeKey); renderMarkers();
+  };
+}
+document.getElementById('addCustomFieldBtn').onclick = ()=>{
+  const inp = document.getElementById('newCustomFieldInput');
+  const label = inp.value.trim(); if(!label) return;
+  const key = 'custom_' + label.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+  if(!customFields.some(c=>c.key===key)) customFields.push({key, label});
+  inp.value = '';
+  const sel = document.getElementById('labelTypeSelect');
+  if(!labelFields[sel.value].includes(key)) labelFields[sel.value].push(key);
+  renderFieldChips(sel.value); renderMarkers(); renderDetail();
+};
+
+// ---------- status color rules ----------
+document.getElementById('openRulesBtn').onclick = ()=> document.getElementById('rulesModal').classList.add('open');
+document.getElementById('closeRulesBtn').onclick = ()=> document.getElementById('rulesModal').classList.remove('open');
+document.getElementById('rulesModal').addEventListener('click', e=>{ if(e.target.id==='rulesModal') e.currentTarget.classList.remove('open'); });
+
+function renderRuleTypeOptions(){
+  const sel = document.getElementById('ruleTypeSel');
+  const keep = sel.value;
+  sel.innerHTML = Object.entries(deviceTypes).map(([k,t])=>`<option value="${k}" ${k===keep?'selected':''}>${t.label}</option>`).join('');
+}
+function renderStatusRules(){
+  const wrap = document.getElementById('statusRules');
+  wrap.innerHTML = statusStyles.map((r,i)=>{
+    const tlabel = deviceTypes[r.type]?deviceTypes[r.type].label:r.type;
+    return `<div class="rule-row">
+      <span class="rswatch" style="background:${r.interior};border:2px solid ${r.outline};"></span>
+      <span class="rtext">${tlabel}${r.modelContains?(' · '+r.modelContains):''} · ${r.status}</span>
+      <button class="small-btn" data-edit="${i}">Edit</button>
+      <button class="small-btn" data-i="${i}">Delete</button>
+    </div>`;
+  }).join('') || '<div class="hint">No rules yet.</div>';
+  wrap.querySelectorAll('button[data-i]').forEach(b=>{
+    b.onclick = ()=>{ statusStyles.splice(parseInt(b.dataset.i),1); if(editingRuleIndex===parseInt(b.dataset.i)) cancelRuleEdit(); renderStatusRules(); renderMarkers(); };
+  });
+  wrap.querySelectorAll('button[data-edit]').forEach(b=>{
+    b.onclick = ()=>{
+      const i = parseInt(b.dataset.edit); const r = statusStyles[i];
+      editingRuleIndex = i;
+      document.getElementById('ruleTypeSel').value = r.type;
+      document.getElementById('ruleModelInput').value = r.modelContains||'';
+      document.getElementById('ruleStatusInput').value = r.status;
+      document.getElementById('ruleOutline').value = r.outline;
+      document.getElementById('ruleInterior').value = r.interior;
+      document.getElementById('addRuleBtn').textContent = 'Update rule';
+    };
+  });
+}
+function cancelRuleEdit(){
+  editingRuleIndex = null;
+  document.getElementById('addRuleBtn').textContent = '+ Add rule';
+  document.getElementById('ruleModelInput').value=''; document.getElementById('ruleStatusInput').value='';
+}
+document.getElementById('addRuleBtn').onclick = ()=>{
+  const type = document.getElementById('ruleTypeSel').value;
+  const modelContains = document.getElementById('ruleModelInput').value.trim();
+  const status = document.getElementById('ruleStatusInput').value.trim().toLowerCase();
+  const outline = document.getElementById('ruleOutline').value;
+  const interior = document.getElementById('ruleInterior').value;
+  if(!status){ alert('Enter a status to match, e.g. "online".'); return; }
+  if(editingRuleIndex!==null){ statusStyles[editingRuleIndex] = {type, modelContains, status, outline, interior}; cancelRuleEdit(); }
+  else { statusStyles.push({type, modelContains, status, outline, interior}); document.getElementById('ruleModelInput').value=''; document.getElementById('ruleStatusInput').value=''; }
+  renderStatusRules(); renderMarkers();
+};
+
+// ---------- icon variants ----------
+let pendingVariantIconSrc = null;
+document.getElementById('openIconRulesBtn').onclick = ()=>{ renderIconRuleTypeOptions(); renderIconRuleGrid(); document.getElementById('iconRulesModal').classList.add('open'); };
+document.getElementById('closeIconRulesBtn').onclick = ()=> document.getElementById('iconRulesModal').classList.remove('open');
+document.getElementById('iconRulesModal').addEventListener('click', e=>{ if(e.target.id==='iconRulesModal') e.currentTarget.classList.remove('open'); });
+function renderIconRuleTypeOptions(){
+  const sel = document.getElementById('iconRuleTypeSel');
+  const keep = sel.value;
+  sel.innerHTML = Object.entries(deviceTypes).map(([k,t])=>`<option value="${k}" ${k===keep?'selected':''}>${t.label}</option>`).join('');
+}
+function renderIconRuleGrid(){
+  const grid = document.getElementById('iconRuleGrid');
+  pendingVariantIconSrc = null;
+  grid.innerHTML = ICON_LIBRARY.map(([k,l])=>`<div class="icon-tile" data-k="${k}">${icons[k]}<div class="tlabel">${l}</div></div>`).join('');
+  grid.querySelectorAll('.icon-tile').forEach(tile=>{
+    tile.onclick = ()=>{
+      grid.querySelectorAll('.icon-tile').forEach(t=>t.style.borderColor='');
+      tile.style.borderColor = 'var(--accent)';
+      const svgStr = icons[tile.dataset.k];
+      pendingVariantIconSrc = 'data:image/svg+xml;base64,'+btoa(unescape(encodeURIComponent(svgStr)));
+      document.getElementById('iconRuleFile').value = '';
+    };
+  });
+}
+function renderIconRules(){
+  const wrap = document.getElementById('iconRules');
+  wrap.innerHTML = iconRules.map((r,i)=>{
+    const tlabel = deviceTypes[r.type]?deviceTypes[r.type].label:r.type;
+    return `<div class="rule-row">
+      <span style="width:20px;height:20px;border-radius:50%;overflow:hidden;flex:none;"><img src="${r.iconDataUrl}" style="width:100%;height:100%;object-fit:cover;"></span>
+      <span class="rtext">${tlabel} · ${r.modelContains}</span>
+      <button class="small-btn" data-i="${i}">Delete</button>
+    </div>`;
+  }).join('') || '<div class="hint">No icon variants yet.</div>';
+  wrap.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{ iconRules.splice(parseInt(b.dataset.i),1); renderIconRules(); renderMarkers(); };
+  });
+}
+document.getElementById('addIconRuleBtn').onclick = ()=>{
+  const type = document.getElementById('iconRuleTypeSel').value;
+  const modelContains = document.getElementById('iconRuleModelInput').value.trim();
+  const file = document.getElementById('iconRuleFile').files[0];
+  if(!modelContains){ alert('Enter model text to match, e.g. "dome".'); return; }
+  if(!file && !pendingVariantIconSrc){ alert('Choose a pictogram above, or upload a custom image.'); return; }
+  const finish = (dataUrl)=>{
+    iconRules.push({type, modelContains, iconDataUrl:dataUrl});
+    document.getElementById('iconRuleModelInput').value=''; document.getElementById('iconRuleFile').value='';
+    pendingVariantIconSrc = null; renderIconRuleGrid();
+    renderIconRules(); renderMarkers();
+  };
+  if(file){
+    const r = new FileReader();
+    r.onload = ()=> finish(r.result);
+    r.readAsDataURL(file);
+  } else {
+    finish(pendingVariantIconSrc);
+  }
+};
+function fieldMatches(valueStr, patternStr){
+  // Case-insensitive "contains any of" match. patternStr may be a single term or a comma/pipe separated list.
+  if(!patternStr) return true;
+  const parts = patternStr.split(/[,|]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
+  if(!parts.length) return true;
+  const v = (valueStr||'').toLowerCase();
+  return parts.some(p=>v.includes(p));
+}
+function getMarkerColors(m){
+  const t = deviceTypes[m.type] || {color:'#888'};
+  let best=null, bestScore=-1;
+  statusStyles.forEach(r=>{
+    if(r.type && r.type!==m.type) return;
+    if(!fieldMatches(m.status, r.status)) return;
+    let score = 1;
+    if(r.modelContains){
+      if(!fieldMatches(m.model, r.modelContains)) return;
+      score += 2;
+    }
+    if(score>bestScore){ bestScore=score; best=r; }
+  });
+  if(best) return {interior:best.interior, outline:best.outline};
+  const fallbackOutline = dataById[m.id] ? (m.status==='online'?'#48bb78':m.status==='offline'?'#e5484d':'#c9a13b') : t.color;
+  return {interior:t.color, outline:fallbackOutline};
+}
+function getMarkerIcon(m, t){
+  let best=null, bestScore=-1;
+  iconRules.forEach(r=>{
+    if(r.type && r.type!==m.type) return;
+    if(!r.modelContains || !fieldMatches(m.model, r.modelContains)) return;
+    if(1>bestScore){ bestScore=1; best=r; }
+  });
+  if(best) return `<img src="${best.iconDataUrl}">`;
+  if(t.customIcon) return `<img src="${t.customIcon}">`;
+  return icons[t.icon]||icons.panel;
+}
+
+// ---------- background ----------
+document.getElementById('bgFile').onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  await handleBgFile(f);
+};
+async function handleBgFile(f){
+  if(f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')){ await loadPdfBackground(f); }
+  else { const reader = new FileReader(); reader.onload = ev=> setBackground(ev.target.result); reader.readAsDataURL(f); }
+}
+{
+  const cw = document.getElementById('canvasWrap');
+  cw.addEventListener('dragover', e=>{ e.preventDefault(); cw.style.outline = '3px dashed #4fd1c5'; cw.style.outlineOffset='-3px'; });
+  cw.addEventListener('dragleave', ()=>{ cw.style.outline = ''; });
+  cw.addEventListener('drop', async e=>{
+    e.preventDefault(); cw.style.outline = '';
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(file) await handleBgFile(file);
+  });
+}
+async function loadPdfBackground(file){
+  if(typeof pdfjsLib === 'undefined'){
+    alert('PDF support failed to load from the network just now. Try again in a moment, or convert the PDF to an image (PNG/SVG) and upload that instead.');
+    return;
+  }
+  document.getElementById('layoutMsg').textContent = 'Rendering PDF at high resolution...';
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+  const page = await pdf.getPage(1);
+  const base = page.getViewport({scale:1});
+  const renderScale = 2600 / base.width;
+  const viewport = page.getViewport({scale:renderScale});
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width; canvas.height = viewport.height;
+  await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+  setBackground(canvas.toDataURL('image/png'));
+  document.getElementById('layoutMsg').textContent = '';
+}
+function setBackground(dataUrl){
+  bgDataUrl = dataUrl;
+  const img = document.getElementById('bgImg');
+  img.onload = ()=>{ bgWidth = img.naturalWidth; bgHeight = img.naturalHeight; document.getElementById('emptyMsg').style.display = 'none'; fitBackground(); };
+  img.src = dataUrl;
+  img.style.display = 'block';
+}
+function fitBackground(){
+  if(!bgWidth) return;
+  const rect = canvasWrap.getBoundingClientRect();
+  const availW = rect.width - PAD*2, availH = rect.height - TOPBAR_H - PAD*2;
+  scale = Math.min(1, availW/bgWidth, availH/bgHeight) || 1;
+  panX = (rect.width - bgWidth*scale)/2;
+  panY = TOPBAR_H + PAD + Math.max(0,(availH - bgHeight*scale)/2);
+  updateTransform();
+}
+
+// ---------- canvas: pan / place / zoom ----------
+const canvasWrap = document.getElementById('canvasWrap');
+const stage = document.getElementById('stage');
+
+canvasWrap.addEventListener('mousedown', e=>{
+  if(e.target.closest('.marker') || e.target.closest('#topbar')) return;
+  canvasDrag = {startX:e.clientX, startY:e.clientY, origPanX:panX, origPanY:panY, moved:false, clientX:e.clientX, clientY:e.clientY};
+});
+const ghostEl = document.createElement('div');
+ghostEl.id = 'placeGhost';
+ghostEl.style.cssText = 'position:fixed;width:24px;height:24px;border-radius:50%;border:3px solid #fff;opacity:.6;pointer-events:none;z-index:20;display:none;transform:translate(-50%,-50%);';
+document.body.appendChild(ghostEl);
+canvasWrap.addEventListener('mousemove', e=>{
+  if(activeType && bgDataUrl){
+    const t = deviceTypes[activeType];
+    ghostEl.style.display = 'flex'; ghostEl.style.alignItems='center'; ghostEl.style.justifyContent='center';
+    ghostEl.style.background = t.color;
+    ghostEl.style.left = e.clientX+'px'; ghostEl.style.top = e.clientY+'px';
+    ghostEl.innerHTML = t.customIcon ? `<img src="${t.customIcon}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">` : `<span style="width:14px;height:14px;">${icons[t.icon]||icons.panel}</span>`;
+  } else {
+    ghostEl.style.display = 'none';
+  }
+});
+canvasWrap.addEventListener('mouseleave', ()=>{ ghostEl.style.display='none'; });
+window.addEventListener('mousemove', e=>{
+  if(canvasDrag){
+    const dx = e.clientX-canvasDrag.startX, dy = e.clientY-canvasDrag.startY;
+    if(Math.abs(dx)>4 || Math.abs(dy)>4) canvasDrag.moved = true;
+    if(canvasDrag.moved){ panX = canvasDrag.origPanX+dx; panY = canvasDrag.origPanY+dy; updateTransform(); }
+  }
+});
+window.addEventListener('mouseup', ()=>{
+  if(canvasDrag){
+    if(!canvasDrag.moved){
+      if(!bgDataUrl){ if(activeType) alert('Upload a background image or PDF first.'); }
+      else if(activeType){
+        const rect = stage.getBoundingClientRect();
+        const x = (canvasDrag.clientX-rect.left)/scale, y = (canvasDrag.clientY-rect.top)/scale;
+        placeMarkerAt(x,y);
+      } else {
+        selectedMarkerIds.clear(); renderMarkers(); renderDetail();
+      }
+    }
+    canvasDrag = null;
+  }
+});
+function placeMarkerAt(x,y){
+  let id = null;
+  while(true){
+    id = prompt(id ? 'That ID is already used — enter a different unique ID:' : 'Unique ID for this device (e.g. MAC address):', id||'');
+    if(id === null) return;
+    id = id.trim();
+    if(!id) continue;
+    if(markers.some(m=>m.id===id)) continue;
+    break;
+  }
+  pushHistory();
+  markers.push({id, type:activeType, group:activeGroup, x, y, pos:'right', rotation:0,
+                 name:'', mac:'', ip:'', model:'', switch:'', port:'', status:'unknown', deviceTable:[], custom:{}});
+  applyDataToMarkers();
+  renderMarkers();
+  renderGroupFilter();
+}
+canvasWrap.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const rect = canvasWrap.getBoundingClientRect();
+  const cx = e.clientX-rect.left, cy = e.clientY-rect.top;
+  const stageX = (cx-panX)/scale, stageY = (cy-panY)/scale;
+  const delta = e.deltaY < 0 ? 1.1 : 0.9;
+  scale = Math.min(4, Math.max(0.1, scale*delta));
+  panX = cx - stageX*scale; panY = cy - stageY*scale;
+  updateTransform();
+}, {passive:false});
+document.getElementById('zoomIn').onclick = ()=>{
+  const rect = canvasWrap.getBoundingClientRect(); const cx=rect.width/2, cy=rect.height/2;
+  const stageX=(cx-panX)/scale, stageY=(cy-panY)/scale;
+  scale=Math.min(4,scale*1.2); panX=cx-stageX*scale; panY=cy-stageY*scale; updateTransform();
+};
+document.getElementById('zoomOut').onclick = ()=>{
+  const rect = canvasWrap.getBoundingClientRect(); const cx=rect.width/2, cy=rect.height/2;
+  const stageX=(cx-panX)/scale, stageY=(cy-panY)/scale;
+  scale=Math.max(.1,scale/1.2); panX=cx-stageX*scale; panY=cy-stageY*scale; updateTransform();
+};
+document.getElementById('zoomReset').onclick = fitBackground;
+function updateTransform(){
+  stage.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+  document.getElementById('zoomInfo').textContent = Math.round(scale*100)+'%';
+}
+
+// ---------- markers ----------
+function applyDataToMarkers(){
+  markers.forEach(m=>{
+    const d = dataById[m.id];
+    if(d){
+      m.name=d.name||m.name; m.mac=d.mac||m.mac; m.ip=d.ip||m.ip;
+      m.model=d.model||m.model; m.switch=d.switch||m.switch; m.port=d.port||m.port;
+      m.status=d.status||m.status; if(d.group) m.group=d.group;
+    }
+  });
+}
+function labelText(m){
+  const fields = labelFields[m.type] || [];
+  if(!fields.length) return m.id;
+  const parts = [];
+  fields.forEach(fk=>{
+    let v;
+    if(fk==='name') v=m.name;
+    else if(fk==='mac') v=m.mac;
+    else if(fk==='ip') v=m.ip;
+    else if(fk==='model') v=m.model;
+    else if(fk==='switchport') v=(m.switch||m.port)?((m.switch||'—')+(m.port?('/'+m.port):'')):'';
+    else if(fk==='status') v=m.status && m.status!=='unknown' ? m.status : '';
+    else v = m.custom ? m.custom[fk] : '';
+    if(v) parts.push(v);
+  });
+  return parts.length ? parts.join('\n') : m.id;
+}
+function renderMarkers(){
+  stage.querySelectorAll('.marker').forEach(el=>el.remove());
+  const groupFilter = document.getElementById('groupFilter').value;
+  markers.forEach(m=>{
+    if(!layerVisible[m.type]) return;
+    if(groupFilter && m.group!==groupFilter) return;
+    const t = deviceTypes[m.type] || {color:'#888', icon:'panel'};
+    const colors = getMarkerColors(m);
+    const selected = selectedMarkerIds.has(m.id);
+    const iconPx = m.sizeOverride || markerSize;
+    const el = document.createElement('div');
+    el.className = 'marker' + (selected?' selected':'');
+    el.style.left = m.x+'px'; el.style.top = m.y+'px';
+    const iconContent = getMarkerIcon(m, t);
+    let handleHtml = '';
+    if(selected && selectedMarkerIds.size===1){
+      const rad = iconPx*0.9, rot = m.rotation||0;
+      const hx = rad*Math.sin(rot*Math.PI/180), hy = -rad*Math.cos(rot*Math.PI/180);
+      const rotArrow = `<svg viewBox="0 0 24 24" width="20" height="20" style="transform:rotate(${rot}deg);"><path d="M12 3a9 9 0 106.4 2.6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/><path d="M12 3l4 0 0 4z" fill="#fff"/></svg>`;
+      handleHtml = `<div class="rot-handle" style="left:calc(50% + ${hx}px - 10px);top:calc(50% + ${hy}px - 10px);">${rotArrow}</div>`;
+    }
+    const labelOffset = iconPx/2 + 6;
+    let labelStyle;
+    if(m.pos==='left') labelStyle = `left:${-labelOffset}px;top:0;transform:translate(-100%,-50%);`;
+    else if(m.pos==='top') labelStyle = `left:0;top:${-labelOffset}px;transform:translate(-50%,-100%);`;
+    else if(m.pos==='bottom') labelStyle = `left:0;top:${labelOffset}px;transform:translate(-50%,0%);`;
+    else labelStyle = `left:${labelOffset}px;top:0;transform:translateY(-50%);`;
+    el.innerHTML = `
+      <div class="icon" style="width:${iconPx}px;height:${iconPx}px;background:${colors.interior};border-color:${colors.outline}">
+        <div class="icon-inner" style="transform:rotate(${m.rotation||0}deg)">${iconContent}</div>
+        ${handleHtml}
+      </div>
+      <div class="label" style="font-size:${labelFontSize}px;${labelStyle}">${labelText(m)}</div>`;
+    const iconEl = el.querySelector('.icon');
+    iconEl.addEventListener('mousedown', ev=>{
+      if(ev.target.closest('.rot-handle')) return;
+      ev.stopPropagation();
+      const isCtrl = ev.ctrlKey || ev.metaKey;
+      const dragIds = (!isCtrl && selectedMarkerIds.has(m.id) && selectedMarkerIds.size>1) ? [...selectedMarkerIds] : [m.id];
+      const origPositions = {};
+      dragIds.forEach(id=>{ const mm=markers.find(x=>x.id===id); origPositions[id]={x:mm.x,y:mm.y}; });
+      dragState = {ids:dragIds, clickedId:m.id, ctrl:isCtrl, startX:ev.clientX, startY:ev.clientY, origPositions, moved:false};
+    });
+    iconEl.addEventListener('wheel', ev=>{
+      if(!selectedMarkerIds.has(m.id)) return; // not selected: let it bubble up to canvas zoom
+      ev.preventDefault(); ev.stopPropagation();
+      if(!wheelResizeActive){ pushHistory(); wheelResizeActive = true; }
+      clearTimeout(wheelResizeTimer);
+      wheelResizeTimer = setTimeout(()=>{ wheelResizeActive = false; }, 500);
+      const delta = ev.deltaY < 0 ? 2 : -2;
+      const targets = selectedMarkerIds.size ? [...selectedMarkerIds] : [m.id];
+      targets.forEach(id=>{ const mm=markers.find(x=>x.id===id); const cur = mm.sizeOverride||markerSize; mm.sizeOverride = Math.max(10, Math.min(150, cur+delta)); });
+      renderMarkers();
+    }, {passive:false});
+    const handleEl = el.querySelector('.rot-handle');
+    if(handleEl){
+      handleEl.addEventListener('mousedown', ev=>{
+        ev.stopPropagation();
+        const r = iconEl.getBoundingClientRect();
+        rotateState = {id:m.id, cx:r.left+r.width/2, cy:r.top+r.height/2};
+      });
+    }
+    el.addEventListener('mouseenter', ev=>showTooltip(ev,m));
+    el.addEventListener('mousemove', ev=>showTooltip(ev,m));
+    el.addEventListener('mouseleave', hideTooltip);
+    stage.appendChild(el);
+  });
+  renderTopology();
+  renderMapKeyOverlay();
+}
+
+// ---------- topology (auto-links devices to the marker whose contained-devices table lists their Switch) ----------
+function findSwitchHost(switchVal, excludeId){
+  const val = String(switchVal||'').trim().toLowerCase();
+  if(!val) return null;
+  for(const cand of markers){
+    if(cand.id===excludeId || !cand.deviceTable) continue;
+    for(const row of cand.deviceTable){
+      for(const k in row){
+        if(String(row[k]||'').trim().toLowerCase()===val) return cand;
+      }
+    }
+  }
+  return null;
+}
+function renderTopology(){
+  const svg = document.getElementById('topoSvg');
+  if(!showTopology || !bgWidth){ svg.style.display='none'; svg.innerHTML=''; return; }
+  svg.style.display='block';
+  svg.setAttribute('width', bgWidth); svg.setAttribute('height', bgHeight);
+  svg.setAttribute('viewBox', `0 0 ${bgWidth} ${bgHeight}`);
+  svg.innerHTML = '';
+  const seen = new Set();
+  markers.forEach(m=>{
+    if(!layerVisible[m.type] || !m.switch || !m.switch.trim()) return;
+    const host = findSwitchHost(m.switch, m.id);
+    if(!host || !layerVisible[host.type]) return;
+    const key = [m.id, host.id].sort().join('|');
+    if(seen.has(key)) return;
+    seen.add(key);
+    const bend = topologyBends[key];
+    const pts = bend ? `${m.x},${m.y} ${bend.x},${bend.y} ${host.x},${host.y}` : `${m.x},${m.y} ${host.x},${host.y}`;
+    const poly = document.createElementNS('http://www.w3.org/2000/svg','polyline');
+    poly.setAttribute('points', pts);
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', '#ffb400');
+    poly.setAttribute('stroke-width', '3');
+    poly.setAttribute('stroke-dasharray', bend ? '' : '');
+    poly.style.pointerEvents = 'stroke';
+    poly.style.cursor = 'grab';
+    poly.addEventListener('mousedown', ev=>{
+      ev.stopPropagation();
+      const rect = stage.getBoundingClientRect();
+      topologyBends[key] = {x:(ev.clientX-rect.left)/scale, y:(ev.clientY-rect.top)/scale};
+      topoDragKey = key;
+      renderTopology();
+    });
+    poly.addEventListener('dblclick', ev=>{ ev.stopPropagation(); delete topologyBends[key]; renderTopology(); });
+    svg.appendChild(poly);
+  });
+}
+window.addEventListener('mousemove', e=>{
+  if(topoDragKey){
+    const rect = stage.getBoundingClientRect();
+    topologyBends[topoDragKey] = {x:(e.clientX-rect.left)/scale, y:(e.clientY-rect.top)/scale};
+    renderTopology();
+  }
+});
+window.addEventListener('mouseup', ()=>{ topoDragKey = null; });
+document.getElementById('topologyToggle').onchange = e=>{ showTopology = e.target.checked; renderMarkers(); };
+
+// ---------- auto-generated map key ----------
+function mapKeySignature(m, t){
+  const variant = findMatchingIconRule(m);
+  const colors = getMarkerColors(m);
+  const iconKey = variant ? ('variant:'+variant.iconDataUrl) : (t.customIcon ? ('custom:'+t.customIcon) : ('builtin:'+t.icon));
+  return `${m.type}|${iconKey}|${colors.interior}|${colors.outline}`;
+}
+function defaultMapKeyLabel(m, t){
+  let best=null, bestScore=-1;
+  statusStyles.forEach(r=>{
+    if(r.type && r.type!==m.type) return;
+    if(!fieldMatches(m.status, r.status)) return;
+    let score=1;
+    if(r.modelContains){ if(!fieldMatches(m.model, r.modelContains)) return; score+=2; }
+    if(score>bestScore){ bestScore=score; best=r; }
+  });
+  const parts = [t.label];
+  if(best && best.modelContains) parts.push(best.modelContains.split(/[,|]/)[0].trim());
+  if(m.status && m.status!=='unknown') parts.push(m.status);
+  return parts.join(' — ');
+}
+function generateMapKey(){
+  const bySig = {};
+  markers.forEach(m=>{
+    const t = deviceTypes[m.type]; if(!t) return;
+    const sig = mapKeySignature(m,t);
+    if(!bySig[sig]) bySig[sig] = {m,t};
+  });
+  Object.entries(bySig).forEach(([sig,{m,t}])=>{
+    if(mapKeyEntries.some(e=>e.sig===sig)) return; // preserve existing entries/edits — only adds new combos
+    const colors = getMarkerColors(m);
+    const variant = findMatchingIconRule(m);
+    const iconSrc = variant ? variant.iconDataUrl : (t.customIcon || null);
+    const builtinIcon = (!variant && !t.customIcon) ? t.icon : null;
+    mapKeyEntries.push({ sig, interior:colors.interior, outline:colors.outline, label:defaultMapKeyLabel(m,t), iconSrc, builtinIcon });
+  });
+  renderMapKeyList();
+  renderMarkers();
+}
+function mapKeySwatchHtml(e){
+  return e.iconSrc ? `<img src="${e.iconSrc}">` : (e.builtinIcon ? (icons[e.builtinIcon]||'') : '');
+}
+function renderMapKeyList(){
+  const wrap = document.getElementById('mapKeyList');
+  wrap.innerHTML = mapKeyEntries.map((e,i)=>`
+    <div class="rule-row">
+      <span class="rswatch" style="background:${e.interior};border:2px solid ${e.outline};">${mapKeySwatchHtml(e)}</span>
+      <input type="text" data-i="${i}" value="${e.label.replace(/"/g,'&quot;')}" style="flex:1;margin-bottom:0;font-size:11px;">
+      <button class="small-btn" data-del="${i}">×</button>
+    </div>`).join('') || '<div class="hint">No entries yet — click Regenerate.</div>';
+  wrap.querySelectorAll('input').forEach(inp=>{ inp.onchange = ev=>{ mapKeyEntries[ev.target.dataset.i].label = ev.target.value; renderMarkers(); }; });
+  wrap.querySelectorAll('button[data-del]').forEach(b=>{ b.onclick = ()=>{ mapKeyEntries.splice(parseInt(b.dataset.del),1); renderMapKeyList(); renderMarkers(); }; });
+}
+document.getElementById('regenMapKeyBtn').onclick = generateMapKey;
+document.getElementById('mapKeyToggle').onchange = e=>{ showMapKey = e.target.checked; renderMarkers(); };
+function renderMapKeyOverlay(){
+  let el = document.getElementById('mapKeyOverlay');
+  if(!showMapKey || !mapKeyEntries.length || !bgWidth){ if(el) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div');
+    el.id = 'mapKeyOverlay';
+    el.style.position = 'absolute';
+    el.style.background = '#fff';
+    el.style.border = '2px solid #000';
+    el.style.fontFamily = 'monospace';
+    el.style.color = '#000';
+    el.style.minWidth = '190px';
+    el.style.zIndex = '1';
+    el.style.cursor = 'move';
+    el.title = 'Drag to reposition';
+    stage.appendChild(el);
+    el.addEventListener('mousedown', ev=>{
+      ev.stopPropagation();
+      const curLeft = mapKeyPos ? mapKeyPos.x : (bgWidth - el.offsetWidth - 30);
+      const curTop = mapKeyPos ? mapKeyPos.y : (bgHeight - el.offsetHeight - 30);
+      mapKeyDragState = {startX:ev.clientX, startY:ev.clientY, startLeft:curLeft, startTop:curTop};
+    });
+  }
+  const fs = Math.max(10, markerSize*0.32);
+  el.style.fontSize = fs+'px';
+  if(mapKeyPos){ el.style.left = mapKeyPos.x+'px'; el.style.top = mapKeyPos.y+'px'; el.style.right = ''; el.style.bottom = ''; }
+  else { el.style.right = '24px'; el.style.bottom = '24px'; el.style.left = ''; el.style.top = ''; }
+  el.innerHTML = `<div style="text-align:center;font-weight:700;border-bottom:2px solid #000;padding:4px;">MAP KEY</div>` +
+    mapKeyEntries.map(e=>`<div style="display:flex;align-items:center;gap:6px;border-bottom:1px solid #ccc;padding:3px 6px;">
+      <span style="width:${fs+8}px;height:${fs+8}px;border-radius:50%;flex:none;background:${e.interior};border:2px solid ${e.outline};display:flex;align-items:center;justify-content:center;overflow:hidden;">${mapKeySwatchHtml(e)}</span>
+      <span>${e.label}</span>
+    </div>`).join('');
+}
+window.addEventListener('mousemove', e=>{
+  if(mapKeyDragState){
+    const dx = (e.clientX-mapKeyDragState.startX)/scale, dy = (e.clientY-mapKeyDragState.startY)/scale;
+    mapKeyPos = {x: mapKeyDragState.startLeft+dx, y: mapKeyDragState.startTop+dy};
+    const el = document.getElementById('mapKeyOverlay');
+    if(el){ el.style.left = mapKeyPos.x+'px'; el.style.top = mapKeyPos.y+'px'; el.style.right=''; el.style.bottom=''; }
+  }
+});
+window.addEventListener('mouseup', ()=>{ mapKeyDragState = null; });
+window.addEventListener('mousemove', e=>{
+  if(dragState){
+    const dx = (e.clientX-dragState.startX)/scale, dy = (e.clientY-dragState.startY)/scale;
+    if(Math.abs(dx)>3 || Math.abs(dy)>3){
+      if(!dragState.moved) pushHistory();
+      dragState.moved = true;
+    }
+    if(dragState.moved){
+      dragState.ids.forEach(id=>{
+        const m = markers.find(x=>x.id===id);
+        const orig = dragState.origPositions[id];
+        if(m && orig){ m.x = orig.x+dx; m.y = orig.y+dy; }
+      });
+      renderMarkers();
+    }
+  }
+  if(rotateState){
+    if(!rotateState.historyPushed){ pushHistory(); rotateState.historyPushed = true; }
+    const dx = e.clientX-rotateState.cx, dy = e.clientY-rotateState.cy;
+    let deg = Math.atan2(dx, -dy) * 180/Math.PI;
+    deg = (deg+360)%360;
+    const m = markers.find(x=>x.id===rotateState.id);
+    m.rotation = Math.round(deg);
+    renderMarkers();
+    const rotInput = document.getElementById('rotInput');
+    if(rotInput) rotInput.value = m.rotation;
+  }
+});
+window.addEventListener('mouseup', ()=>{
+  if(dragState){
+    if(!dragState.moved){
+      if(dragState.ctrl){
+        if(selectedMarkerIds.has(dragState.clickedId)) selectedMarkerIds.delete(dragState.clickedId);
+        else selectedMarkerIds.add(dragState.clickedId);
+      } else {
+        selectedMarkerIds = new Set([dragState.clickedId]);
+      }
+      renderDetail();
+    }
+    dragState = null; renderMarkers();
+  }
+  if(rotateState){ rotateState = null; }
+});
+
+function showTooltip(e,m){
+  const tt = document.getElementById('tooltip');
+  const t = deviceTypes[m.type];
+  tt.style.display='block';
+  tt.style.left = (e.clientX+14)+'px';
+  tt.style.top = (e.clientY+14)+'px';
+  if(m.deviceTable && m.deviceTable.length){
+    let html = `<div style="font-weight:600;margin-bottom:5px;">${t.label}: ${m.name||m.id}</div><table>`;
+    html += `<tr>${deviceTableColumns.map(c=>`<th style="text-align:left;padding:2px 8px;border-bottom:1px solid #333;color:#7d8a99;">${c.label}</th>`).join('')}</tr>`;
+    m.deviceTable.forEach(r=>{ html += `<tr>${deviceTableColumns.map(c=>`<td style="padding:2px 8px;border-bottom:1px solid #1c2530;">${r[c.key]||'—'}</td>`).join('')}</tr>`; });
+    html += '</table>'; tt.innerHTML = html;
+  } else {
+    let lines = [`${t.label}`, `ID: ${m.id}`, `Name: ${m.name||'—'}`, `MAC: ${m.mac||'—'}`, `IP: ${m.ip||'—'}`];
+    if(m.model) lines.push(`Model: ${m.model}`);
+    if(m.switch || m.port) lines.push(`Switch/Port: ${m.switch||'—'}/${m.port||'—'}`);
+    lines.push(`Status: ${m.status}`, `Group: ${m.group||'—'}`);
+    (m.custom?Object.keys(m.custom):[]).forEach(k=>{ if(m.custom[k]){ const def=customFields.find(c=>c.key===k); lines.push(`${def?def.label:k}: ${m.custom[k]}`); } });
+    tt.textContent = lines.join('\n');
+  }
+}
+function hideTooltip(){ document.getElementById('tooltip').style.display='none'; }
+
+// ---------- detail panel ----------
+function findDuplicates(field, value, excludeId){
+  if(!value || !value.trim()) return [];
+  const v = value.trim().toLowerCase();
+  return markers.filter(mm=>mm.id!==excludeId && mm[field] && mm[field].trim().toLowerCase()===v);
+}
+function renderDetail(){
+  const wrap = document.getElementById('detailPanel');
+  if(selectedMarkerIds.size===0){ wrap.innerHTML = 'Click a marker to view / edit it. Ctrl+click to select several.'; wrap.className='hint'; return; }
+  if(selectedMarkerIds.size>1){
+    wrap.className='';
+    const ids = [...selectedMarkerIds];
+    wrap.innerHTML = `
+      <div class="detail-field"><div class="k">${ids.length} devices selected</div></div>
+      <div class="hint">Drag any of them to move the group together. Scroll over one to resize the whole selection. Ctrl+C / Ctrl+X / Ctrl+V works across the group — and across browser tabs/windows via the system clipboard.</div>
+      <div class="row">
+        <button class="small-btn" id="bulkGroupBtn">Set group</button>
+        <button class="small-btn" id="bulkResetSizeBtn">Reset size</button>
+        <button class="small-btn" id="bulkDeleteBtn" style="border-color:#e5484d;">Delete all</button>
+      </div>`;
+    wrap.querySelector('#bulkGroupBtn').onclick = ()=>{
+      const g = prompt('Set group for all selected devices:', '');
+      if(g!==null){ pushHistory(); ids.forEach(id=>{ const m=markers.find(x=>x.id===id); if(m) m.group=g.trim(); }); renderMarkers(); renderGroupFilter(); }
+    };
+    wrap.querySelector('#bulkResetSizeBtn').onclick = ()=>{ pushHistory(); ids.forEach(id=>{ const m=markers.find(x=>x.id===id); if(m) delete m.sizeOverride; }); renderMarkers(); };
+    wrap.querySelector('#bulkDeleteBtn').onclick = ()=>{ pushHistory(); markers = markers.filter(mm=>!selectedMarkerIds.has(mm.id)); selectedMarkerIds.clear(); renderMarkers(); renderDetail(); };
+    return;
+  }
+  const m = markers.find(x=>selectedMarkerIds.has(x.id));
+  if(!m){ wrap.innerHTML = 'Click a marker to view / edit it.'; wrap.className='hint'; return; }
+  wrap.className='';
+  if(!m.deviceTable) m.deviceTable = [];
+  if(!m.custom) m.custom = {};
+  const t = deviceTypes[m.type];
+  const dupFlag = (field, label) => {
+    const dups = findDuplicates(field, m[field], m.id);
+    if(!dups.length) return '';
+    const list = dups.map(d=>d.id).join(', ');
+    return `<span class="dup-flag" data-tip="${label} ${m[field]} is also assigned to: ${list}">🚩</span>`;
+  };
+  const editRow = (label, field) => `
+    <div class="detail-field"><div class="k">${label} ${(field==='mac'||field==='ip')?dupFlag(field,label):''}</div>
+      <input type="text" data-field="${field}" value="${(m[field]||'').replace(/"/g,'&quot;')}"></div>`;
+  let customRows = customFields.map(c=>`
+    <div class="detail-field"><div class="k">${c.label}</div>
+      <input type="text" data-custom="${c.key}" value="${(m.custom[c.key]||'').replace(/"/g,'&quot;')}"></div>`).join('');
+  wrap.innerHTML = `
+    <div class="detail-field"><div class="k">Type</div><div>${t.label}</div></div>
+    <div class="detail-field"><div class="k">ID</div><div>${m.id}</div></div>
+    ${editRow('Name','name')}
+    ${editRow('MAC','mac')}
+    ${editRow('IP','ip')}
+    ${editRow('Model','model')}
+    ${editRow('Switch','switch')}
+    ${editRow('Port','port')}
+    ${editRow('Status','status')}
+    ${customRows}
+    <div class="detail-field"><div class="k">Group</div><div class="row">
+      <span style="flex:1;">${m.group||'—'}</span><button class="small-btn" id="editGroupBtn">Edit</button></div>
+    </div>
+    <div class="detail-field"><div class="k">Label position</div>
+      <select id="posSel"><option value="right">Right</option><option value="left">Left</option><option value="top">Top</option><option value="bottom">Bottom</option></select>
+    </div>
+    <div class="detail-field"><div class="k">Rotation (drag the white dot on the map, or set here)</div>
+      <div class="row"><button class="small-btn" id="rotL">↺ 15°</button><input type="number" id="rotInput" min="0" max="359" style="width:70px;"><button class="small-btn" id="rotR">15° ↻</button></div>
+    </div>
+    <div class="detail-field"><div class="k">Size (scroll on the marker to resize)</div>
+      <div class="row"><span class="hint" style="margin:0;">${m.sizeOverride||markerSize}px</span>${m.sizeOverride?'<button class="small-btn" id="resetSizeBtn">Reset to default</button>':''}</div>
+    </div>
+    <div class="detail-field"><div class="k">Contained devices (hoverable table — drag rows to reorder)</div>
+      <div id="devColChips"></div>
+      <div class="row"><input type="text" id="newDevColInput" placeholder="New column, e.g. Model" style="flex:1;"><button class="small-btn" id="addDevColBtn">+ Column</button></div>
+      <table class="devtable" id="devTable"></table>
+      <button class="small-btn" id="addDevRowBtn">+ Add row</button>
+    </div>
+    <div class="row">
+      <button class="small-btn" id="deleteBtn" style="border-color:#e5484d;">Delete</button>
+    </div>`;
+  wrap.querySelectorAll('.dup-flag').forEach(el=>{
+    el.addEventListener('mouseenter', ev=>{
+      const tt = document.getElementById('tooltip');
+      tt.style.display='block'; tt.style.left=(ev.clientX+14)+'px'; tt.style.top=(ev.clientY+14)+'px';
+      tt.textContent = el.dataset.tip;
+    });
+    el.addEventListener('mousemove', ev=>{ const tt=document.getElementById('tooltip'); tt.style.left=(ev.clientX+14)+'px'; tt.style.top=(ev.clientY+14)+'px'; });
+    el.addEventListener('mouseleave', ()=>{ document.getElementById('tooltip').style.display='none'; });
+  });
+  wrap.querySelectorAll('input[data-field]').forEach(inp=>{
+    inp.onchange = e=>{ pushHistory(); m[e.target.dataset.field] = e.target.value; renderMarkers(); renderDetail(); };
+  });
+  wrap.querySelectorAll('input[data-custom]').forEach(inp=>{
+    inp.onchange = e=>{ pushHistory(); m.custom[e.target.dataset.custom] = e.target.value; renderMarkers(); };
+  });
+  wrap.querySelector('#posSel').value = m.pos;
+  wrap.querySelector('#posSel').onchange = e=>{ pushHistory(); m.pos=e.target.value; renderMarkers(); };
+  wrap.querySelector('#rotInput').value = m.rotation||0;
+  wrap.querySelector('#rotInput').onchange = e=>{ pushHistory(); m.rotation=((parseInt(e.target.value)||0)%360+360)%360; renderMarkers(); };
+  wrap.querySelector('#rotL').onclick = ()=>{ pushHistory(); m.rotation=((m.rotation||0)-15+360)%360; renderMarkers(); renderDetail(); };
+  wrap.querySelector('#rotR').onclick = ()=>{ pushHistory(); m.rotation=((m.rotation||0)+15)%360; renderMarkers(); renderDetail(); };
+  wrap.querySelector('#editGroupBtn').onclick = ()=>{ const g=prompt('Group / subgroup:', m.group||''); if(g!==null){ pushHistory(); m.group=g.trim(); renderMarkers(); renderGroupFilter(); renderDetail(); } };
+  const resetBtn = wrap.querySelector('#resetSizeBtn');
+  if(resetBtn) resetBtn.onclick = ()=>{ pushHistory(); delete m.sizeOverride; renderMarkers(); renderDetail(); };
+  wrap.querySelector('#deleteBtn').onclick = ()=>{ pushHistory(); markers = markers.filter(x=>x.id!==m.id); selectedMarkerIds.delete(m.id); renderMarkers(); renderDetail(); };
+  renderDevColChips(m);
+  renderDevTable(m);
+  wrap.querySelector('#addDevRowBtn').onclick = ()=>{
+    const row = {}; deviceTableColumns.forEach(c=>row[c.key]='');
+    m.deviceTable.push(row); renderDevTable(m);
+  };
+  wrap.querySelector('#addDevColBtn').onclick = ()=>{
+    const inp = document.getElementById('newDevColInput');
+    const label = inp.value.trim(); if(!label) return;
+    const key = label.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+    if(!deviceTableColumns.some(c=>c.key===key)){ deviceTableColumns.push({key,label}); markers.forEach(mm=>{ if(mm.deviceTable) mm.deviceTable.forEach(r=>{ if(!(key in r)) r[key]=''; }); }); }
+    inp.value=''; renderDevColChips(m); renderDevTable(m);
+  };
+}
+function renderDevColChips(m){
+  const wrap = document.getElementById('devColChips');
+  if(!wrap) return;
+  wrap.innerHTML = deviceTableColumns.map(c=>`<span class="chip">${c.label}<button data-key="${c.key}">×</button></span>`).join('');
+  wrap.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{
+      if(deviceTableColumns.length<=1){ alert('Keep at least one column.'); return; }
+      deviceTableColumns = deviceTableColumns.filter(c=>c.key!==b.dataset.key);
+      renderDevColChips(m); renderDevTable(m);
+    };
+  });
+}
+let devRowDragIndex = null;
+function renderDevTable(m){
+  const tbl = document.getElementById('devTable');
+  if(!tbl) return;
+  tbl.innerHTML = '<tr><th></th>' + deviceTableColumns.map(c=>`<th style="text-align:left;font-size:10px;color:var(--text-dim);padding:2px;">${c.label}</th>`).join('') + '<th></th></tr>' +
+    m.deviceTable.map((row,i)=>`
+    <tr draggable="true" data-row="${i}">
+      <td style="width:14px;color:var(--text-dim);cursor:grab;font-size:10px;">⠿</td>
+      ${deviceTableColumns.map(c=>`<td><input type="text" placeholder="${c.label}" value="${row[c.key]||''}" data-i="${i}" data-f="${c.key}"></td>`).join('')}
+      <td><button class="small-btn" data-del="${i}">×</button></td>
+    </tr>`).join('');
+  tbl.querySelectorAll('input').forEach(inp=>{ inp.onchange = e=>{ m.deviceTable[e.target.dataset.i][e.target.dataset.f] = e.target.value; }; });
+  tbl.querySelectorAll('button[data-del]').forEach(b=>{ b.onclick = ()=>{ m.deviceTable.splice(parseInt(b.dataset.del),1); renderDevTable(m); }; });
+  tbl.querySelectorAll('tr[draggable]').forEach(tr=>{
+    tr.addEventListener('dragstart', ()=>{ devRowDragIndex = parseInt(tr.dataset.row); tr.style.opacity='0.4'; });
+    tr.addEventListener('dragend', ()=>{ tr.style.opacity=''; });
+    tr.addEventListener('dragover', ev=>{ ev.preventDefault(); });
+    tr.addEventListener('drop', ev=>{
+      ev.preventDefault();
+      const targetIndex = parseInt(tr.dataset.row);
+      if(devRowDragIndex===null || devRowDragIndex===targetIndex) return;
+      const [moved] = m.deviceTable.splice(devRowDragIndex,1);
+      m.deviceTable.splice(targetIndex,0,moved);
+      devRowDragIndex = null;
+      renderDevTable(m);
+    });
+  });
+}
+
+// ---------- copy / cut / paste ----------
+// ---------- undo / redo ----------
+const HISTORY_MAX = 60;
+function snapshotState(){
+  return JSON.stringify({markers, deviceTypes, labelFields, layerVisible, statusStyles, customFields, iconRules, deviceTableColumns});
+}
+function pushHistory(bumpRevised=true){
+  undoStack.push(snapshotState());
+  if(undoStack.length>HISTORY_MAX) undoStack.shift();
+  redoStack.length = 0;
+  if(bumpRevised){ revisedDate = new Date().toISOString(); renderDateInfo(); }
+}
+function restoreSnapshot(json){
+  const d = JSON.parse(json);
+  markers = (d.markers||[]).map(m=>({deviceTable:[], custom:{}, ...m}));
+  deviceTypes = d.deviceTypes||deviceTypes;
+  labelFields = d.labelFields||labelFields;
+  layerVisible = d.layerVisible||layerVisible;
+  statusStyles = d.statusStyles||statusStyles;
+  customFields = d.customFields||[];
+  iconRules = d.iconRules||[];
+  deviceTableColumns = d.deviceTableColumns||deviceTableColumns;
+  // Deliberately NOT calling applyDataToMarkers() here — the snapshot already holds the
+  // fully-resolved state including any manual edits made after the last Excel import.
+  // Re-applying the cached import data on top would silently overwrite those edits
+  // (this was the "undo resets status to unknown" bug).
+  selectedMarkerIds.clear();
+  renderTypeButtons(); renderLayerToggles(); renderLabelFieldEditor(); renderRuleTypeOptions(); renderStatusRules(); renderIconRuleTypeOptions(); renderIconRules();
+  renderGroupFilter(); renderMarkers(); renderDetail();
+}
+function undo(){
+  if(!undoStack.length) return;
+  redoStack.push(snapshotState());
+  restoreSnapshot(undoStack.pop());
+}
+function redo(){
+  if(!redoStack.length) return;
+  undoStack.push(snapshotState());
+  restoreSnapshot(redoStack.pop());
+}
+function renderDateInfo(){
+  const el = document.getElementById('dateInfo');
+  if(!el) return;
+  const fmt = d => d ? new Date(d).toLocaleString() : '—';
+  el.textContent = `Revised: ${fmt(revisedDate)}  ·  Updated: ${fmt(updatedDate)}`;
+}
+
+function copySelectionToClipboard(){
+  const ids = [...selectedMarkerIds];
+  if(!ids.length) return;
+  const payload = {__networkMapClipboard:true, markers: ids.map(id=>JSON.parse(JSON.stringify(markers.find(x=>x.id===id))))};
+  clipboardMarker = payload.markers; // in-memory fallback, set synchronously so it's always available
+  const text = JSON.stringify(payload);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).catch(()=>{ /* system clipboard denied — in-memory fallback above still works within this tab */ });
+  }
+}
+async function pasteFromClipboard(){
+  let payload = null;
+  try{
+    if(navigator.clipboard && navigator.clipboard.readText){
+      const text = await navigator.clipboard.readText();
+      const parsed = JSON.parse(text);
+      if(parsed && parsed.__networkMapClipboard) payload = parsed.markers;
+    }
+  }catch(err){ /* clipboard unreadable (permissions, non-JSON, etc.) — fall back below */ }
+  if(!payload && clipboardMarker) payload = clipboardMarker;
+  if(!payload || !payload.length) return;
+  pushHistory();
+  const newIds = [];
+  payload.forEach(orig=>{
+    let id = orig.id, n = 1;
+    while(markers.some(mm=>mm.id===id)){ n++; id = orig.id+'-copy'+(n>2?n:''); }
+    const copy = JSON.parse(JSON.stringify(orig));
+    copy.id = id; copy.x += 25; copy.y += 25;
+    markers.push(copy);
+    newIds.push(id);
+  });
+  selectedMarkerIds = new Set(newIds);
+  renderMarkers(); renderGroupFilter(); renderDetail();
+}
+document.addEventListener('keydown', e=>{
+  const tag = (document.activeElement.tagName||'').toLowerCase();
+  if(['input','select','textarea'].includes(tag)) return;
+  if(e.key === 'Escape'){ selectedMarkerIds.clear(); renderMarkers(); renderDetail(); return; }
+  if(e.key === 'Delete' || e.key === 'Backspace'){
+    if(selectedMarkerIds.size){ pushHistory(); markers = markers.filter(mm=>!selectedMarkerIds.has(mm.id)); selectedMarkerIds.clear(); renderMarkers(); renderDetail(); e.preventDefault(); }
+    return;
+  }
+  if(!(e.ctrlKey || e.metaKey)) return;
+  const key = e.key.toLowerCase();
+  if(key==='z' && !e.shiftKey){ undo(); e.preventDefault(); return; }
+  if((key==='y') || (key==='z' && e.shiftKey)){ redo(); e.preventDefault(); return; }
+  if(key==='c'){
+    copySelectionToClipboard();
+    e.preventDefault();
+  } else if(key==='x'){
+    if(selectedMarkerIds.size){
+      copySelectionToClipboard();
+      pushHistory();
+      markers = markers.filter(mm=>!selectedMarkerIds.has(mm.id));
+      selectedMarkerIds.clear();
+      renderMarkers(); renderDetail();
+    }
+    e.preventDefault();
+  } else if(key==='v'){
+    pasteFromClipboard();
+    e.preventDefault();
+  }
+});
+
+// ---------- group filter ----------
+function renderGroupFilter(){
+  const sel = document.getElementById('groupFilter');
+  const cur = sel.value;
+  const groups = [...new Set(markers.map(m=>m.group).filter(Boolean))];
+  sel.innerHTML = '<option value="">All groups</option>' + groups.map(g=>`<option value="${g}">${g}</option>`).join('');
+  sel.value = groups.includes(cur) ? cur : '';
+}
+document.getElementById('groupFilter').addEventListener('change', renderMarkers);
+
+// ---------- excel / csv import ----------
+document.getElementById('dataFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  if(typeof XLSX === 'undefined'){ alert('Spreadsheet support failed to load from the network just now. Try again in a moment.'); return; }
+  const reader = new FileReader();
+  reader.onload = ev=>{ workbookRef = XLSX.read(ev.target.result, {type:'binary'}); buildMappingUI(workbookRef.SheetNames[0]); };
+  reader.readAsBinaryString(f);
+};
+function guessField(h){
+  const s = String(h).toLowerCase();
+  if(/parent|marker.?id|belongs.?to/.test(s)) return 'parent';
+  if(/mac/.test(s)) return 'mac';
+  if(/^ip\b|ip.?address/.test(s)) return 'ip';
+  if(/model/.test(s)) return 'model';
+  if(/switch/.test(s)) return 'switch';
+  if(/port/.test(s)) return 'port';
+  if(/status|state/.test(s)) return 'status';
+  if(/group|location|area|building/.test(s)) return 'group';
+  if(/name/.test(s)) return 'name';
+  return 'ignore';
+}
+function buildMappingUI(sheetName){
+  const sheet = workbookRef.Sheets[sheetName];
+  const data = XLSX.utils.sheet_to_json(sheet, {header:1, defval:''});
+  const headers = data[0] || [];
+  const panel = document.getElementById('mappingPanel');
+  let html = `<div class="detail-field"><div class="k">Sheet</div>
+    <select id="sheetSelect">${workbookRef.SheetNames.map(n=>`<option value="${n}" ${n===sheetName?'selected':''}>${n}</option>`).join('')}</select></div>
+    <div class="hint">Map columns, then import. Repeat per sheet. Leave "Parent Marker ID" unmapped for a normal device sheet (merges by Unique ID); map it to update a contained-devices table instead.</div>`;
+  headers.forEach((h,idx)=>{
+    const col = XLSX.utils.encode_col(idx);
+    html += `<div class="col-map-row"><div class="k">${col}: ${h||'(blank)'}</div>
+      <select data-col="${idx}" class="mapSel">
+        <option value="ignore">Ignore</option><option value="uid">Unique ID</option><option value="name">Name</option>
+        <option value="mac">MAC</option><option value="ip">IP</option><option value="model">Model</option>
+        <option value="switch">Switch</option><option value="port">Port</option><option value="status">Status</option>
+        <option value="group">Group</option><option value="parent">Parent Marker ID</option>
+        ${deviceTableColumns.map(c=>`<option value="dev_${c.key}">${c.label} (contained device)</option>`).join('')}
+      </select></div>`;
+  });
+  html += `<button id="importSheetBtn" style="width:100%;margin-top:6px;">Import "${sheetName}"</button>`;
+  panel.innerHTML = html;
+  headers.forEach((h,idx)=>{ panel.querySelector(`select[data-col="${idx}"]`).value = guessField(h); });
+  panel.querySelector('#sheetSelect').onchange = e=>buildMappingUI(e.target.value);
+  panel.querySelector('#importSheetBtn').onclick = ()=>importSheet(sheetName, data);
+}
+function importSheet(sheetName, data){
+  pushHistory(false); // Excel import bumps "Updated", not "Revised" — see updatedDate below
+  const mapping = {}, devMapping = {};
+  document.querySelectorAll('.mapSel').forEach(s=>{
+    if(s.value==='ignore') return;
+    if(s.value.startsWith('dev_')) devMapping[s.value.slice(4)] = parseInt(s.dataset.col);
+    else mapping[s.value] = parseInt(s.dataset.col);
+  });
+
+  if(mapping.parent!==undefined){
+    // contained-devices mode: rows become entries in the matched parent marker's table
+    let updated = 0, skippedNoParent = 0;
+    for(let r=1; r<data.length; r++){
+      const row = data[r];
+      if(!row || row.every(c=>c==='')) continue;
+      const get = f => mapping[f]!==undefined ? String(row[mapping[f]]||'').trim() : (devMapping[f]!==undefined ? String(row[devMapping[f]]||'').trim() : '');
+      const parentId = get('parent');
+      if(!parentId) continue;
+      const parent = markers.find(mm=>mm.id===parentId);
+      if(!parent){ skippedNoParent++; continue; }
+      if(!parent.deviceTable) parent.deviceTable = [];
+      const rowObj = {};
+      deviceTableColumns.forEach(c=>{ rowObj[c.key] = get(c.key); });
+      const dedupeKey = deviceTableColumns.some(c=>c.key==='name') ? 'name' : deviceTableColumns[0].key;
+      const existingIdx = parent.deviceTable.findIndex(er=>er[dedupeKey] && rowObj[dedupeKey] && er[dedupeKey]===rowObj[dedupeKey]);
+      if(existingIdx>=0) parent.deviceTable[existingIdx] = {...parent.deviceTable[existingIdx], ...rowObj};
+      else parent.deviceTable.push(rowObj);
+      updated++;
+    }
+    updatedDate = new Date().toISOString(); renderDateInfo();
+    renderMarkers(); renderDetail();
+    document.getElementById('importSummary2').textContent =
+      `Updated ${updated} contained-device row(s) from "${sheetName}".` + (skippedNoParent?` ${skippedNoParent} row(s) skipped — no marker matched their Parent Marker ID.`:'');
+    return;
+  }
+
+  if(mapping.uid===undefined && mapping.mac===undefined){
+    alert('Map at least one column to "Unique ID" or "MAC" — or map a column to "Parent Marker ID" to update a contained-devices table instead.');
+    return;
+  }
+  let count = 0;
+  for(let r=1; r<data.length; r++){
+    const row = data[r];
+    if(!row || row.every(c=>c==='')) continue;
+    const get = f => mapping[f]!==undefined ? String(row[mapping[f]]||'').trim() : '';
+    const uid = get('uid') || get('mac');
+    if(!uid) continue;
+    dataById[uid] = { name:get('name'), mac:get('mac'), ip:get('ip'), model:get('model'), switch:get('switch'), port:get('port'),
+                       status:(get('status')||'unknown').toLowerCase(), group:get('group') };
+    count++;
+  }
+  applyDataToMarkers();
+  updatedDate = new Date().toISOString(); renderDateInfo();
+  renderMarkers(); renderGroupFilter(); renderDetail();
+  const matched = markers.filter(m=>dataById[m.id]).length;
+  document.getElementById('importSummary2').textContent = `Imported ${count} rows from "${sheetName}". ${matched}/${markers.length} placed markers matched.`;
+}
+
+// ---------- layout save/load ----------
+function currentLayout(){ return {markers, deviceTypes, labelFields, layerVisible, statusStyles, customFields, iconRules, deviceTableColumns, showTopology, topologyBends, markerSize, labelFontSize, mapKeyEntries, showMapKey, mapKeyPos, revisedDate, updatedDate, bgDataUrl, bgWidth, bgHeight}; }
+function applyLayout(d){
+  markers = (d.markers||[]).map(m=>({deviceTable:[], custom:{}, ...m}));
+  deviceTypes = d.deviceTypes||deviceTypes;
+  labelFields = d.labelFields||labelFields;
+  layerVisible = d.layerVisible||layerVisible;
+  statusStyles = d.statusStyles||statusStyles;
+  customFields = d.customFields||customFields||[];
+  iconRules = d.iconRules||iconRules||[];
+  deviceTableColumns = d.deviceTableColumns||deviceTableColumns;
+  showTopology = d.showTopology||false;
+  topologyBends = d.topologyBends||{};
+  markerSize = d.markerSize||markerSize;
+  labelFontSize = d.labelFontSize||labelFontSize;
+  mapKeyEntries = d.mapKeyEntries||[];
+  mapKeyPos = d.mapKeyPos||null;
+  showMapKey = d.showMapKey||false;
+  revisedDate = d.revisedDate||null;
+  updatedDate = d.updatedDate||null;
+  document.getElementById('markerSizeInput').value = markerSize;
+  document.getElementById('labelFontInput').value = labelFontSize;
+  document.getElementById('topologyToggle').checked = showTopology;
+  document.getElementById('mapKeyToggle').checked = showMapKey;
+  renderMapKeyList();
+  renderDateInfo();
+  selectedMarkerIds.clear();
+  cancelRuleEdit();
+  Object.keys(deviceTypes).forEach(k=>{ if(!labelFields[k]) labelFields[k]=['name']; if(layerVisible[k]===undefined) layerVisible[k]=true; });
+  applyDataToMarkers();
+  if(d.bgDataUrl){ setBackground(d.bgDataUrl); }
+  renderTypeButtons(); renderLayerToggles(); renderLabelFieldEditor(); renderRuleTypeOptions(); renderStatusRules(); renderIconRules();
+  renderGroupFilter(); renderMarkers(); renderDetail();
+}
+document.getElementById('saveLayoutBtn').onclick = ()=>{
+  try{ localStorage.setItem('netmap_layout_v4', JSON.stringify(currentLayout()));
+    document.getElementById('layoutMsg').textContent = 'Saved to this browser at ' + new Date().toLocaleTimeString() + '.';
+  }catch(err){ document.getElementById('layoutMsg').textContent = 'Save failed (' + err.message + '). Try Export JSON instead.'; }
+};
+document.getElementById('loadLayoutBtn').onclick = ()=>{
+  const raw = localStorage.getItem('netmap_layout_v4');
+  if(!raw){ document.getElementById('layoutMsg').textContent = 'No saved layout in this browser. Use Export/Import JSON to move a layout between machines.'; return; }
+  try{ applyLayout(JSON.parse(raw)); document.getElementById('layoutMsg').textContent = 'Layout loaded.'; }
+  catch(err){ document.getElementById('layoutMsg').textContent = 'Load failed: ' + err.message; }
+};
+document.getElementById('exportJsonBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(currentLayout(), null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'network_map_layout.json'; a.click();
+};
+document.getElementById('importJsonBtn').onclick = ()=> document.getElementById('importJsonFile').click();
+document.getElementById('importJsonFile').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{ try{ applyLayout(JSON.parse(ev.target.result)); document.getElementById('layoutMsg').textContent = 'Layout imported.'; } catch(err){ document.getElementById('layoutMsg').textContent = 'Import failed: ' + err.message; } };
+  reader.readAsText(f);
+};
+document.getElementById('printBtn').onclick = async ()=>{
+  if(!bgWidth){ alert('Upload a background image or PDF first.'); return; }
+  document.getElementById('layoutMsg').textContent = 'Preparing print view...';
+  const canvas = await renderMapToCanvas();
+  const img = document.getElementById('printImg');
+  await new Promise(res=>{ img.onload = res; img.src = canvas.toDataURL('image/png'); });
+  document.getElementById('layoutMsg').textContent = '';
+  window.print();
+};
+window.addEventListener('resize', ()=>{ if(bgWidth) fitBackground(); });
+
+// ---------- full-resolution PNG/JPEG export ----------
+function loadImg(src){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=src; }); }
+function rr(ctx,x,y,w,h,rad){ ctx.moveTo(x+rad,y); ctx.arcTo(x+w,y,x+w,y+h,rad); ctx.arcTo(x+w,y+h,x,y+h,rad); ctx.arcTo(x,y+h,x,y,rad); ctx.arcTo(x,y,x+w,y,rad); ctx.closePath(); }
+// Hand-drawn built-in icons for canvas export — draws in a local 24x24 unit space, ctx already translated/rotated/scaled to the marker.
+const canvasIcons = {
+  camera(ctx){ ctx.beginPath(); rr(ctx,3,7,13,10,2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(16,10); ctx.lineTo(21,7); ctx.lineTo(21,17); ctx.lineTo(16,14); ctx.closePath(); ctx.stroke(); },
+  dome(ctx){ ctx.beginPath(); ctx.arc(12,15,8,Math.PI,2*Math.PI); ctx.stroke(); ctx.beginPath(); rr(ctx,4,15,16,4,1); ctx.stroke(); ctx.beginPath(); ctx.arc(12,12.5,2,0,2*Math.PI); ctx.fill(); },
+  turret(ctx){ ctx.beginPath(); rr(ctx,7,9,10,8,2); ctx.stroke(); ctx.beginPath(); ctx.arc(12,13,2,0,2*Math.PI); ctx.fill(); ctx.beginPath(); ctx.moveTo(9,9); ctx.lineTo(12,5); ctx.lineTo(15,9); ctx.stroke(); },
+  intercom(ctx){ ctx.beginPath(); rr(ctx,7,3,10,18,2); ctx.stroke(); ctx.beginPath(); ctx.arc(12,8,2,0,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9,13); ctx.lineTo(15,13); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9,16); ctx.lineTo(15,16); ctx.stroke(); },
+  cam180(ctx){ ctx.beginPath(); ctx.arc(12,15,9,Math.PI,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(12,15,2,0,2*Math.PI); ctx.fill(); },
+  cam360(ctx){ ctx.beginPath(); ctx.arc(12,12,8,0,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(12,12,2,0,2*Math.PI); ctx.fill(); },
+  ap(ctx){ ctx.beginPath(); ctx.arc(12,17,1.5,0,2*Math.PI); ctx.fill(); ctx.beginPath(); ctx.arc(12,13,7,Math.PI,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(12,9,12,Math.PI,2*Math.PI); ctx.stroke(); },
+  idf(ctx){ ctx.beginPath(); rr(ctx,4,3,16,18,1); ctx.stroke(); [8,13,18].forEach(y=>{ ctx.beginPath(); ctx.moveTo(4,y); ctx.lineTo(20,y); ctx.stroke(); }); },
+  panel(ctx){ ctx.beginPath(); rr(ctx,5,3,14,18,2); ctx.stroke(); [[9,9],[15,9],[9,14],[15,14]].forEach(([x,y])=>{ ctx.beginPath(); ctx.arc(x,y,1,0,2*Math.PI); ctx.fill(); }); },
+  eyewash(ctx){ ctx.beginPath(); ctx.arc(9,12,2.5,0,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.arc(15,12,2.5,0,2*Math.PI); ctx.stroke(); ctx.beginPath(); ctx.moveTo(12,16); ctx.lineTo(12,20); ctx.stroke(); ctx.beginPath(); ctx.moveTo(6,3); ctx.lineTo(9,7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(18,3); ctx.lineTo(15,7); ctx.stroke(); },
+  firstaid(ctx){ ctx.beginPath(); rr(ctx,3,8,18,12,2); ctx.stroke(); ctx.beginPath(); rr(ctx,8,4,8,4,2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(12,11); ctx.lineTo(12,17); ctx.stroke(); ctx.beginPath(); ctx.moveTo(9,14); ctx.lineTo(15,14); ctx.stroke(); },
+  defib(ctx){ ctx.beginPath(); rr(ctx,4,4,16,16,2); ctx.stroke(); ctx.beginPath(); ctx.moveTo(6,12); ctx.lineTo(9,12); ctx.lineTo(11,7); ctx.lineTo(14,17); ctx.lineTo(16,12); ctx.lineTo(19,12); ctx.stroke(); }
+};
+function findMatchingIconRule(m){
+  let best=null,bestScore=-1;
+  iconRules.forEach(r=>{
+    if(r.type && r.type!==m.type) return;
+    if(!r.modelContains || !fieldMatches(m.model, r.modelContains)) return;
+    if(1>bestScore){ bestScore=1; best=r; }
+  });
+  return best;
+}
+async function renderMapToCanvas(){
+  const canvas = document.createElement('canvas');
+  canvas.width = bgWidth; canvas.height = bgHeight;
+  const ctx = canvas.getContext('2d');
+  const bg = await loadImg(bgDataUrl);
+  ctx.drawImage(bg, 0, 0, bgWidth, bgHeight);
+  const groupFilter = document.getElementById('groupFilter').value;
+  if(showTopology){
+    const seen = new Set();
+    ctx.strokeStyle = '#ffb400'; ctx.lineWidth = Math.max(2, bgWidth/700);
+    markers.forEach(m=>{
+      if(!layerVisible[m.type] || !m.switch || !m.switch.trim()) return;
+      const host = findSwitchHost(m.switch, m.id);
+      if(!host || !layerVisible[host.type]) return;
+      const key = [m.id, host.id].sort().join('|');
+      if(seen.has(key)) return;
+      seen.add(key);
+      const bend = topologyBends[key];
+      ctx.beginPath(); ctx.moveTo(m.x, m.y);
+      if(bend) ctx.lineTo(bend.x, bend.y);
+      ctx.lineTo(host.x, host.y);
+      ctx.stroke();
+    });
+  }
+  const imgCache = {};
+  for(const m of markers){
+    if(!layerVisible[m.type]) continue;
+    if(groupFilter && m.group!==groupFilter) continue;
+    const t = deviceTypes[m.type] || {color:'#888', icon:'panel'};
+    const colors = getMarkerColors(m);
+    const r = Math.max(5, (m.sizeOverride||markerSize)/2);
+    ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, Math.PI*2);
+    ctx.fillStyle = colors.interior; ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r*0.28); ctx.strokeStyle = colors.outline; ctx.stroke();
+
+    const variant = findMatchingIconRule(m);
+    const customSrc = variant ? variant.iconDataUrl : t.customIcon;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(m.x, m.y, r-r*0.22, 0, Math.PI*2); ctx.clip();
+    ctx.translate(m.x, m.y); ctx.rotate((m.rotation||0)*Math.PI/180);
+    if(customSrc){
+      try{
+        if(!imgCache[customSrc]) imgCache[customSrc] = await loadImg(customSrc);
+        const s = (r-r*0.22)*1.8;
+        ctx.drawImage(imgCache[customSrc], -s/2, -s/2, s, s);
+      }catch(err){ /* custom image failed — leave the colored circle */ }
+    } else {
+      const drawFn = canvasIcons[t.icon] || canvasIcons.panel;
+      const s = (r-r*0.22)*2 / 24; // 24 = icon's local unit space
+      ctx.scale(s, s); ctx.translate(-12, -12);
+      ctx.strokeStyle = '#000'; ctx.fillStyle = '#000'; ctx.lineWidth = 2; ctx.lineJoin='round'; ctx.lineCap='round';
+      drawFn(ctx);
+    }
+    ctx.restore();
+
+    const text = labelText(m);
+    if(text){
+      const lines = text.split('\n');
+      const fontSize = Math.max(6, labelFontSize);
+      ctx.font = fontSize+'px monospace';
+      const lh = fontSize*1.3;
+      const widths = lines.map(l=>ctx.measureText(l).width);
+      const maxW = Math.max(...widths, 0);
+      const pad = fontSize*0.4;
+      let boxX, boxY;
+      if(m.pos==='left'){ boxX = m.x-r-8-maxW; boxY = m.y-(lines.length*lh)/2; }
+      else if(m.pos==='top'){ boxX = m.x-maxW/2; boxY = m.y-r-8-(lines.length*lh); }
+      else if(m.pos==='bottom'){ boxX = m.x-maxW/2; boxY = m.y+r+8; }
+      else { boxX = m.x+r+8; boxY = m.y-(lines.length*lh)/2; }
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.fillRect(boxX-pad, boxY-pad, maxW+pad*2, lines.length*lh+pad*2);
+      ctx.fillStyle = '#000';
+      lines.forEach((l,i)=>{ ctx.fillText(l, boxX, boxY+(i+1)*lh-lh*0.25); });
+    }
+  }
+  if(showMapKey && mapKeyEntries.length){
+    const rowH = Math.max(24, labelFontSize*2.4);
+    const boxW = 300;
+    const boxH = rowH*(mapKeyEntries.length+1) + 6;
+    const kx = mapKeyPos ? mapKeyPos.x : (bgWidth - boxW - 30);
+    const ky = mapKeyPos ? mapKeyPos.y : (bgHeight - boxH - 30);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+    ctx.fillRect(kx,ky,boxW,boxH); ctx.strokeRect(kx,ky,boxW,boxH);
+    ctx.fillStyle = '#000'; ctx.font = 'bold '+Math.max(14,labelFontSize+4)+'px monospace'; ctx.textAlign = 'center';
+    ctx.fillText('MAP KEY', kx+boxW/2, ky+rowH*0.65);
+    ctx.beginPath(); ctx.moveTo(kx,ky+rowH); ctx.lineTo(kx+boxW,ky+rowH); ctx.strokeStyle='#000'; ctx.lineWidth=2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.font = Math.max(12,labelFontSize)+'px monospace';
+    for(let i=0; i<mapKeyEntries.length; i++){
+      const entry = mapKeyEntries[i];
+      const ry = ky+rowH*(i+1);
+      const cx = kx+22, cy = ry+rowH/2, rad = 10;
+      ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.fillStyle = entry.interior; ctx.fill(); ctx.strokeStyle = entry.outline; ctx.lineWidth = 3; ctx.stroke();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx,cy,rad-2,0,Math.PI*2); ctx.clip();
+      if(entry.iconSrc){
+        try{
+          if(!imgCache[entry.iconSrc]) imgCache[entry.iconSrc] = await loadImg(entry.iconSrc);
+          const s = (rad-2)*1.8;
+          ctx.drawImage(imgCache[entry.iconSrc], cx-s/2, cy-s/2, s, s);
+        }catch(err){ /* leave the plain color circle */ }
+      } else if(entry.builtinIcon){
+        const drawFn = canvasIcons[entry.builtinIcon] || canvasIcons.panel;
+        ctx.translate(cx,cy);
+        const s = (rad-2)*2/24;
+        ctx.scale(s,s); ctx.translate(-12,-12);
+        ctx.strokeStyle='#000'; ctx.fillStyle='#000'; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.lineCap='round';
+        drawFn(ctx);
+      }
+      ctx.restore();
+      ctx.fillStyle = '#000'; ctx.textAlign='left'; ctx.font = Math.max(12,labelFontSize)+'px monospace';
+      ctx.fillText(entry.label, kx+42, cy+5);
+      if(i<mapKeyEntries.length-1){ ctx.strokeStyle='#ccc'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(kx,ry+rowH); ctx.lineTo(kx+boxW,ry+rowH); ctx.stroke(); }
+    }
+  }
+  if(revisedDate || updatedDate){
+    const fmt = d => d ? new Date(d).toLocaleDateString() : '—';
+    const stamp = `Revised: ${fmt(revisedDate)}   Updated: ${fmt(updatedDate)}`;
+    ctx.font = Math.max(12,labelFontSize)+'px monospace';
+    ctx.textAlign = 'left';
+    const tw = ctx.measureText(stamp).width;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(20, bgHeight-40, tw+16, 28);
+    ctx.fillStyle = '#000';
+    ctx.fillText(stamp, 28, bgHeight-20);
+  }
+  return canvas;
+}
+async function exportImage(format){
+  if(!bgWidth){ alert('Upload a background image or PDF first.'); return; }
+  document.getElementById('layoutMsg').textContent = 'Rendering export...';
+  const canvas = await renderMapToCanvas();
+  const mime = format==='jpeg' ? 'image/jpeg' : 'image/png';
+  canvas.toBlob(blob=>{
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'network_map.' + (format==='jpeg'?'jpg':'png');
+    a.click();
+    document.getElementById('layoutMsg').textContent = 'Exported ' + a.download + '.';
+  }, mime, format==='jpeg' ? 0.95 : undefined);
+}
+document.getElementById('exportBtn').onclick = ()=> exportImage(document.getElementById('exportFormatSel').value);
+
+// ---------- theme toggle ----------
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  themeToggleBtn.textContent = theme==='light' ? '☀️' : '🌙';
+  try{ localStorage.setItem('netmap_theme', theme); }catch(e){ /* storage unavailable — theme still applies for this session */ }
+}
+themeToggleBtn.onclick = ()=>{
+  applyTheme(document.documentElement.getAttribute('data-theme')==='light' ? 'dark' : 'light');
+};
+(function(){
+  let saved = 'dark';
+  try{ saved = localStorage.getItem('netmap_theme') || 'dark'; }catch(e){}
+  applyTheme(saved);
+})();
+
+// ---------- init ----------
+renderTypeButtons();
+renderLayerToggles();
+renderLabelFieldEditor();
+renderRuleTypeOptions();
+renderStatusRules();
+renderIconRuleTypeOptions();
+renderIconRules();
+renderGroupFilter();
+renderMarkers();
+</script>
+</body>
+</html>

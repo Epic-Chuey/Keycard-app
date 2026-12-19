@@ -1,7 +1,7 @@
 // Server-side Keycard Form PDF fill/stamp for the remote e-signature
 // workflow (added 2026-08-18). Mirrors public/index.html's client-side
 // buildFilledPdf() field-for-field (see docs/email-request-attachments-embed-tab.md,
-// "Keycard Form remote e-signature") but runs in Node so a tenant's
+// "Keycard Form remote e-signature") but runs in Node so a licensee's
 // remotely-submitted signature (received by submitSignatureRequest, with no
 // Firebase Auth session at all) can be merged server-side into the exact
 // same document the staff member filled out when they sent the signing

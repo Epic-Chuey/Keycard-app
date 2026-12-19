@@ -115,6 +115,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Layout tab "Locations" (2026-10-21) - index docs for named layouts shared
+    // online (the layout JSON itself is in Cloud Storage, networkMapLocations/
+    // <id>.json). Read and written only via the networkMapLocations* callables
+    // (Admin SDK bypasses this rule), which enforce the "networkMap" grant.
+    match /networkMapLocations/{locationId} {
+      allow read, write: if false;
+    }
+
     // Standup tab, step 3 ("Saved") - one doc per PT calendar day (docId is
     // the "YYYY-MM-DD" date string), written only via the saveStandupReport
     // callable (Admin SDK bypasses this rule) when the Report step's "Save"
@@ -135,6 +143,16 @@ service cloud.firestore {
     // addStandupLocationFn callable when Huy confirms a flagged, unmatched
     // task really is at a real location.
     match /standupLocationCatalog/{docId} {
+      allow read: if hasAnyRole() && tabAllowed("standup");
+      allow write: if false;
+    }
+
+    // Standup > HikCentral Access Level Project list (2026-12-18) - the
+    // cumulative Cubework / Unis / Decommissioned site list recorded from the
+    // Report step's pasted updates. Written only via the
+    // addStandupAccessLevels / deleteStandupAccessLevel callables
+    // (functions/standupAccessLevels.js, Admin SDK bypasses this rule).
+    match /standupAccessLevels/{docId} {
       allow read: if hasAnyRole() && tabAllowed("standup");
       allow write: if false;
     }
@@ -177,6 +195,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Tracking tab (2026-10-03) - incoming-delivery records, one doc per
+    // package. Written only via the addTrackingItem/updateTrackingItem/
+    // deleteTrackingItem callables (Admin SDK bypasses this rule), same
+    // pattern as issueItems above.
+    match /trackingItems/{itemId} {
+      allow read: if hasAnyRole() && tabAllowed("tracking");
+      allow write: if false;
+    }
+
+    // Keycard Request tab (2026-10-22) - one doc per request. Written only via
+    // the addKeycardRequest/setKeycardRequestStatus/deleteKeycardRequest
+    // callables (Admin SDK bypasses this rule), same pattern as trackingItems.
+    match /keycardRequests/{requestId} {
+      allow read: if hasAnyRole() && tabAllowed("keycardRequest");
+      allow write: if false;
+    }
+
     // Shared tag catalog (2026-08-10 unification) - user-created tags on top
     // of the fixed 9-tag starter set (STANDUP_TAGS, reused client-side but
     // never written here), used by Standup, Daily To-Do, and Issue alike.
@@ -206,7 +241,7 @@ service cloud.firestore {
 
     // Shared, org-wide "recently used phone numbers" catalog (2026-08-19) -
     // same shape/reason as sharedEmailHistory above, added for the
-    // Replacement Tenant Phone field. Written only via the
+    // Replacement Licensee Phone field. Written only via the
     // addSharedPhoneHistory/deleteSharedPhoneHistory callables (Admin SDK
     // bypasses this rule).
     match /sharedPhoneHistory/{fieldKey} {
@@ -226,7 +261,7 @@ service cloud.firestore {
 
     // Keycard Form remote e-signature requests (2026-08-18) - docId is a
     // 256-bit random token, not the client-facing credential path (the
-    // tenant reaches their own request through the public
+    // licensee reaches their own request through the public
     // getSignatureRequest/submitSignatureRequest Cloud Functions, which use
     // the Admin SDK and bypass this rule entirely - they have no Firebase
     // Auth session to satisfy hasAnyRole() with in the first place). This

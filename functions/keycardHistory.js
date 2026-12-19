@@ -116,7 +116,7 @@ function sanitizeKeycardFullEntries(arr) {
       cardUnifi: bool(e.cardUnifi),
       // Per-card Deal & Licensee + E-Signature (2026-09-22, Choose an Entry
       // + multi-keycard pass) - each Activate card now carries its own
-      // Licensee/Yardi/Location/Unit/Floor, and whether its tenant was sent
+      // Licensee/Yardi/Location/Unit/Floor, and whether its licensee was sent
       // an E-Signature request (esign) / has signed (esignStatus).
       dealLicensee: str(e.dealLicensee, 200),
       dealYardi: str(e.dealYardi, 100),
@@ -270,8 +270,8 @@ function dataUrlToBase64(dataUrl) {
 // opts.onlyCard (2026-09-22, Choose an Entry + multi-keycard pass): the
 // remote E-Signature PDF for ONE card. When that card carries its own Deal &
 // Licensee fields (dealLicensee/dealLocation/...), they replace the
-// request-level ones and every OTHER card is left off, so a tenant's signed
-// form names their own company/location/keycard and never another tenant's.
+// request-level ones and every OTHER card is left off, so a licensee's signed
+// form names their own company/location/keycard and never another licensee's.
 // Cards without their own deal fields (older records) keep the original
 // whole-submission behavior.
 function buildKeycardFormPdfInputsFromHistory(hist, opts) {

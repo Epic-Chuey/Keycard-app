@@ -21,3 +21,7 @@ functions/.secret.local
 .fuse_hidden*
 .DS_Store
 Thumbs.db
+
+# New Hire Setup: bundled installers (contain a licence key) and build output
+New Hire Setup/payload/
+New Hire Setup/dist/

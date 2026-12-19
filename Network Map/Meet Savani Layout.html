@@ -1,0 +1,1339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAMERA PLAN ─ aerial overlay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Major+Mono+Display&family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #07090a;
+    --panel: #0c1012;
+    --panel-2: #11171a;
+    --line: #1c2429;
+    --line-2: #2a363d;
+    --ink: #d4dcd6;
+    --ink-dim: #8a978f;
+    --ink-mute: #5a6661;
+    --accent: #8aff5a;
+    --accent-2: #ffae3a;
+    --danger: #ff4d6a;
+    --grid: rgba(138, 255, 90, 0.06);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 12px;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  /* ─── layout ─── */
+  .app {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    grid-template-rows: 56px 1fr 28px;
+    height: 100vh;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(138,255,90,0.04), transparent 60%),
+      radial-gradient(800px 400px at 0% 100%, rgba(255,174,58,0.03), transparent 70%),
+      var(--bg);
+  }
+
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 18px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+  }
+  header .brand {
+    font-family: 'Major Mono Display', monospace;
+    font-size: 18px;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    text-shadow: 0 0 12px rgba(138,255,90,0.35);
+  }
+  header .brand .dim { color: var(--ink-mute); }
+  header .meta {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-left: auto;
+    color: var(--ink-dim);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+  header .pulse {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 0 rgba(138,255,90,0.6);
+    animation: pulse 1.6s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(138,255,90,0.55); }
+    70% { box-shadow: 0 0 0 9px rgba(138,255,90,0); }
+    100% { box-shadow: 0 0 0 0 rgba(138,255,90,0); }
+  }
+
+  /* ─── sidebar ─── */
+  aside {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  aside::-webkit-scrollbar { width: 8px; }
+  aside::-webkit-scrollbar-track { background: transparent; }
+  aside::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
+  aside::-webkit-scrollbar-thumb:hover { background: var(--ink-mute); }
+  .section {
+    border-bottom: 1px solid var(--line);
+    padding: 14px 16px;
+  }
+  .section h3 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    color: var(--ink-mute);
+    font-weight: 500;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section h3 .count {
+    color: var(--accent);
+    font-family: 'JetBrains Mono';
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ─── tools ─── */
+  .tools { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  .tool {
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--ink-dim);
+    padding: 9px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+    transition: 120ms;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .tool:hover { border-color: var(--ink-mute); color: var(--ink); }
+  .tool.active {
+    color: var(--bg);
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 14px rgba(138,255,90,0.3);
+  }
+  .tool .key {
+    margin-left: auto;
+    font-size: 9px;
+    opacity: 0.7;
+    border: 1px solid currentColor;
+    padding: 1px 4px;
+    border-radius: 2px;
+  }
+
+  /* ─── image selector ─── */
+  .img-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .img-pick {
+    flex: 1; min-width: 0;
+    border: 1px solid var(--line-2);
+    background: var(--panel-2);
+    color: var(--ink-dim);
+    padding: 7px 10px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 11px;
+    text-align: left;
+  }
+  .img-pick:hover { color: var(--ink); }
+  .img-pick.active { border-color: var(--accent); color: var(--accent); }
+  .file-load {
+    border: 1px dashed var(--line-2);
+    color: var(--ink-mute);
+    padding: 8px;
+    text-align: center;
+    cursor: pointer;
+    margin-top: 6px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .file-load:hover { color: var(--ink-dim); border-color: var(--ink-mute); }
+
+  /* ─── camera list ─── */
+  .cam-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 10px;
+  }
+  .cam-list::-webkit-scrollbar { width: 6px; }
+  .cam-list::-webkit-scrollbar-track { background: transparent; }
+  .cam-list::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 3px; }
+
+  .cam-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 8px;
+    border: 1px solid transparent;
+    margin-bottom: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    border-radius: 1px;
+  }
+  .cam-item:hover { background: var(--panel-2); }
+  .cam-item.selected {
+    border-color: var(--line-2);
+    background: var(--panel-2);
+  }
+  .cam-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    box-shadow: 0 0 6px currentColor;
+  }
+  .cam-name { color: var(--ink); letter-spacing: 0.04em; }
+  .cam-coord { color: var(--ink-mute); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .cam-empty {
+    padding: 22px 10px;
+    text-align: center;
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1.7;
+  }
+
+  /* ─── details panel ─── */
+  .details { padding: 14px 16px 16px; }
+  .field { margin-bottom: 11px; }
+  .field label {
+    display: block;
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .field input[type="text"], .field textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 6px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+  .field input[type="text"]:focus, .field textarea:focus { border-color: var(--accent); }
+  .field textarea { resize: vertical; min-height: 44px; }
+
+  .slider-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .slider-row input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--line);
+    height: 2px;
+    outline: none;
+  }
+  .slider-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 6px rgba(138,255,90,0.5);
+  }
+  .slider-row input[type="range"]::-moz-range-thumb {
+    width: 12px; height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+  .slider-row .val {
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    min-width: 38px;
+    text-align: right;
+  }
+
+  .swatches { display: flex; gap: 5px; flex-wrap: wrap; }
+  .swatch {
+    width: 22px; height: 22px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.3);
+  }
+  .swatch.active { border-color: var(--ink); }
+
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .btn {
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--ink-dim);
+    padding: 7px 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .btn:hover { color: var(--ink); border-color: var(--ink-mute); }
+  .btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+  .btn.primary {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn.primary:hover { background: rgba(138,255,90,0.08); }
+  .btn.solid {
+    background: var(--accent);
+    color: var(--bg);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  .btn.solid:hover { background: #a4ff7a; }
+
+  .details-empty {
+    padding: 30px 10px;
+    text-align: center;
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    line-height: 1.8;
+  }
+
+  /* ─── canvas area ─── */
+  main {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background:
+      linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px,
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px;
+  }
+  .stage {
+    position: relative;
+    max-width: 100%;
+    max-height: 100%;
+    box-shadow:
+      0 0 0 1px var(--line-2),
+      0 0 60px rgba(138,255,90,0.05),
+      0 30px 80px rgba(0,0,0,0.6);
+  }
+  .stage::before, .stage::after {
+    content: '';
+    position: absolute;
+    background: var(--accent);
+    opacity: 0.6;
+  }
+  .corner {
+    position: absolute;
+    width: 14px; height: 14px;
+    border: 1px solid var(--accent);
+    opacity: 0.7;
+  }
+  .corner.tl { top: -6px; left: -6px; border-right: none; border-bottom: none; }
+  .corner.tr { top: -6px; right: -6px; border-left: none; border-bottom: none; }
+  .corner.bl { bottom: -6px; left: -6px; border-right: none; border-top: none; }
+  .corner.br { bottom: -6px; right: -6px; border-left: none; border-top: none; }
+
+  .stage img {
+    display: block;
+    max-width: calc(100vw - 320px - 60px);
+    max-height: calc(100vh - 56px - 28px - 60px);
+    width: auto;
+    height: auto;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .stage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: crosshair;
+  }
+  body.tool-select .stage svg { cursor: default; }
+  body.tool-link .stage svg { cursor: cell; }
+
+  /* svg overlay styling */
+  .cam-cone { fill-opacity: 0.18; stroke-width: 1.5; stroke-opacity: 0.85; }
+  .cam-cone-edge { stroke-dasharray: 3 4; stroke-opacity: 0.55; }
+  .cam-body {
+    stroke: rgba(0,0,0,0.65);
+    stroke-width: 1.5;
+    cursor: grab;
+  }
+  .cam-body:active { cursor: grabbing; }
+  .cam-pin { stroke: rgba(0,0,0,0.85); stroke-width: 0.8; pointer-events: none; }
+  .cam-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    fill: #fff;
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke fill;
+    stroke: rgba(0,0,0,0.85);
+    stroke-width: 3;
+  }
+  .cam-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    fill: #fff;
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke fill;
+    stroke: rgba(0,0,0,0.85);
+    stroke-width: 2.5;
+    opacity: 0.85;
+  }
+  .cam-handle {
+    fill: #fff;
+    stroke: rgba(0,0,0,0.65);
+    stroke-width: 1;
+    cursor: alias;
+  }
+  .cam-handle.selected-only { display: none; }
+  .selected .cam-handle.selected-only { display: block; }
+  .selected .cam-body { filter: drop-shadow(0 0 8px currentColor); }
+  .link-line {
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    fill: none;
+    stroke-opacity: 0.7;
+    cursor: pointer;
+  }
+  .link-line:hover { stroke-opacity: 1; stroke-width: 2.5; }
+
+  .link-preview {
+    stroke: var(--accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+    fill: none;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+
+  /* ─── footer ─── */
+  footer {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 22px;
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  footer .stat .v { color: var(--ink); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  footer .spacer { flex: 1; }
+  footer kbd {
+    font-family: inherit;
+    background: var(--panel-2);
+    border: 1px solid var(--line-2);
+    padding: 1px 5px;
+    border-radius: 2px;
+    font-size: 9px;
+    color: var(--ink-dim);
+    margin: 0 2px;
+  }
+</style>
+</head>
+<body class="tool-camera">
+  <div class="app">
+    <header>
+      <div class="brand">camera<span class="dim">·</span>plan</div>
+      <div class="meta">
+        <span class="pulse"></span>
+        <span id="status">ready</span>
+        <span style="color:var(--line-2)">│</span>
+        <span id="cursor-coord">─ ─ , ─ ─</span>
+      </div>
+    </header>
+
+    <aside>
+      <div class="section">
+        <h3>source</h3>
+        <div class="img-row">
+          <button class="img-pick active" data-src="8111.png">8111</button>
+          <button class="img-pick" data-src="stimson.png">stimson</button>
+        </div>
+        <label class="file-load">
+          load custom image
+          <input type="file" id="file-input" accept="image/*" hidden>
+        </label>
+      </div>
+
+      <div class="section">
+        <h3>tools</h3>
+        <div class="tools">
+          <button class="tool active" data-tool="camera">⊕ place<span class="key">C</span></button>
+          <button class="tool" data-tool="select">↘ select<span class="key">V</span></button>
+          <button class="tool" data-tool="link">⤷ link<span class="key">L</span></button>
+          <button class="tool" data-tool="erase">✕ erase<span class="key">X</span></button>
+        </div>
+      </div>
+
+      <div class="section" style="display:flex; flex-direction:column; padding:0;">
+        <h3 style="padding:14px 16px 8px;">cameras <span class="count" id="cam-count">00</span></h3>
+        <div class="cam-list" id="cam-list" style="max-height:240px;"></div>
+      </div>
+
+      <div class="section" id="details-section">
+        <div class="details-empty" id="details-empty">no camera selected<br>place one or pick from list</div>
+        <div class="details" id="details" hidden>
+          <div class="field">
+            <label>label</label>
+            <input type="text" id="f-label" maxlength="20">
+          </div>
+          <div class="field">
+            <label>fov° <span style="float:right;color:var(--accent)" id="v-fov">90°</span></label>
+            <div class="slider-row">
+              <input type="range" id="f-fov" min="10" max="350" value="90">
+            </div>
+          </div>
+          <div class="field">
+            <label>range <span style="float:right;color:var(--accent)" id="v-range">120</span></label>
+            <div class="slider-row">
+              <input type="range" id="f-range" min="20" max="500" value="120">
+            </div>
+          </div>
+          <div class="field">
+            <label>rotation° <span style="float:right;color:var(--accent)" id="v-rot">0°</span></label>
+            <div class="slider-row">
+              <input type="range" id="f-rot" min="-180" max="180" value="0">
+            </div>
+          </div>
+          <div class="field">
+            <label>color</label>
+            <div class="swatches" id="swatches"></div>
+          </div>
+          <div class="field">
+            <label>note</label>
+            <textarea id="f-note" placeholder="coverage area, mounting…"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="btn-duplicate">duplicate</button>
+            <button class="btn danger" id="btn-delete">delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section" style="border-bottom:none">
+        <div class="btn-row">
+          <button class="btn" id="btn-save">save .json</button>
+          <button class="btn" id="btn-load">load .json</button>
+        </div>
+        <div class="btn-row" style="margin-top:6px">
+          <button class="btn" id="btn-clear">clear all</button>
+          <button class="btn solid" id="btn-export">export png</button>
+        </div>
+        <input type="file" id="json-input" accept=".json,application/json" hidden>
+      </div>
+    </aside>
+
+    <main id="main">
+      <div class="stage" id="stage">
+        <span class="corner tl"></span><span class="corner tr"></span>
+        <span class="corner bl"></span><span class="corner br"></span>
+        <img id="bg" src="8111.png" alt="">
+        <svg id="overlay" preserveAspectRatio="none"></svg>
+      </div>
+    </main>
+
+    <footer>
+      <span class="stat">cams<span class="v" id="s-cams">0</span></span>
+      <span class="stat">links<span class="v" id="s-links">0</span></span>
+      <span class="stat">img<span class="v" id="s-img">─</span></span>
+      <span class="spacer"></span>
+      <span><kbd>C</kbd> place <kbd>V</kbd> select <kbd>L</kbd> link <kbd>X</kbd> erase <kbd>Del</kbd> remove <kbd>Esc</kbd> deselect</span>
+    </footer>
+  </div>
+
+<script>
+'use strict';
+
+// ─── palette ───
+const PALETTE = ['#8aff5a','#ffae3a','#ff5a8a','#5aaaff','#c08aff','#ffff5a','#5affd6','#ff7a3a'];
+
+// ─── state ───
+const state = {
+  image: '8111.png',
+  imageW: 1118,
+  imageH: 724,
+  cameras: [],   // {id,x,y,rotation,fov,range,label,color,note}
+  links: [],     // {from,to}
+  selectedId: null,
+  tool: 'camera',
+  linkSourceId: null,
+  nextId: 1,
+};
+
+const STORE_KEY = 'camera-plan-v1';
+
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      image: state.image,
+      cameras: state.cameras,
+      links: state.links,
+      nextId: state.nextId,
+    }));
+  } catch(e) {}
+}
+
+function loadStored() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return;
+    const d = JSON.parse(raw);
+    if (d.image) state.image = d.image;
+    if (Array.isArray(d.cameras)) state.cameras = d.cameras;
+    if (Array.isArray(d.links)) state.links = d.links;
+    if (d.nextId) state.nextId = d.nextId;
+  } catch(e) {}
+}
+
+// ─── elements ───
+const $ = id => document.getElementById(id);
+const stage = $('stage');
+const bg = $('bg');
+const svg = $('overlay');
+const camList = $('cam-list');
+const detailsEmpty = $('details-empty');
+const details = $('details');
+
+// ─── utilities ───
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs = {}, parent) {
+  const e = document.createElementNS(SVG_NS, name);
+  for (const k in attrs) {
+    if (attrs[k] != null) e.setAttribute(k, attrs[k]);
+  }
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function deg2rad(d) { return d * Math.PI / 180; }
+
+function svgPoint(evt) {
+  const r = svg.getBoundingClientRect();
+  const x = (evt.clientX - r.left) / r.width * state.imageW;
+  const y = (evt.clientY - r.top) / r.height * state.imageH;
+  return { x, y };
+}
+
+function nextColor() {
+  return PALETTE[(state.cameras.length) % PALETTE.length];
+}
+
+// ─── image loading ───
+function setImage(src, w, h) {
+  state.image = src;
+  bg.src = src;
+  bg.onload = () => {
+    state.imageW = bg.naturalWidth;
+    state.imageH = bg.naturalHeight;
+    svg.setAttribute('viewBox', `0 0 ${state.imageW} ${state.imageH}`);
+    document.querySelectorAll('.img-pick').forEach(b =>
+      b.classList.toggle('active', b.dataset.src === src));
+    $('s-img').textContent = src.split('/').pop().replace(/\.[^.]+$/, '').slice(0,16);
+    render();
+  };
+  if (w && h) {
+    state.imageW = w; state.imageH = h;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  }
+}
+
+// ─── geometry ───
+function conePath(cam) {
+  const halfFov = cam.fov / 2;
+  const a1 = deg2rad(cam.rotation - halfFov);
+  const a2 = deg2rad(cam.rotation + halfFov);
+  const x1 = cam.x + Math.cos(a1) * cam.range;
+  const y1 = cam.y + Math.sin(a1) * cam.range;
+  const x2 = cam.x + Math.cos(a2) * cam.range;
+  const y2 = cam.y + Math.sin(a2) * cam.range;
+  const largeArc = cam.fov > 180 ? 1 : 0;
+  return `M ${cam.x} ${cam.y} L ${x1} ${y1} A ${cam.range} ${cam.range} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+}
+
+// ─── render ───
+let dragging = null; // { type, id, startX, startY, ... }
+
+function render() {
+  // clear
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+  // links underneath
+  const linkLayer = el('g', { id: 'links' }, svg);
+  state.links.forEach(link => {
+    const a = state.cameras.find(c => c.id === link.from);
+    const b = state.cameras.find(c => c.id === link.to);
+    if (!a || !b) return;
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const line = el('line', {
+      x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+      stroke: '#ffffff',
+      class: 'link-line',
+      'data-link': `${link.from}|${link.to}`,
+    }, linkLayer);
+    line.style.filter = 'drop-shadow(0 0 4px rgba(0,0,0,0.6))';
+  });
+
+  // cameras
+  const camLayer = el('g', { id: 'cameras' }, svg);
+  state.cameras.forEach(cam => {
+    const isSel = cam.id === state.selectedId;
+    const g = el('g', {
+      class: 'camera' + (isSel ? ' selected' : ''),
+      'data-id': cam.id,
+      style: `color:${cam.color}`,
+    }, camLayer);
+
+    // cone
+    el('path', {
+      d: conePath(cam),
+      class: 'cam-cone',
+      fill: cam.color,
+      stroke: cam.color,
+    }, g);
+
+    // edge lines (dashed) for direction clarity
+    const halfFov = cam.fov / 2;
+    const a1 = deg2rad(cam.rotation - halfFov);
+    const a2 = deg2rad(cam.rotation + halfFov);
+    el('line', {
+      x1: cam.x, y1: cam.y,
+      x2: cam.x + Math.cos(a1) * cam.range,
+      y2: cam.y + Math.sin(a1) * cam.range,
+      stroke: cam.color,
+      class: 'cam-cone-edge',
+    }, g);
+    el('line', {
+      x1: cam.x, y1: cam.y,
+      x2: cam.x + Math.cos(a2) * cam.range,
+      y2: cam.y + Math.sin(a2) * cam.range,
+      stroke: cam.color,
+      class: 'cam-cone-edge',
+    }, g);
+
+    // body — outer ring + inner core
+    el('circle', {
+      cx: cam.x, cy: cam.y, r: 11,
+      fill: cam.color,
+      class: 'cam-body',
+      'data-drag': 'body',
+      'data-id': cam.id,
+    }, g);
+    el('circle', {
+      cx: cam.x, cy: cam.y, r: 4,
+      fill: '#0a0a0a',
+      class: 'cam-pin',
+    }, g);
+
+    // direction tick on body
+    const dirX = cam.x + Math.cos(deg2rad(cam.rotation)) * 11;
+    const dirY = cam.y + Math.sin(deg2rad(cam.rotation)) * 11;
+    el('line', {
+      x1: cam.x, y1: cam.y, x2: dirX, y2: dirY,
+      stroke: '#0a0a0a', 'stroke-width': 2,
+      class: 'cam-pin',
+    }, g);
+
+    // rotation/range handle (at cone center tip)
+    const handleX = cam.x + Math.cos(deg2rad(cam.rotation)) * cam.range;
+    const handleY = cam.y + Math.sin(deg2rad(cam.rotation)) * cam.range;
+    el('line', {
+      x1: cam.x, y1: cam.y, x2: handleX, y2: handleY,
+      stroke: cam.color, 'stroke-width': 1, 'stroke-dasharray': '2 3',
+      'stroke-opacity': 0.5,
+      class: 'cam-handle selected-only',
+    }, g);
+    el('circle', {
+      cx: handleX, cy: handleY, r: 6,
+      class: 'cam-handle selected-only',
+      'data-drag': 'rotrange',
+      'data-id': cam.id,
+    }, g);
+
+    // label number
+    el('text', {
+      x: cam.x, y: cam.y + 3,
+      class: 'cam-label',
+      style: 'pointer-events:none',
+    }, g).textContent = String(state.cameras.indexOf(cam) + 1).padStart(2, '0');
+
+    // tag (label text) below
+    if (cam.label) {
+      el('text', {
+        x: cam.x, y: cam.y + 26,
+        class: 'cam-tag',
+        fill: cam.color,
+      }, g).textContent = cam.label;
+    }
+  });
+
+  renderSidebar();
+  $('s-cams').textContent = state.cameras.length;
+  $('s-links').textContent = state.links.length;
+  $('cam-count').textContent = String(state.cameras.length).padStart(2, '0');
+  save();
+}
+
+function renderSidebar() {
+  // cam list
+  if (!state.cameras.length) {
+    camList.innerHTML = '<div class="cam-empty">no cameras yet<br>press <b>c</b> and click the map</div>';
+  } else {
+    camList.innerHTML = state.cameras.map((c, i) => `
+      <div class="cam-item ${c.id === state.selectedId ? 'selected' : ''}" data-id="${c.id}">
+        <span class="cam-dot" style="background:${c.color};color:${c.color}"></span>
+        <div>
+          <div class="cam-name">${String(i+1).padStart(2,'0')} · ${escapeHtml(c.label || 'unnamed')}</div>
+          <div class="cam-coord">${Math.round(c.x)}, ${Math.round(c.y)} · ${Math.round(c.fov)}°fov · ${Math.round(c.rotation)}°</div>
+        </div>
+        <span style="color:var(--ink-mute);font-size:10px">${Math.round(c.range)}</span>
+      </div>
+    `).join('');
+  }
+
+  // details
+  const sel = state.cameras.find(c => c.id === state.selectedId);
+  if (!sel) {
+    detailsEmpty.hidden = false;
+    details.hidden = true;
+  } else {
+    detailsEmpty.hidden = true;
+    details.hidden = false;
+    $('f-label').value = sel.label || '';
+    $('f-fov').value = sel.fov;
+    $('v-fov').textContent = Math.round(sel.fov) + '°';
+    $('f-range').value = sel.range;
+    $('v-range').textContent = Math.round(sel.range);
+    $('f-rot').value = ((sel.rotation + 180) % 360 + 360) % 360 - 180;
+    $('v-rot').textContent = Math.round(sel.rotation) + '°';
+    $('f-note').value = sel.note || '';
+    renderSwatches(sel.color);
+  }
+}
+
+function renderSwatches(active) {
+  $('swatches').innerHTML = PALETTE.map(c => `
+    <span class="swatch ${c === active ? 'active' : ''}" data-color="${c}" style="background:${c}"></span>
+  `).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// ─── interactions ───
+svg.addEventListener('mousedown', evt => {
+  const p = svgPoint(evt);
+  const dragTarget = evt.target.closest('[data-drag]');
+  const linkTarget = evt.target.closest('[data-link]');
+
+  if (state.tool === 'camera' && !dragTarget) {
+    addCamera(p.x, p.y);
+    return;
+  }
+
+  if (state.tool === 'erase') {
+    if (dragTarget) {
+      const id = +dragTarget.dataset.id;
+      removeCamera(id);
+    } else if (linkTarget) {
+      const [a, b] = linkTarget.dataset.link.split('|').map(Number);
+      state.links = state.links.filter(l => !(l.from === a && l.to === b));
+      render();
+    }
+    return;
+  }
+
+  if (state.tool === 'link') {
+    if (dragTarget) {
+      const id = +dragTarget.dataset.id;
+      if (state.linkSourceId == null) {
+        state.linkSourceId = id;
+        setStatus('link from cam #' + id + ' — click another');
+      } else if (state.linkSourceId !== id) {
+        addLink(state.linkSourceId, id);
+        state.linkSourceId = null;
+        setStatus('linked');
+      } else {
+        state.linkSourceId = null;
+        setStatus('link cancelled');
+      }
+      return;
+    }
+    return;
+  }
+
+  // select tool — also allow drag on body / handle in any tool
+  if (dragTarget) {
+    const id = +dragTarget.dataset.id;
+    const role = dragTarget.dataset.drag;
+    state.selectedId = id;
+    const cam = state.cameras.find(c => c.id === id);
+    dragging = {
+      type: role, id,
+      startMouse: p,
+      startCam: { ...cam },
+    };
+    render();
+  } else if (state.tool === 'select') {
+    state.selectedId = null;
+    render();
+  }
+});
+
+window.addEventListener('mousemove', evt => {
+  if (svg.contains(evt.target) || evt.target === svg) {
+    const p = svgPoint(evt);
+    $('cursor-coord').textContent = `${Math.round(p.x).toString().padStart(4,' ')}, ${Math.round(p.y).toString().padStart(4,' ')}`;
+  }
+  if (!dragging) {
+    if (state.tool === 'link' && state.linkSourceId != null) {
+      const a = state.cameras.find(c => c.id === state.linkSourceId);
+      if (!a) return;
+      const p = svgPoint(evt);
+      let preview = svg.querySelector('.link-preview');
+      if (!preview) {
+        preview = el('line', { class: 'link-preview' }, svg);
+      }
+      preview.setAttribute('x1', a.x);
+      preview.setAttribute('y1', a.y);
+      preview.setAttribute('x2', p.x);
+      preview.setAttribute('y2', p.y);
+    }
+    return;
+  }
+  const p = svgPoint(evt);
+  const cam = state.cameras.find(c => c.id === dragging.id);
+  if (!cam) return;
+
+  if (dragging.type === 'body') {
+    cam.x = clamp(dragging.startCam.x + (p.x - dragging.startMouse.x), 0, state.imageW);
+    cam.y = clamp(dragging.startCam.y + (p.y - dragging.startMouse.y), 0, state.imageH);
+  } else if (dragging.type === 'rotrange') {
+    const dx = p.x - cam.x;
+    const dy = p.y - cam.y;
+    cam.rotation = Math.atan2(dy, dx) * 180 / Math.PI;
+    cam.range = clamp(Math.hypot(dx, dy), 20, 1000);
+  }
+  render();
+});
+
+window.addEventListener('mouseup', () => {
+  dragging = null;
+});
+
+// ─── camera ops ───
+function addCamera(x, y) {
+  const cam = {
+    id: state.nextId++,
+    x, y,
+    rotation: 0,
+    fov: 90,
+    range: Math.min(160, state.imageW / 7),
+    label: '',
+    color: nextColor(),
+    note: '',
+  };
+  state.cameras.push(cam);
+  state.selectedId = cam.id;
+  setStatus('camera placed');
+  render();
+}
+
+function removeCamera(id) {
+  state.cameras = state.cameras.filter(c => c.id !== id);
+  state.links = state.links.filter(l => l.from !== id && l.to !== id);
+  if (state.selectedId === id) state.selectedId = null;
+  render();
+}
+
+function addLink(from, to) {
+  if (state.links.some(l => (l.from === from && l.to === to) || (l.from === to && l.to === from))) return;
+  state.links.push({ from, to });
+  render();
+}
+
+function setStatus(msg) {
+  $('status').textContent = msg;
+  clearTimeout(setStatus._t);
+  setStatus._t = setTimeout(() => $('status').textContent = 'ready', 2400);
+}
+
+// ─── tool buttons ───
+function setTool(t) {
+  state.tool = t;
+  state.linkSourceId = null;
+  document.querySelectorAll('.tool').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === t));
+  document.body.className = 'tool-' + t;
+  const preview = svg.querySelector('.link-preview');
+  if (preview) preview.remove();
+}
+
+document.querySelectorAll('.tool').forEach(b =>
+  b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+// image picks
+document.querySelectorAll('.img-pick').forEach(b =>
+  b.addEventListener('click', () => setImage(b.dataset.src)));
+
+$('file-input').addEventListener('change', evt => {
+  const f = evt.target.files[0];
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  setImage(url);
+});
+
+// ─── camera list selection ───
+camList.addEventListener('click', evt => {
+  const item = evt.target.closest('.cam-item');
+  if (!item) return;
+  state.selectedId = +item.dataset.id;
+  render();
+});
+
+// ─── details panel ───
+$('f-label').addEventListener('input', e => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.label = e.target.value; render(); }
+});
+$('f-fov').addEventListener('input', e => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.fov = +e.target.value; render(); }
+});
+$('f-range').addEventListener('input', e => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.range = +e.target.value; render(); }
+});
+$('f-rot').addEventListener('input', e => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.rotation = +e.target.value; render(); }
+});
+$('f-note').addEventListener('input', e => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.note = e.target.value; save(); }
+});
+$('swatches').addEventListener('click', e => {
+  const sw = e.target.closest('.swatch');
+  if (!sw) return;
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (c) { c.color = sw.dataset.color; render(); }
+});
+
+$('btn-delete').addEventListener('click', () => {
+  if (state.selectedId != null) removeCamera(state.selectedId);
+});
+$('btn-duplicate').addEventListener('click', () => {
+  const c = state.cameras.find(c => c.id === state.selectedId);
+  if (!c) return;
+  const nc = { ...c, id: state.nextId++, x: c.x + 24, y: c.y + 24, color: nextColor() };
+  state.cameras.push(nc);
+  state.selectedId = nc.id;
+  render();
+});
+
+// ─── save / load / clear ───
+$('btn-clear').addEventListener('click', () => {
+  if (!state.cameras.length && !state.links.length) return;
+  if (!confirm('Remove all cameras and links?')) return;
+  state.cameras = []; state.links = []; state.selectedId = null; state.nextId = 1;
+  render();
+});
+
+$('btn-save').addEventListener('click', () => {
+  const payload = {
+    image: state.image,
+    cameras: state.cameras,
+    links: state.links,
+    nextId: state.nextId,
+    savedAt: new Date().toISOString(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `camera-plan-${state.image.replace(/\.[^.]+$/, '')}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+$('btn-load').addEventListener('click', () => $('json-input').click());
+$('json-input').addEventListener('change', evt => {
+  const f = evt.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (Array.isArray(d.cameras)) state.cameras = d.cameras;
+      if (Array.isArray(d.links)) state.links = d.links;
+      if (d.nextId) state.nextId = d.nextId;
+      if (d.image) setImage(d.image);
+      else render();
+      setStatus('loaded');
+    } catch (e) {
+      alert('Invalid JSON');
+    }
+  };
+  r.readAsText(f);
+});
+
+// ─── export PNG ───
+$('btn-export').addEventListener('click', exportPNG);
+
+function exportPNG() {
+  const canvas = document.createElement('canvas');
+  canvas.width = state.imageW;
+  canvas.height = state.imageH;
+  const ctx = canvas.getContext('2d');
+
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, state.imageW, state.imageH);
+    drawOverlay(ctx);
+    drawLegend(ctx);
+    try {
+      const url = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `camera-plan-${state.image.replace(/\.[^.]+$/, '')}.png`;
+      a.click();
+      setStatus('exported');
+    } catch (e) {
+      alert('Export blocked. Run a local server in this folder:\n  python3 -m http.server 8000\nThen open http://localhost:8000');
+    }
+  };
+  img.onerror = () => alert('Could not load source image for export');
+  img.src = state.image;
+}
+
+function drawOverlay(ctx) {
+  // links first
+  ctx.save();
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 5]);
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 4;
+  state.links.forEach(link => {
+    const a = state.cameras.find(c => c.id === link.from);
+    const b = state.cameras.find(c => c.id === link.to);
+    if (!a || !b) return;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  state.cameras.forEach((cam, idx) => {
+    const halfFov = cam.fov / 2;
+    const a1 = deg2rad(cam.rotation - halfFov);
+    const a2 = deg2rad(cam.rotation + halfFov);
+
+    // cone fill
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cam.x, cam.y);
+    ctx.arc(cam.x, cam.y, cam.range, a1, a2, false);
+    ctx.closePath();
+    ctx.fillStyle = hexA(cam.color, 0.22);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = hexA(cam.color, 0.85);
+    ctx.stroke();
+    ctx.restore();
+
+    // dashed edge lines
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = hexA(cam.color, 0.55);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cam.x, cam.y);
+    ctx.lineTo(cam.x + Math.cos(a1) * cam.range, cam.y + Math.sin(a1) * cam.range);
+    ctx.moveTo(cam.x, cam.y);
+    ctx.lineTo(cam.x + Math.cos(a2) * cam.range, cam.y + Math.sin(a2) * cam.range);
+    ctx.stroke();
+    ctx.restore();
+
+    // body
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cam.x, cam.y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = cam.color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cam.x, cam.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fill();
+
+    // direction tick
+    ctx.beginPath();
+    ctx.moveTo(cam.x, cam.y);
+    ctx.lineTo(cam.x + Math.cos(deg2rad(cam.rotation)) * 11, cam.y + Math.sin(deg2rad(cam.rotation)) * 11);
+    ctx.strokeStyle = '#0a0a0a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // number
+    ctx.save();
+    ctx.font = '600 10px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+    ctx.fillStyle = '#fff';
+    const num = String(idx + 1).padStart(2, '0');
+    ctx.strokeText(num, cam.x, cam.y);
+    ctx.fillText(num, cam.x, cam.y);
+    ctx.restore();
+
+    // tag
+    if (cam.label) {
+      ctx.save();
+      ctx.font = '9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(cam.label, cam.x, cam.y + 26);
+      ctx.fillStyle = cam.color;
+      ctx.fillText(cam.label, cam.x, cam.y + 26);
+      ctx.restore();
+    }
+  });
+}
+
+function drawLegend(ctx) {
+  if (!state.cameras.length) return;
+  const pad = 12;
+  const lh = 16;
+  const items = state.cameras.map((c, i) => ({
+    n: String(i + 1).padStart(2, '0'),
+    label: c.label || 'unnamed',
+    color: c.color,
+    fov: Math.round(c.fov),
+    note: c.note,
+  }));
+  ctx.font = '11px "JetBrains Mono", monospace';
+  const wText = Math.max(...items.map(it => ctx.measureText(`${it.n}  ${it.label}  ${it.fov}°`).width));
+  const w = wText + 60;
+  const h = items.length * lh + 36;
+  const x = state.imageW - w - 16;
+  const y = state.imageH - h - 16;
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(7,9,10,0.86)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = 'rgba(138,255,90,0.5)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+
+  // header
+  ctx.fillStyle = '#8aff5a';
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.fillText('CAMERAS · ' + items.length, x + pad, y + pad + 8);
+  ctx.fillStyle = 'rgba(138,255,90,0.3)';
+  ctx.fillRect(x + pad, y + pad + 14, w - pad * 2, 1);
+
+  // rows
+  ctx.font = '11px "JetBrains Mono", monospace';
+  ctx.textBaseline = 'middle';
+  items.forEach((it, i) => {
+    const ry = y + pad + 24 + i * lh;
+    ctx.fillStyle = it.color;
+    ctx.beginPath();
+    ctx.arc(x + pad + 6, ry, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#d4dcd6';
+    ctx.fillText(`${it.n}  ${it.label}`, x + pad + 18, ry);
+    ctx.fillStyle = '#8a978f';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${it.fov}°`, x + w - pad, ry);
+    ctx.textAlign = 'left';
+  });
+  ctx.restore();
+}
+
+function hexA(hex, a) {
+  const m = hex.replace('#', '');
+  const r = parseInt(m.slice(0,2), 16);
+  const g = parseInt(m.slice(2,4), 16);
+  const b = parseInt(m.slice(4,6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+// ─── keyboard ───
+window.addEventListener('keydown', evt => {
+  if (evt.target.matches('input, textarea')) return;
+  if (evt.key === 'c' || evt.key === 'C') setTool('camera');
+  else if (evt.key === 'v' || evt.key === 'V') setTool('select');
+  else if (evt.key === 'l' || evt.key === 'L') setTool('link');
+  else if (evt.key === 'x' || evt.key === 'X') setTool('erase');
+  else if (evt.key === 'Escape') {
+    state.selectedId = null;
+    state.linkSourceId = null;
+    const p = svg.querySelector('.link-preview');
+    if (p) p.remove();
+    render();
+  }
+  else if (evt.key === 'Delete' || evt.key === 'Backspace') {
+    if (state.selectedId != null) {
+      removeCamera(state.selectedId);
+      evt.preventDefault();
+    }
+  }
+});
+
+// ─── boot ───
+loadStored();
+setImage(state.image);
+render();
+</script>
+</body>
+</html>

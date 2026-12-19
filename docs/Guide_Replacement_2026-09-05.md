@@ -10,13 +10,44 @@
 > new one.
 
 **Status: rebuilt (2026-09-05, later the same day as the original 11-step
-version), per Huy's own exact 16-step spec.** Built directly into
-`public/index.html` (the guide engine — see `keycard-activate-guide.md`
-§"Where it lives"). `node --check` was run against the extracted
-guide-engine script; it was **not** driven end-to-end in a live browser
-against real Firebase data — this repo has no local-auth path (see
-[pitfalls](pitfalls.md)). **Click through one real Replacement request
-before relying on this.**
+version), per Huy's own exact 16-step spec; renumbered to 15 steps
+(2026-09-28) after the Replacement form itself dropped New Location/Tenant
+Email/Tenant Phone (see "2026-09-28 field removal + Location move" below).**
+Built directly into `public/index.html` (the guide engine — see
+`keycard-activate-guide.md` §"Where it lives"). `node --check` was run
+against the extracted guide-engine script; it was **not** driven end-to-end
+in a live browser against real Firebase data — this repo has no local-auth
+path (see [pitfalls](pitfalls.md)). **Click through one real Replacement
+request before relying on this.**
+
+## 2026-09-28 field removal + Location move
+
+Per Huy's request: **New Location** (`.era-k-replacementLocation`, the old
+Step 4) was removed outright — Replacement never had its own separate
+relocation field again after this; the shared **Location**
+(`#era_location`, the same field every other Keycard action's request-level
+head already used) now sits inline inside the card itself, between "Card N"
+and "Access System", instead of only in the top Deal & Licensee card.
+Placement is handled by `eraKeycardReplLocationTargetSlot()`/
+`eraKeycardOnlyReplacementNeedsLocation()` in `public/index.html` — the
+shared node moves into the card's own `.era-k-repl-locationSlot` whenever
+every keycard entry that needs it is a Replacement entry; a request that
+mixes Replacement with De-activate/Troubleshoot/Request Blank Keycard keeps
+the original top-card placement (there's only one shared Location field, so
+a mixed batch can't show it in two places).
+
+**Tenant Email** (`.era-k-repl-email`) and **Tenant Phone**
+(`.era-k-repl-phone`) were also removed outright (both were already
+optional, never required). The "Tenant Information" step (was Step 7, now
+Step 6) is Company Name + Tenant Name only.
+
+Every step from the old Step 5 onward shifts down by one to close the gap
+left by New Location's removal (old Step 5 "Card Serves" is now Step 4, …,
+old Step 15 "Email Body" is now Step 14); `TOTAL_LABEL_REPLACEMENT` drops
+from `"16"` to `"15"` to match. Step 1 ("Location") is unchanged in meaning
+— it's the same `#era_location` field, wherever it currently sits in the
+DOM — but for an all-Replacement request that field now visually lives
+inside Card 1 rather than above it.
 
 ## What changed from the original 11-step version
 
@@ -49,52 +80,52 @@ spec, later the same day, replaced that with an exact 16-step order:
   (Step 14), Email Body (Step 15, terminal) — ending in the same
   confirm-on-Send guard Activate's own final step already uses.
 
-## The 16 steps
+## The 15 steps (2026-09-28 renumbering)
 
 1. **Location** — `#era_location`, request-level (not per card). Required.
    Native browser autocomplete/typeahead; arrow keys and Enter are the
-   browser's own dropdown behavior, not guide chrome.
+   browser's own dropdown behavior, not guide chrome. For an all-Replacement
+   request this same field is now rendered inline inside Card 1 (between
+   "Card 1" and "Access System" — see "2026-09-28 field removal + Location
+   move" above), not above it, but the guide step is unchanged: it targets
+   `#era_location` wherever it currently sits.
 2. **+ Add Location** — `#era_addLocationBtn`, request-level. Optional; a
    "Step 2 ↔ Step 2-1" round trip (mirrors Activate's/De-activate's own
    Location round trip) repeats for Location #2, #3, ….
 3. **Your Email** — `#era_requesterEmailLocal`, request-level. Required
    (same `isRequesterEmail()` gate Activate/De-activate use).
-4. **New Location** — `.era-k-replacementLocation`, per card. Optional (no
-   required mark on the real field).
-5. **Card Serves** — `.era-k-replacement-row > .era-checks` (Cubework /
+4. **Card Serves** — `.era-k-replacement-row > .era-checks` (Cubework /
    Unis), per card. Required (at least one). Popup mirrors
    `D_SERVES_COMPANY` — mutually exclusive.
-6. **Access System** — `.era-k-repl-hikunifi-row` (HikCentral / Unifi), per
+5. **Access System** — `.era-k-repl-hikunifi-row` (HikCentral / Unifi), per
    card. Required (at least one). Popup mirrors `D_SERVES_SYSTEM` —
    independent toggles.
 
-   Steps 5 and 6 together are the real form's own two-tier gate: the
+   Steps 4 and 5 together are the real form's own two-tier gate: the
    Company Name/Tenant/Keycard-pairs block (`.era-k-repl-extra`) only
    becomes visible once **both** are satisfied — `updateReplExtra()`
    reveals it and auto-adds the first keycard-pair row the moment that
-   happens, which is why Step 8 never needs its own "add the first pair"
+   happens, which is why Step 7 never needs its own "add the first pair"
    click.
-7. **Tenant Information** — Company Name (`.era-k-repl-companyName`),
-   Tenant First/Last Name (`.era-k-repl-tenantName`), Tenant Email
-   (`.era-k-repl-email`) and Tenant Phone (`.era-k-repl-phone`), all in one
-   stop. Gate: Company Name non-empty AND first+last name present (same
-   `/\S+\s+\S+/` rule as before); Email/Phone stay optional. Target anchors
-   the Company Name/Tenant Name row; the Email/Phone row sits directly
-   beneath it, unhidden.
-8. **Replace Keycard** — the first `.era-k-repl-pair-row`'s Old Keycard #/
+6. **Tenant Information** — Company Name (`.era-k-repl-companyName`) and
+   Tenant First/Last Name (`.era-k-repl-tenantName`), in one stop (Tenant
+   Email/Phone were removed from the Replacement form outright, 2026-09-28
+   — see above). Gate: Company Name non-empty AND first+last name present
+   (same `/\S+\s+\S+/` rule as before).
+7. **Replace Keycard** — the first `.era-k-repl-pair-row`'s Old Keycard #/
    New Keycard # (`.era-k-repl-old`/`.era-k-repl-new`). No gate — neither
    field carries a required mark on the real form.
-9. **Free or Fee** — that same pair row's Fee checkbox
+8. **Free or Fee** — that same pair row's Fee checkbox
    (`.era-k-repl-pair-fee`). No gate. Popup offers "Free"/"Fee": Free
    unchecks the real checkbox, Fee checks it — the real form has one
    checkbox, not two mutually exclusive ones, so the popup just drives that
    one control both ways.
-10. **Add another card replacement for the same Company/Tenant** (renamed
+9. **Add another card replacement for the same Company/Tenant** (renamed
     from "+ Add Another Keycard Replacement") — `.era-k-repl-addPairBtn`.
-    Optional. Pressed → a "Step 10 ↔ Step 10-1" round trip walks the new
+    Optional. Pressed → a "Step 9 ↔ Step 9-1" round trip walks the new
     pair's Old/New Keycard # and Free/Fee together, then returns here so
-    more pairs can be added; not pressed → Step 11.
-11. **New Company/Tenant Card Replacement** (renamed from "+ Add Another
+    more pairs can be added; not pressed → Step 10.
+10. **New Company/Tenant Card Replacement** (renamed from "+ Add Another
     Keycard") — `era_k_addEntryBtn`. Optional; blocked only while a
     newly-added **Activate** card still needs its signature + Photo ID
     (`pendingNewCards()`). **A card added from this step defaults to
@@ -105,29 +136,29 @@ spec, later the same day, replaced that with an exact 16-step order:
       reference.
     - **De-activate** → De-activate's own five-step `D_*` block, by
       reference.
-    - **Replacement** (now the default) → this guide's own Steps 4–11
-      again, starting at New Location, for that new Company/Tenant.
-12. **Preview Email** — target is the real `#era_submitBtn`'s parent; gate
+    - **Replacement** (now the default) → this guide's own Steps 4–10
+      again, starting at Card Serves, for that new Company/Tenant.
+11. **Preview Email** — target is the real `#era_submitBtn`'s parent; gate
     holds until the real Preview modal is actually open. No longer
     terminal.
-13. **Email Auto Populate** — recipients (`#era_previewToList`'s row).
+12. **Email Auto Populate** — recipients (`#era_previewToList`'s row).
     Staff may add/edit/remove Cc/Bcc; no gate.
-14. **Subject Naming Convention** — `#era_previewSubject`'s row. No gate.
-15. **Email Body** (terminal) — target is `#era_previewSendBtn`'s parent.
+13. **Subject Naming Convention** — `#era_previewSubject`'s row. No gate.
+14. **Email Body** (terminal) — target is `#era_previewSendBtn`'s parent.
     Covers reading the body and the four action buttons (Edit/Cancel/Save/
     Send) in one stop, mirroring Activate's own `previewBody` +
     `finalActions` combined.
-16. **Verification** — not a separate FLOW stop, same as Activate's own
-    spec never had one either: while the guide sits on Step 15, a capturing
+15. **Verification** — not a separate FLOW stop, same as Activate's own
+    spec never had one either: while the guide sits on Step 14, a capturing
     listener holds the real Send button's click until the existing Yes/No
     confirmation popup is answered. **Yes** re-dispatches the real click
     (sends for real, ends the tour). **No** closes the popup and returns
-    the guide to Step 15 — Replacement's own key (`r_previewBody`), not
+    the guide to Step 14 — Replacement's own key (`r_previewBody`), not
     Activate's `previewTo` — the modal stays open, nothing is sent.
 
-### Step 11's real functional change
+### Step 10's real functional change
 
-Every other rename in this spec is guide wording only. Step 11 also changes
+Every other rename in this spec is guide wording only. Step 10 also changes
 real behavior: the "+ Add another keycard" click listener (which already
 existed, to enroll a new card into the running tour) now checks whether the
 guide's current step is `r_addKeycard` and, only then, sets the new card's

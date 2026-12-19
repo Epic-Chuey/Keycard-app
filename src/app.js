@@ -170,6 +170,88 @@ function initThemeToggle() {
 }
 initThemeToggle();
 
+// "Animations" button next to Theme (2026-10-22), visible to every signed-in
+// user. For the owner it is the GLOBAL "enable animations for all users"
+// switch, backed by appSettings/global.animationsForAll (server-side only,
+// see setAnimationsForAll/getMyRole in functions/index.js; other users pick
+// the change up on their next sign-in/page load). For everyone else it only
+// toggles that one user's own animations (localStorage, this browser) - a
+// standard user can never change the setting for anyone else. The global
+// switch overrides the stored per-user disableAnimations flag and the
+// non-admin default without touching either, so turning it off restores
+// exactly what each user had before. A user's own pick (cw_animations_pref)
+// wins over the global switch for that user.
+const ANIMATIONS_PREF_STORAGE_KEY = "cw_animations_pref";
+let currentUserRoleForAnimations = null;
+let currentUserDisableAnimations = false;
+let globalAnimationsForAll = false;
+
+function readAnimationsPref() {
+  try {
+    const v = localStorage.getItem(ANIMATIONS_PREF_STORAGE_KEY);
+    return v === "on" || v === "off" ? v : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function animationsAreOff() {
+  const pref = isOwner() ? null : readAnimationsPref();
+  if (pref) return pref === "off";
+  return !globalAnimationsForAll && (currentUserDisableAnimations || currentUserRoleForAnimations !== "full");
+}
+
+function applyAnimationsClass() {
+  document.body.classList.toggle("no-animations", animationsAreOff());
+}
+
+function syncAnimationsForAllBtn() {
+  const btn = document.getElementById("animationsForAllBtn");
+  if (!btn) return;
+  const signedIn = !!currentUserRoleForAnimations;
+  btn.style.display = signedIn ? "" : "none";
+  const on = isOwner() ? globalAnimationsForAll : !animationsAreOff();
+  btn.setAttribute("aria-pressed", String(on));
+  const label = isOwner()
+    ? on ? "Animations are ON for all users - click to turn off" : "Enable animations for all users"
+    : on ? "Animations are ON - click to turn off" : "Enable animations";
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+  btn.style.background = on ? "#2fb457" : "";
+}
+
+function initAnimationsForAllBtn() {
+  const btn = document.getElementById("animationsForAllBtn");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    if (btn.disabled) return;
+    if (!isOwner()) {
+      try {
+        localStorage.setItem(ANIMATIONS_PREF_STORAGE_KEY, animationsAreOff() ? "on" : "off");
+      } catch (e) {
+        // localStorage unavailable - the pick just won't persist past reload.
+      }
+      applyAnimationsClass();
+      syncAnimationsForAllBtn();
+      return;
+    }
+    const next = !globalAnimationsForAll;
+    btn.disabled = true;
+    try {
+      const res = await setAnimationsForAllFn({ enabled: next });
+      globalAnimationsForAll = res.data?.animationsForAll === true;
+      applyAnimationsClass();
+      syncAnimationsForAllBtn();
+    } catch (err) {
+      console.error(err);
+      alert("Could not update the animations setting: " + (err.message || err));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+initAnimationsForAllBtn();
+
 // Sidebar collapse/expand (2026-09-22, per Huy's request) - lets the left
 // nav shrink to the same icon-only rail the narrow @media(max-width:640px)
 // breakpoint already uses, but toggled manually (body.sidebar-manual-
@@ -216,7 +298,7 @@ function initSidebarCollapse() {
   const isMobileSidebarViewport = () => window.matchMedia("(max-width:640px)").matches;
   const setSidebarMobileOpen = (open) => document.body.classList.toggle("sidebar-mobile-open", open);
 
-  btn.addEventListener("click", () => {
+  const toggleSidebar = () => {
     if (isMobileSidebarViewport()) {
       setSidebarMobileOpen(!document.body.classList.contains("sidebar-mobile-open"));
       return;
@@ -229,6 +311,18 @@ function initSidebarCollapse() {
       // localStorage unavailable - the toggle still works for the rest of
       // this session, it just won't persist across reloads.
     }
+  };
+  btn.addEventListener("click", toggleSidebar);
+
+  // Tap the sidebar itself to collapse/expand (2026-10-15, per Huy's request:
+  // on a phone the round FAB sits too far up to reach one-handed). Only taps on
+  // the sidebar's own empty space count - anything interactive (nav items,
+  // the account/theme buttons, the sign-out popover) is a selection and must
+  // NOT toggle. Same toggleSidebar() as the FAB, so desktop/tablet persist the
+  // choice and a phone just opens/closes the drawer.
+  document.querySelector("header")?.addEventListener("click", (e) => {
+    if (e.target.closest("button, a, input, select, textarea, label, [role='button'], .tab, .user-popover")) return;
+    toggleSidebar();
   });
 
   // Closes the same way #userPopover does (tap outside, see that handler
@@ -507,6 +601,9 @@ const LAZY_LIB_URLS = {
   jspdf: "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
   pdfjs: "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
   pdflib: "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",
+  // Tracking export only (2026-10-03) - SheetJS's free build above can't write cell
+  // styles, ExcelJS can (header fill, borders, status colors, autofilter).
+  exceljs: "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js",
 };
 const lazyLibLoadPromises = {};
 function loadLazyScript(url) {
@@ -526,6 +623,9 @@ function loadLazyScript(url) {
 }
 async function ensureXLSX() {
   if (typeof XLSX === "undefined") await loadLazyScript(LAZY_LIB_URLS.xlsx);
+}
+async function ensureExcelJS() {
+  if (typeof ExcelJS === "undefined") await loadLazyScript(LAZY_LIB_URLS.exceljs);
 }
 async function ensureHtml2Canvas() {
   if (typeof html2canvas === "undefined") await loadLazyScript(LAZY_LIB_URLS.html2canvas);
@@ -565,6 +665,24 @@ const accessViewEl = document.getElementById("accessView");
 const networkMapViewEl = document.getElementById("networkMapView");
 const networkMapMountEl = document.getElementById("networkMapMount");
 const standupViewEl = document.getElementById("standupView");
+// (2026-10-26) Switching Pull/Report/Saved re-renders each panel on every
+// visit (so nothing can look stale), which used to rebuild the whole DOM -
+// every checklist row with its email bodies, every saved day's preview - even
+// when nothing had changed, a visible pause on each click. Every write to one
+// of those re-rendered containers goes through here instead: the last HTML
+// string written is remembered per element, and an identical write is skipped
+// (returns false). Never assign .innerHTML on these containers directly - the
+// remembered string would no longer match the DOM and a later identical
+// render would be wrongly skipped.
+const standupLastHtml = new WeakMap();
+function standupSetHtml(el, html) {
+  if (!el) return false;
+  if (standupLastHtml.get(el) === html) return false;
+  el.innerHTML = html;
+  standupLastHtml.set(el, html);
+  return true;
+}
+
 const standupWorkflowNavEl = document.getElementById("standupWorkflowNav");
 const standupPullPanelEl = document.getElementById("standupPullPanel");
 const standupReportPanelEl = document.getElementById("standupReportPanel");
@@ -581,9 +699,6 @@ const standupPullBtn = document.getElementById("standupPullBtn");
 // pullStandupEmailsWithSummaryFn (Sent Items only) - see that handler below.
 const standupPullAllBtn = document.getElementById("standupPullAllBtn");
 const standupPullStatusEl = document.getElementById("standupPullStatus");
-// 2026-09-11: category sort/filter chips (view-only, session-persisted in
-// localStorage) - see renderStandupCategoryFilter below.
-const standupCategoryFilterWrapEl = document.getElementById("standupCategoryFilterWrap");
 const standupAddTaskBtn = document.getElementById("standupAddTaskBtn");
 // 2026-09-14: the only thing that groups the checklist by category now -
 // see the "no automatic sort" rewrite of renderStandupChecklist below.
@@ -631,6 +746,8 @@ const standupReportPreviewEl = document.getElementById("standupReportPreview");
 // here too - see buildStandupReportEntriesEditorHtml below.
 const standupReportSection2WrapEl = document.getElementById("standupReportSection2Wrap");
 const standupReportEntriesEditEl = document.getElementById("standupReportEntriesEdit");
+// "Additional updates" paste box on the Report step (2026-12-18) - see the "Additional updates" block above buildStandupReportHtml.
+const standupNotesInputEl = document.getElementById("standupNotesInput");
 const standupReportAddEntryBtn = document.getElementById("standupReportAddEntryBtn");
 // "Transfer to Issue" bridge - see docs/standup-tab.md.
 const standupTransferSelectAllBtn = document.getElementById("standupTransferSelectAllBtn");
@@ -684,6 +801,9 @@ const emailRequestFrameEl = document.getElementById("emailRequestFrame");
 const emailRequestWorkflowNavEl = document.getElementById("emailRequestWorkflowNav");
 const emailRequestAttachmentsEmbedViewEl = document.getElementById("emailRequestAttachmentsEmbedView");
 const issueViewEl = document.getElementById("issueView");
+const trackingViewEl = document.getElementById("trackingView");
+const keycardRequestViewEl = document.getElementById("keycardRequestView");
+const cubeworkItViewEl = document.getElementById("cubeworkItView");
 const issueRegionTabsEl = document.getElementById("issueRegionTabs");
 const issueStatusTabsEl = document.getElementById("issueStatusTabs");
 const issueToolbarEl = document.getElementById("issueToolbar");
@@ -920,7 +1040,7 @@ const NO_ACCESS_LABEL = "No access";
 // simplest of the special-cased tabs.
 const EMAIL_REQUEST_APP_KEY = "emailRequest";
 const EMAIL_REQUEST_LABEL = "Email Request";
-const EMAIL_REQUEST_ATTACHMENTS_EMBED_LABEL = "Cubework Email Request";
+const EMAIL_REQUEST_ATTACHMENTS_EMBED_LABEL = "Email Request";
 
 // Standup is a sixth "app" tab: no Firestore-synced mail collection of its
 // own - instead #standupWorkflowNav holds one button
@@ -956,6 +1076,24 @@ const DAILY_TODO_LABEL = "Daily To-Do";
 const ISSUE_APP_KEY = "issue";
 const ISSUE_LABEL = "Issue";
 
+// Tracking tab (2026-10-03) - incoming-delivery tracker (trackingItems), shown
+// directly under Issue in the sidebar. Special-cased via currentApp checks like
+// Issue/Roadmap, not forced into APPS. See docs/tracking-tab.md.
+const TRACKING_APP_KEY = "tracking";
+const TRACKING_LABEL = "Tracking";
+
+// Keycard Request tab (2026-10-22) - a simple request log (keycardRequests) shown
+// directly under Tracking. Fields: Name, Email, Employee ID, Request Type.
+// Special-cased via currentApp checks like Tracking, not forced into APPS.
+const KEYCARD_REQUEST_APP_KEY = "keycardRequest";
+const KEYCARD_REQUEST_LABEL = "Keycard Request";
+
+// Cubework IT module (2026-10-22) - top-level sidebar item directly above
+// Cubework Email Request. Currently an empty shell (no Firestore data, no
+// callables); special-cased via currentApp checks like Keycard Request.
+const CUBEWORK_IT_APP_KEY = "cubeworkIT";
+const CUBEWORK_IT_LABEL = "Cubework IT";
+
 // Network Map Tool V0.5 (2026-09-28): a top-level nav item under Roadmap, a
 // purely client-side drawing tool (no Firestore data - layouts persist in the
 // browser's own localStorage / exported JSON) ported from
@@ -978,6 +1116,20 @@ const NETWORK_MAP_SCRIPT_URL = "network-map/network-map-tool.js";
 // NOT imply this grant - only the owner, or an explicit "networkMap" entry.
 function canSeeNetworkMap() {
   return isOwner() || (Array.isArray(currentUserTabs) && currentUserTabs.includes(NETWORK_MAP_APP_KEY));
+}
+// Home Systems (2026-12-08): a static, price-free install-plan page
+// (public/joseph-serrato/index.html, generated by "Joseph Serrato/build_page.js")
+// shown in an iframe as its own top-level sidebar item (under Tracking, not inside
+// the Cubework IT group). Same opt-in grant model as Layout: owner
+// or an explicit "homeSystems" entry, never implied by a null tabs list. UI only -
+// the page is world-readable by URL like everything in public/, so it must stay
+// free of prices and customer names.
+const HOME_SYSTEMS_APP_KEY = "homeSystems";
+const HOME_SYSTEMS_LABEL = "Home Systems";
+// Sidebar sub-item "Joseph Serrato" (2026-12-14): opens the standalone page in a new tab.
+const HOME_SYSTEMS_JOSEPH_URL = "https://keycard-helpdesk.web.app/joseph-serrato/";
+function canSeeHomeSystems() {
+  return isOwner() || (Array.isArray(currentUserTabs) && currentUserTabs.includes(HOME_SYSTEMS_APP_KEY));
 }
 const ISSUE_REGIONS = [
   { key: "cali", label: "Cali" },
@@ -1126,13 +1278,17 @@ const MANAGEABLE_TABS = [
   { key: DAILY_TODO_APP_KEY, label: "Daily To-Do" },
   { key: ROADMAP_APP_KEY, label: "Roadmap" },
   { key: NETWORK_MAP_APP_KEY, label: "Layout" },
-  { key: EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY, label: "Cubework Email Request" },
+  { key: HOME_SYSTEMS_APP_KEY, label: "Home Systems" },
+  { key: EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY, label: "Email Request" },
   { key: ISSUE_APP_KEY, label: "Issue" },
+  { key: TRACKING_APP_KEY, label: "Tracking" },
+  { key: KEYCARD_REQUEST_APP_KEY, label: "Keycard Request" },
+  { key: CUBEWORK_IT_APP_KEY, label: "Cubework IT" },
 ];
 // Grants a null ("unrestricted") tabs list must never be read as including -
 // they're opt-in only, via an explicit checkbox in Manage Access. Mirrors the
 // migrateAccessControlPermissions backfill exclusion in functions/index.js.
-const ACCESS_TABS_NEVER_IMPLIED = [NETWORK_MAP_APP_KEY];
+const ACCESS_TABS_NEVER_IMPLIED = [NETWORK_MAP_APP_KEY, HOME_SYSTEMS_APP_KEY, TRACKING_APP_KEY, KEYCARD_REQUEST_APP_KEY, CUBEWORK_IT_APP_KEY];
 const ACCESS_TABS_IMPLIED_BY_NULL = MANAGEABLE_TABS.map((t) => t.key).filter((k) => !ACCESS_TABS_NEVER_IMPLIED.includes(k));
 
 // null = unrestricted (every tab) - matches how the server stores/returns
@@ -1205,7 +1361,7 @@ const ERA_TREE = {
         label: "Printer",
         children: {
           CUBEWORK: { label: "Cubework", children: { SETUP_NEW_PRINTER: "Setup New Printer", NEW_REPLACE_PRINTER: "New/Replace Printer", TROUBLESHOOT: "Troubleshoot" } },
-          TENANT: { label: "Tenant", children: { TROUBLESHOOT: "Troubleshoot" } },
+          TENANT: { label: "Licensee", children: { TROUBLESHOOT: "Troubleshoot" } },
         },
       },
     },
@@ -1405,6 +1561,21 @@ actionTabsEl?.addEventListener("click", (e) => {
 // script is never even requested for anyone below Full access.
 let networkMapInstance = null;
 let networkMapLoadPromise = null;
+// Online store for the Layout tool's "Locations" dropdown (2026-10-21): thin wrappers over the
+// networkMapLocation* callables (functions/networkMapLocations.js), handed to the tool's mount().
+// Each returns the callable's `data`; errors propagate (the tool shows err.message).
+function networkMapOnlineServices() {
+  const call = (name, opts) => {
+    const fn = httpsCallable(functions, name, opts);
+    return async (payload) => (await fn(payload || {})).data;
+  };
+  const list = call("networkMapLocationsList");
+  const get = call("networkMapLocationGet", { timeout: 120000 });
+  const save = call("networkMapLocationSave", { timeout: 180000 });
+  const rename = call("networkMapLocationRename");
+  const remove = call("networkMapLocationDelete");
+  return { list, get, save, rename, remove };
+}
 function mountNetworkMap() {
   if (!canSeeNetworkMap() || !networkMapMountEl) return Promise.resolve(null);
   if (networkMapInstance) return Promise.resolve(networkMapInstance);
@@ -1422,7 +1593,7 @@ function mountNetworkMap() {
       // Re-check after the await: the session may have changed while loading.
       if (!canSeeNetworkMap()) return null;
       networkMapMountEl.textContent = ""; // clears a previous load-failure message before a retry
-      networkMapInstance = window.NetworkMapTool.mount(networkMapMountEl);
+      networkMapInstance = window.NetworkMapTool.mount(networkMapMountEl, networkMapOnlineServices());
       return networkMapInstance;
     })().catch((err) => {
       console.error(err);
@@ -1441,6 +1612,12 @@ function mountNetworkMap() {
 // window.open() from the appSwitcherEl click handler, never a currentApp
 // value (see EMAIL_REQUEST_ATTACHMENTS_APP_KEY above for why).
 function updateAppChrome() {
+  // Sidebar sub-nav (Dashboard/Keycard/...) keeps its own .active class (owned
+  // by eraActivateMode in index.html, never cleared there), so it must be
+  // visually suppressed whenever another app is current - otherwise Dashboard
+  // stays highlighted next to e.g. Standup. CSS keys off this class; the
+  // remembered sub-item re-appears on return to Cubework Email Request.
+  appSwitcherEl?.classList.toggle("era-sub-inactive", currentApp !== EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY);
   const isRoadmap = currentApp === ROADMAP_APP_KEY;
   const isAccess = currentApp === ACCESS_APP_KEY;
   const isEmailRequest = currentApp === EMAIL_REQUEST_APP_KEY;
@@ -1448,6 +1625,9 @@ function updateAppChrome() {
   const isStandup = currentApp === STANDUP_APP_KEY;
   const isDailyTodo = currentApp === DAILY_TODO_APP_KEY;
   const isIssue = currentApp === ISSUE_APP_KEY;
+  const isTracking = currentApp === TRACKING_APP_KEY;
+  const isKeycardRequest = currentApp === KEYCARD_REQUEST_APP_KEY;
+  const isCubeworkIt = currentApp === CUBEWORK_IT_APP_KEY;
   const isNoAccess = currentApp === NO_ACCESS_APP_KEY;
   const isNetworkMap = currentApp === NETWORK_MAP_APP_KEY;
   // Access, Email Request, Standup, Daily To-Do, and Issue (see
@@ -1470,12 +1650,9 @@ function updateAppChrome() {
   if (isStandup) {
     ensureStandupDateDefault();
     // 2026-09-11: seed the example category labels as shared custom tags
-    // (idempotent - see ensureStandupDefaultTagsExist) and render the
-    // category filter chips before the checklist itself, so
-    // standupGuessSubjectCategories has real tags to resolve to and the
-    // filter row isn't empty.
+    // (idempotent - see ensureStandupDefaultTagsExist) before the checklist
+    // itself, so standupGuessSubjectCategories has real tags to resolve to.
     ensureStandupDefaultTagsExist();
-    renderStandupCategoryFilter();
     // Pull's checklist used to only ever get its first render from switching
     // into the old separate "2. Checklist" tab; now that it's merged into
     // this same "1. Pull" panel (the default active step), render it here too
@@ -1505,6 +1682,12 @@ function updateAppChrome() {
   // functions/index.js.
   if (isEmailRequestAttachmentsEmbed) window.eraApplyAccessGating?.();
   if (issueViewEl) issueViewEl.style.display = isIssue ? "block" : "none";
+  if (trackingViewEl) trackingViewEl.style.display = isTracking ? "block" : "none";
+  if (isTracking) renderTrackingView();
+  else closeTrackingViewer({ restoreFocus: false }); // the attachment pop-out is body-level, so it must not outlive the tab
+  if (keycardRequestViewEl) keycardRequestViewEl.style.display = isKeycardRequest ? "block" : "none";
+  if (isKeycardRequest) renderKeycardRequestView();
+  if (cubeworkItViewEl) cubeworkItViewEl.style.display = isCubeworkIt ? "block" : "none";
   if (noAccessViewEl) noAccessViewEl.style.display = isNoAccess ? "block" : "none";
   // Network Map (2026-09-28): the view is shown only for a permitted user
   // (canSeeNetworkMap), and only after mountNetworkMap() has loaded the tool.
@@ -1589,15 +1772,147 @@ function syncHeaderForCurrentApp() {
     else if (currentApp === STANDUP_APP_KEY) appHeading.textContent = STANDUP_LABEL;
     else if (currentApp === DAILY_TODO_APP_KEY) appHeading.textContent = DAILY_TODO_LABEL;
     else if (currentApp === ISSUE_APP_KEY) appHeading.textContent = ISSUE_LABEL;
+    else if (currentApp === TRACKING_APP_KEY) appHeading.textContent = TRACKING_LABEL;
+    else if (currentApp === KEYCARD_REQUEST_APP_KEY) appHeading.textContent = KEYCARD_REQUEST_LABEL;
+    else if (currentApp === CUBEWORK_IT_APP_KEY) appHeading.textContent = CUBEWORK_IT_LABEL;
     else if (currentApp === NETWORK_MAP_APP_KEY) appHeading.textContent = NETWORK_MAP_LABEL;
+    else if (currentApp === HOME_SYSTEMS_APP_KEY) appHeading.textContent = HOME_SYSTEMS_LABEL;
     else if (currentApp === NO_ACCESS_APP_KEY) appHeading.textContent = NO_ACCESS_LABEL;
   }
   if (currentApp === ROADMAP_APP_KEY) searchInput.placeholder = ROADMAP_SEARCH_PLACEHOLDER;
 }
 
-appSwitcherEl?.addEventListener("click", (e) => {
-  const btn = e.target.closest(".tab");
+// Collapse/expand the Cubework Email Request sidebar sub-nav (2026-10-21, per
+// Huy's request). The chevron (#appSwitcherEraChevron) sits inside the parent
+// button, so the click handler below calls toggleEraSubgroup() on it BEFORE
+// any navigation - toggling never switches tabs. Persisted in localStorage
+// (expanded by default); the choice only hides/shows the sidebar rows, so a
+// Dashboard-card or in-page mode switch still works while collapsed.
+const ERA_SUBGROUP_COLLAPSE_STORAGE_KEY = "cw_era_subgroup_collapsed";
+
+function applyEraSubgroupCollapsed(collapsed) {
+  document.getElementById("appSwitcherEraSubgroup")?.classList.toggle("era-subgroup-collapsed", collapsed);
+  const chev = document.getElementById("appSwitcherEraChevron");
+  if (chev) {
+    chev.setAttribute("aria-expanded", String(!collapsed));
+    chev.setAttribute("aria-label", collapsed ? "Expand Email Request menu" : "Collapse Email Request menu");
+    chev.title = collapsed ? "Expand menu" : "Collapse menu";
+  }
+}
+
+function toggleEraSubgroup() {
+  const next = !document.getElementById("appSwitcherEraSubgroup")?.classList.contains("era-subgroup-collapsed");
+  applyEraSubgroupCollapsed(next);
+  try {
+    localStorage.setItem(ERA_SUBGROUP_COLLAPSE_STORAGE_KEY, next ? "1" : "0");
+  } catch (e) {
+    // localStorage unavailable - still toggles for this session.
+  }
+}
+
+(function initEraSubgroupCollapse() {
+  let initial = false;
+  try {
+    initial = localStorage.getItem(ERA_SUBGROUP_COLLAPSE_STORAGE_KEY) === "1";
+  } catch (e) {
+    // localStorage unavailable - start expanded.
+  }
+  applyEraSubgroupCollapsed(initial);
+  // The chevron is a span, not a nested <button>, so Enter/Space on it needs
+  // its own handler (keydown never reaches the parent button's click).
+  document.getElementById("appSwitcherEraChevron")?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopPropagation();
+    toggleEraSubgroup();
+  });
+})();
+
+// Cubework IT dropdown group (2026-10-23, per Huy's request) - holds Layout and
+// Email Request (+ its sub-nav). The parent row only expands/collapses (no
+// navigation); state persisted in localStorage, expanded by default.
+const CWIT_SUBGROUP_COLLAPSE_STORAGE_KEY = "cw_cwit_subgroup_collapsed";
+
+function applyCubeworkItSubgroupCollapsed(collapsed) {
+  document.getElementById("appSwitcherCubeworkItSubgroup")?.classList.toggle("cwit-collapsed", collapsed);
+  document.getElementById("cubeworkItTabBtn")?.setAttribute("aria-expanded", String(!collapsed));
+  document.getElementById("appSwitcherCubeworkItChevron")?.setAttribute("aria-expanded", String(!collapsed));
+}
+
+function toggleCubeworkItSubgroup() {
+  const next = !document.getElementById("appSwitcherCubeworkItSubgroup")?.classList.contains("cwit-collapsed");
+  applyCubeworkItSubgroupCollapsed(next);
+  try {
+    localStorage.setItem(CWIT_SUBGROUP_COLLAPSE_STORAGE_KEY, next ? "1" : "0");
+  } catch (e) {
+    // localStorage unavailable - still toggles for this session.
+  }
+}
+
+(function initCubeworkItSubgroupCollapse() {
+  let initial = false;
+  try {
+    initial = localStorage.getItem(CWIT_SUBGROUP_COLLAPSE_STORAGE_KEY) === "1";
+  } catch (e) {
+    // localStorage unavailable - start expanded.
+  }
+  applyCubeworkItSubgroupCollapsed(initial);
+})();
+
+// Home Systems dropdown group (2026-12-14, per Huy's request): the parent row only
+// expands/collapses (no navigation); the child opens the Joseph Serrato page in a new tab.
+const HS_SUBGROUP_COLLAPSE_STORAGE_KEY = "cw_hs_subgroup_collapsed";
+
+function applyHomeSystemsSubgroupCollapsed(collapsed) {
+  document.getElementById("appSwitcherHomeSystemsSubgroup")?.classList.toggle("cwit-collapsed", collapsed);
+  document.getElementById("homeSystemsTabBtn")?.setAttribute("aria-expanded", String(!collapsed));
+  document.getElementById("appSwitcherHomeSystemsChevron")?.setAttribute("aria-expanded", String(!collapsed));
+}
+
+function toggleHomeSystemsSubgroup() {
+  const next = !document.getElementById("appSwitcherHomeSystemsSubgroup")?.classList.contains("cwit-collapsed");
+  applyHomeSystemsSubgroupCollapsed(next);
+  try {
+    localStorage.setItem(HS_SUBGROUP_COLLAPSE_STORAGE_KEY, next ? "1" : "0");
+  } catch (e) {
+    // localStorage unavailable - still toggles for this session.
+  }
+}
+
+(function initHomeSystemsSubgroupCollapse() {
+  let initial = false;
+  try {
+    initial = localStorage.getItem(HS_SUBGROUP_COLLAPSE_STORAGE_KEY) === "1";
+  } catch (e) {
+    // localStorage unavailable - start expanded.
+  }
+  applyHomeSystemsSubgroupCollapsed(initial);
+})();
+
+function handleAppSwitchClick(e) {
+  if (e.target.closest("#homeSystemsJosephBtn")) {
+    if (canSeeHomeSystems()) window.open(HOME_SYSTEMS_JOSEPH_URL, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (e.target.closest("#homeSystemsTabBtn")) {
+    toggleHomeSystemsSubgroup();
+    return;
+  }
+  if (e.target.closest("#appSwitcherEraChevron")) {
+    e.stopPropagation();
+    toggleEraSubgroup();
+    return;
+  }
+  if (e.target.closest("#cubeworkItTabBtn")) {
+    toggleCubeworkItSubgroup();
+    return;
+  }
+  // Access lives in the Account popover (#userPopover), not the sidebar
+  // (moved 2026-10-21, per Huy's request) - same handler, so it goes through
+  // the identical isOwner() gate/currentApp plumbing as any sidebar tab.
+  const btn = e.target.closest(".tab, .user-popover-access");
   if (!btn) return;
+  document.getElementById("userPopover")?.classList.remove("open");
   const appKey = btn.dataset.app;
   // Cubework Email Request sub-nav (2026-09-22, per Huy's request) - the
   // .tab-sub buttons under it share the parent's own data-app value (so the
@@ -1623,7 +1938,9 @@ appSwitcherEl?.addEventListener("click", (e) => {
   // Network Map is role-gated (Admin/Full access), not a per-user tab grant,
   // so it bypasses canSeeTab() - see canSeeNetworkMap().
   if (appKey === NETWORK_MAP_APP_KEY && !canSeeNetworkMap()) return;
-  if (appKey !== ACCESS_APP_KEY && appKey !== NETWORK_MAP_APP_KEY && !canSeeTab(appKey)) return;
+  // Home Systems: same explicit-grant gate as Layout (see canSeeHomeSystems).
+  if (appKey === HOME_SYSTEMS_APP_KEY && !canSeeHomeSystems()) return;
+  if (appKey !== ACCESS_APP_KEY && appKey !== NETWORK_MAP_APP_KEY && appKey !== HOME_SYSTEMS_APP_KEY && !canSeeTab(appKey)) return;
   // Email Request (Attachments) is a link, not a tab - see
   // EMAIL_REQUEST_ATTACHMENTS_APP_KEY above for why (script.google.com
   // can't be framed on this domain). Open its Apps Script URL in a new tab
@@ -1654,9 +1971,11 @@ appSwitcherEl?.addEventListener("click", (e) => {
   syncHeaderForCurrentApp();
   updateAppChrome();
   if (eraMode) window.eraGoToMode?.(eraMode, true);
-  if (currentApp !== ACCESS_APP_KEY && currentApp !== EMAIL_REQUEST_APP_KEY && currentApp !== EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY && currentApp !== STANDUP_APP_KEY && currentApp !== DAILY_TODO_APP_KEY && currentApp !== ISSUE_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY) renderActionTabs();
+  if (currentApp !== ACCESS_APP_KEY && currentApp !== EMAIL_REQUEST_APP_KEY && currentApp !== EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY && currentApp !== STANDUP_APP_KEY && currentApp !== DAILY_TODO_APP_KEY && currentApp !== ISSUE_APP_KEY && currentApp !== TRACKING_APP_KEY && currentApp !== KEYCARD_REQUEST_APP_KEY && currentApp !== CUBEWORK_IT_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY && currentApp !== HOME_SYSTEMS_APP_KEY) renderActionTabs();
   subscribeToCurrentApp();
-});
+}
+appSwitcherEl?.addEventListener("click", handleAppSwitchClick);
+document.getElementById("userPopover")?.addEventListener("click", handleAppSwitchClick);
 
 // Completed state per thread, synced live from the threadStatus collection.
 // Writes go through the setThreadCompleted callable, not straight to
@@ -1734,7 +2053,7 @@ window.deleteSharedEmailHistoryEntry = deleteSharedEmailHistoryFn;
 
 // Shared "recently used phone numbers" catalog (2026-08-19) - mirrors the
 // email history bridge immediately above, for the CW Email Request tab's
-// Replacement Tenant Phone field (see the ERA_PHONE_FIELDS table in
+// Replacement Licensee Phone field (see the ERA_PHONE_FIELDS table in
 // index.html's embed <script> and sharedPhoneHistory in functions/index.js).
 let sharedPhoneHistoryByField = {};
 function subscribeToSharedPhoneHistory() {
@@ -1786,7 +2105,7 @@ window.eraHasLeaf = (leafId) => eraHasLeaf(leafId);
 window.eraHasBranch = (pathPrefix) => eraHasBranch(pathPrefix);
 
 // Keycard Form remote e-signature workflow (added 2026-08-18) - lets a
-// tenant/customer sign their own card's signature field remotely (email
+// licensee/customer sign their own card's signature field remotely (email
 // link, no in-person drawing) with the signed result synced back
 // automatically; see docs/email-request-attachments-embed-tab.md and
 // functions/index.js's createKeycardSignatureRequest comment for the full
@@ -1808,7 +2127,7 @@ window.buildKeycardHistoryFormPdf = httpsCallable(functions, "buildKeycardHistor
 // Keycard Form modal - same "one onSnapshot cache + a sync getter" pattern
 // as sharedEmailHistoryByField above. Firestore rules gate this to staff
 // with the emailRequestAttachmentsEmbed tab (see firestore.rules);
-// the tenant themselves never touches Firestore directly at all - their
+// the licensee themselves never touches Firestore directly at all - their
 // side of this workflow only ever calls the public getSignatureRequest/
 // submitSignatureRequest Cloud Functions (via /api/... Hosting rewrites),
 // with no Firebase Auth session and no Firestore SDK involved.
@@ -2100,6 +2419,10 @@ const saveStandupReportFn = httpsCallable(functions, "saveStandupReport");
 const deleteStandupSaveFn = httpsCallable(functions, "deleteStandupSave");
 const addStandupLocationFn = httpsCallable(functions, "addStandupLocation");
 const deleteStandupLocationFn = httpsCallable(functions, "deleteStandupLocation");
+// Standup > HikCentral Access Level Project list (2026-12-18) - see functions/standupAccessLevels.js.
+const addStandupAccessLevelsFn = httpsCallable(functions, "addStandupAccessLevels");
+const deleteStandupAccessLevelFn = httpsCallable(functions, "deleteStandupAccessLevel");
+const organizeStandupNotesFn = httpsCallable(functions, "organizeStandupNotes"); // AI tidy-up of the Report step's plain Additional updates
 // Summary attachments (2026-09-14) - mirrors addIssueAttachment/removeIssueAttachment.
 const addStandupAttachmentFn = httpsCallable(functions, "addStandupAttachment", { timeout: 60000 });
 const removeStandupAttachmentFn = httpsCallable(functions, "removeStandupAttachment");
@@ -2131,6 +2454,7 @@ const addSharedTagFn = httpsCallable(functions, "addSharedTag");
 const deleteSharedTagFn = httpsCallable(functions, "deleteSharedTag");
 
 const getMyRoleFn = httpsCallable(functions, "getMyRole");
+const setAnimationsForAllFn = httpsCallable(functions, "setAnimationsForAll");
 const addAuthorizedUserFn = httpsCallable(functions, "addAuthorizedUser");
 const updateAuthorizedUserRoleFn = httpsCallable(functions, "updateAuthorizedUserRole");
 const removeAuthorizedUserFn = httpsCallable(functions, "removeAuthorizedUser");
@@ -2589,7 +2913,7 @@ standupWorkflowNavEl?.addEventListener("click", (e) => {
   if (currentStandupStep === "pull") renderStandupChecklist();
   if (currentStandupStep === "saved") renderStandupSavedList();
   if (currentStandupStep === "report" && standupReportEntriesEditEl) {
-    standupReportEntriesEditEl.innerHTML = buildStandupReportEntriesEditorHtml();
+    standupSetHtml(standupReportEntriesEditEl, buildStandupReportEntriesEditorHtml());
   }
   // 2026-09-14: attachments already uploaded for the current target day -
   // re-render on every visit, same reasoning as Section 2 just above.
@@ -3059,61 +3383,10 @@ function ensureStandupDefaultTagsExist() {
           allSharedCustomTags.push({ id: res.data.id, label, color });
         }
         if (currentStandupStep === "pull") renderStandupChecklist();
-        renderStandupCategoryFilter();
       })
       .catch((err) => console.error("ensureStandupDefaultTagsExist failed for", label, err));
   });
 }
-
-// 2026-09-11: Category Sort/Filter (Pull step checklist, shared with the
-// Report step's Section 2 editor since it reads the same in-memory state) -
-// purely a client-side display filter, persisted in-memory/localStorage for
-// the session only. Never calls addSharedTag/deleteSharedTag/mutates
-// sharedTagCatalog - it only hides/shows rows already in
-// standupChecklistItems by their resolved standupPrimaryTag().
-const STANDUP_CATEGORY_FILTER_STORAGE_KEY = "standupCategoryFilterHidden";
-let standupCategoryFilterHidden = new Set();
-try {
-  const stored = JSON.parse(localStorage.getItem(STANDUP_CATEGORY_FILTER_STORAGE_KEY) || "[]");
-  if (Array.isArray(stored)) standupCategoryFilterHidden = new Set(stored);
-} catch (err) {
-  standupCategoryFilterHidden = new Set();
-}
-function standupSaveCategoryFilterState() {
-  try {
-    localStorage.setItem(STANDUP_CATEGORY_FILTER_STORAGE_KEY, JSON.stringify([...standupCategoryFilterHidden]));
-  } catch (err) {
-    // Best-effort only - a private window or blocked site data just means
-    // the filter resets next load, same fallback behavior documented for
-    // every other localStorage use in this app.
-  }
-}
-function standupIsTagVisible(tagKey) {
-  return !standupCategoryFilterHidden.has(tagKey);
-}
-function renderStandupCategoryFilter() {
-  if (!standupCategoryFilterWrapEl) return;
-  const allTags = standupAllTags();
-  standupCategoryFilterWrapEl.innerHTML = allTags
-    .map((t) => {
-      const hidden = standupCategoryFilterHidden.has(t.key);
-      return `<label class="standup-filter-chip${hidden ? " is-hidden" : ""}">
-        <input type="checkbox" class="standup-category-filter-option" value="${t.key}" ${hidden ? "" : "checked"} />
-        <span style="width:8px; height:8px; border-radius:50%; background:${t.color}; flex-shrink:0;"></span>${escapeHtml(t.label)}
-      </label>`;
-    })
-    .join("");
-}
-standupCategoryFilterWrapEl?.addEventListener("change", (e) => {
-  if (!e.target.classList.contains("standup-category-filter-option")) return;
-  const key = e.target.value;
-  if (e.target.checked) standupCategoryFilterHidden.delete(key);
-  else standupCategoryFilterHidden.add(key);
-  standupSaveCategoryFilterState();
-  renderStandupCategoryFilter();
-  if (currentStandupStep === "pull") renderStandupChecklist();
-  standupRefreshReportEntriesEditor();
-});
 
 // Every checklist item currently shown in step 1's inline checklist - seeded
 // fresh from each Pull (see standupPullBtn below), then freely editable/removable,
@@ -3241,7 +3514,7 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
       const requesterForRule = [m.initial?.senderEmail, m.senderEmail].find((e) => e && String(e).toLowerCase() !== STANDUP_OWN_EMAIL) || "";
       const auto = standupAutoSelectCategories(m.subject, requesterForRule, allTags);
       const matchedTags = auto.tags;
-      return {
+      const pulledRow = {
         id: `msg-${m.pulledDate}-${m.id || i}`,
         text: m.subject || "(no subject)",
         // Identifiers for Transfer to Issue's existing-Issue matching and the
@@ -3284,6 +3557,8 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
         // the optional "source: mailbox" badge in renderStandupChecklist.
         ...(pullSourceTag ? { pullSource: pullSourceTag } : {}),
       };
+      // (Stage 3) A day that was saved before gives back its categories, locations and included flags for the same emails.
+      return standupRestoreSavedChoices(pulledRow);
     });
     standupLastPulledDates = datesToPull;
     standupLastPulledDate = datesToPull[datesToPull.length - 1];
@@ -3351,7 +3626,7 @@ function renderStandupChecklist() {
   // no need to open 2. Report first. Both branches set explicitly (pitfall #14).
   if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = standupChecklistItems.length ? "block" : "none";
   if (!standupChecklistItems.length) {
-    standupChecklistListEl.innerHTML = `<p style="font-size:13px; color:var(--text); text-align:center;">No tasks yet — pull in step 1, or add one manually.</p>`;
+    standupSetHtml(standupChecklistListEl, `<p style="font-size:13px; color:var(--text); text-align:center;">No tasks yet — pull in step 1, or add one manually.</p>`);
     return;
   }
   // Sorted by tag for display (same alphabetical order as everywhere else,
@@ -3372,17 +3647,10 @@ function renderStandupChecklist() {
   // or whatever Sort All last left it in - see standupSortAllBtn below) and
   // never silently reordered by a selection change. Sorts a copy only in the
   // sense that filtering below doesn't touch standupChecklistItems itself.
-  const sortedItems = standupChecklistItems;
-  // 2026-09-11 Category Sort/Filter - a pure display filter (still doesn't
-  // reorder anything) - see standupIsTagVisible/renderStandupCategoryFilter
-  // above.
-  const visibleItems = sortedItems.filter((item) => standupIsTagVisible(standupPrimaryTag(item, allTags)));
-  if (!visibleItems.length) {
-    standupChecklistListEl.innerHTML = `<p style="font-size:13px; color:var(--text); text-align:center;">No tasks match the current category filter.</p>`;
-    return;
-  }
+  // (2026-10-26: the Filter by category row was removed - every item shows.)
+  const visibleItems = standupChecklistItems;
 
-  standupChecklistListEl.innerHTML = visibleItems
+  standupSetHtml(standupChecklistListEl, visibleItems
     .map((item) => {
       // Falls back to the actual "Other" entry (not "whatever the last
       // array element happens to be") - that used to be safe when
@@ -3501,7 +3769,7 @@ function renderStandupChecklist() {
         ${conversationHtml}
       </div>`;
     })
-    .join("");
+    .join(""));
 }
 
 // Line 4 of the redesigned row (2026-09-11) - chronologically ordered full
@@ -4550,13 +4818,13 @@ async function renderStandupSummaryAttachmentsList() {
   if (!standupSummaryAttachmentsListEl) return;
   const atts = standupAttachmentsForDate();
   if (!atts.length) {
-    standupSummaryAttachmentsListEl.innerHTML = "";
+    standupSetHtml(standupSummaryAttachmentsListEl, "");
     return;
   }
   const entries = await Promise.all(
     atts.map(async (a) => ({ ...a, url: await resolveAttachmentUrl(a.path) }))
   );
-  standupSummaryAttachmentsListEl.innerHTML = entries
+  standupSetHtml(standupSummaryAttachmentsListEl, entries
     .filter((e) => e.url)
     .map((e) => {
       const isImage = (e.contentType || "").startsWith("image/") || isImageFileName(e.name);
@@ -4566,7 +4834,7 @@ async function renderStandupSummaryAttachmentsList() {
         : `<a href="${e.url}" target="_blank" rel="noopener" style="display:flex; align-items:center; gap:5px; font-size:12px; padding:8px 10px; border-radius:8px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); text-decoration:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📎 ${escapeHtml(e.name)}</a>`;
       return `<div style="position:relative;">${thumb}${removeBtn}</div>`;
     })
-    .join("");
+    .join(""));
 }
 
 const MAX_STANDUP_ATTACHMENT_BYTES = 8 * 1024 * 1024;
@@ -4691,7 +4959,775 @@ function standupReportEntriesStaticHtml(items) {
 // unaffected - params added (2026-08-06) so the Saved step's Summary editor
 // can rebuild this same document for a past day's save.items + its own
 // saved/edited intro text instead of the live checklist.
-function buildStandupReportHtml(items = standupChecklistItems, introText = standupSummaryIntroText, dateStr = standupTargetDate()) {
+// ---- Additional updates + HikCentral Access Level Project list (2026-12-18) ----
+// Ported from the Cubework IT Next.js Standup (components/cubework-it/standup/standup-notes.ts +
+// standup-access-levels.tsx). The Report step's "Additional updates" box takes pasted text such as
+//   Cubework - Site Access Level Completed:
+//   101 Cottontail Ln (HikCentral)
+//   218 Machlin Walnut (HikCentral/Unifi)
+// and turns each titled group into a Site | Systems table in the report and the email. The sites in a group whose
+// title says Cubework, Unis or Decommissioned are also recorded on a cumulative list (Firestore
+// standupAccessLevels, written only by the addStandupAccessLevels callable, which skips a site already recorded in
+// the same section). That list is shown in a collapsible card and goes into every report/email as tables.
+
+const STANDUP_ACCESS_SECTIONS = ["cubework", "unis", "decommissioned"];
+const STANDUP_ACCESS_TITLES = {
+  cubework: "Cubework - Site Access Level Completed",
+  unis: "Unis - Site Access Level Completed",
+  decommissioned: "Decommissioned",
+};
+const STANDUP_ACCESS_HEADING = "HikCentral Access Level Project";
+let standupAccessLevels = [];
+
+// Sections about a site leaving (e.g. "Decommissioned") are shown muted and recorded under Decommissioned.
+function standupIsRemovalSection(title) {
+  return /decommission|removed|cancel|offboard/i.test(title);
+}
+
+const STANDUP_URL_IN_LINE = /https?:\/\/\S+/i;
+const STANDUP_BULLET = /^[-•*]\s*/;
+const standupHasUrl = (text) => STANDUP_URL_IN_LINE.test(text);
+
+// Where a pasted section is shown: "top" (the default) or at the bottom with the HikCentral list ("access"), the Issues,
+// the Roadmap or Tracking. Read from the section title the user typed.
+function standupPlacementOf(title) {
+  if (/\broadmap\b/i.test(title)) return "roadmap";
+  if (/\bissues?\b/i.test(title)) return "issues";
+  if (/\btracking\b/i.test(title)) return "tracking";
+  if (
+    /hikcentral|access\s*level/i.test(title) ||
+    /decommission|removed|cancel|offboard/i.test(title) ||
+    /^\s*(unis|cubework)\b.*\bsite\b/i.test(title)
+  )
+    return "access";
+  return "top";
+}
+
+// For plain text (no site lines) only the explicit words move it to the bottom; "removed" or "cancel" in a sentence does not.
+function standupKeywordPlacement(text) {
+  if (/\broadmap\b/i.test(text)) return "roadmap";
+  if (/\bissues?\b/i.test(text)) return "issues";
+  if (/\btracking\b/i.test(text)) return "tracking";
+  if (/hikcentral|access\s*level/i.test(text)) return "access";
+  return "top";
+}
+
+const standupSectionPlacement = (n) => n.placement || standupPlacementOf(n.title);
+
+// A plain note: free text on top that is not a list of links.
+const standupIsPlainNote = (n) => !!n.freeText && !n.links && standupSectionPlacement(n) === "top";
+
+// All the plain notes in one section, in the order typed, at the place of the first one (a titled block adds its title as a
+// heading row before its items). Links, site tables and the Issue/Roadmap/Tracking/HikCentral sections stay as they are.
+function standupMergeTopNotes(list) {
+  const out = [];
+  let merged = null;
+  for (const n of list) {
+    if (!standupIsPlainNote(n)) {
+      out.push(n);
+      continue;
+    }
+    if (!merged) {
+      merged = { title: "", rows: [], freeText: true, placement: "top" };
+      out.push(merged);
+    }
+    if (n.title) merged.rows.push({ site: n.title, systems: [], heading: true });
+    merged.rows.push(...n.rows);
+  }
+  return out;
+}
+
+// Free text -> [{ title, rows: [{ site, systems, listItem?, heading? }], freeText?, placement?, links? }].
+// A line is a site when it ends in "( ... )" or starts with a digit; any other line is a title and starts a new section (a
+// trailing ":" is dropped). A blank line ends the current section. A link, or a "- " bullet under a title, is a row of that
+// title's section, kept exactly as typed. Under an Issue or Roadmap title every line is one free-text update. A block with no
+// site lines is plain text: each line becomes a free-text row rather than being dropped. Systems split on "/" or ",".
+function standupParseNotes(text) {
+  const sections = [];
+  const loose = new Set();
+  let current = null;
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) {
+      current = null;
+      continue;
+    }
+    const bare = line.replace(STANDUP_BULLET, "");
+    if (bare && (standupHasUrl(bare) || (bare !== line && current !== null))) {
+      if (!current) {
+        current = { title: "", rows: [] };
+        sections.push(current);
+      }
+      current.rows.push({ site: bare, systems: [], ...(bare !== line ? { listItem: true } : {}) });
+      loose.add(current);
+      continue;
+    }
+    const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(line);
+    const freeText = current !== null && (standupPlacementOf(current.title) === "issues" || standupPlacementOf(current.title) === "roadmap");
+    if (freeText) {
+      current.rows.push({ site: line, systems: [] });
+    } else if (m || /^\d/.test(line)) {
+      if (!current) {
+        current = { title: "", rows: [] };
+        sections.push(current);
+      }
+      current.rows.push(
+        m ? { site: m[1].trim(), systems: m[2].split(/[/,]/).map((s) => s.trim()).filter(Boolean) } : { site: line, systems: [] }
+      );
+    } else {
+      current = { title: line.replace(/\s*:\s*$/, ""), rows: [] };
+      sections.push(current);
+    }
+  }
+  const result = [];
+  for (const sec of sections) {
+    if (sec.rows.length > 0) {
+      const p = standupPlacementOf(sec.title);
+      const plainRows = sec.rows.every((r) => r.systems.length === 0);
+      const links = loose.has(sec) && sec.rows.every((r) => standupHasUrl(r.site));
+      if (p === "issues" || p === "roadmap" || (loose.has(sec) && plainRows)) result.push({ ...sec, freeText: true, placement: p, ...(links ? { links: true } : {}) });
+      else result.push(sec);
+      continue;
+    }
+    const placement = standupKeywordPlacement(sec.title);
+    const last = result[result.length - 1];
+    if (last && last.freeText && last.title === "" && last.placement === placement) last.rows.push({ site: sec.title, systems: [] });
+    else result.push({ title: "", rows: [{ site: sec.title, systems: [] }], freeText: true, placement });
+  }
+  return result;
+}
+
+// Which of the three recorded groups a pasted section belongs to, by its title; null = none (shown, not recorded).
+function standupToAccessSection(title) {
+  if (standupIsRemovalSection(title)) return "decommissioned";
+  if (/\bunis\b/i.test(title)) return "unis";
+  if (/cubework/i.test(title)) return "cubework";
+  return null;
+}
+
+function standupNotesText() {
+  return standupNotesInputEl ? standupNotesInputEl.value : "";
+}
+
+// The recorded list as its three groups, each in the order the sites were added; empty groups are left out.
+function standupAccessLevelSections(rows) {
+  return STANDUP_ACCESS_SECTIONS.map((section) => ({
+    section,
+    title: STANDUP_ACCESS_TITLES[section],
+    rows: rows.filter((r) => r.section === section),
+  })).filter((g) => g.rows.length > 0);
+}
+
+// Attribute-safe escape (escapeHtml leaves quotes alone, which is fine for text nodes but not for href/aria-label values).
+function standupAttr(str) {
+  return escapeHtml(str).replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+// A web link read for display: a GitHub pull request as "repo #123", anything else as its host. The URL itself is never changed.
+function standupDescribeLink(text) {
+  const url = /https?:\/\/[^\s<>"')]+/i.exec(text)?.[0];
+  if (!url) return null;
+  const pr = /^https?:\/\/(?:www\.)?github\.com\/([^/\s]+)\/([^/\s]+)\/pull\/(\d+)/i.exec(url);
+  if (pr) return { url, badge: `${pr[2]} #${pr[3]}`, pullRequest: true };
+  try {
+    return { url, badge: new URL(url).hostname.replace(/^www\./, ""), pullRequest: false };
+  } catch {
+    return { url, badge: null, pullRequest: false };
+  }
+}
+
+function standupLinkHtml(text) {
+  const link = standupDescribeLink(text);
+  if (!link) return escapeHtml(text);
+  const badge = link.badge
+    ? `<span style="display:inline-block; margin-right:8px; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; background:${link.pullRequest ? "#ede9fe" : "#e0f2fe"}; color:${link.pullRequest ? "#6d28d9" : "#0369a1"};">${escapeHtml(link.badge)}</span>`
+    : "";
+  return `${badge}<a href="${standupAttr(link.url)}" target="_blank" rel="noopener noreferrer" style="color:#2563eb; word-break:break-all;">${escapeHtml(link.url)}</a>`;
+}
+
+const STANDUP_NOTE_KIND_LABELS = { top: "Notes", links: "Links", access: "HikCentral Access Level", issues: "Issues", roadmap: "Roadmap", tracking: "Tracking" };
+
+// One table per pasted section (report + email): Site | Systems for site lists, a single Update column for free text. A link row
+// shows its badge and the full link; a bullet keeps its bullet; the AI's one-sentence summary sits under a Notes card.
+function standupNotesSectionHtml(n) {
+  const free = !!n.freeText;
+  const kind = n.links ? "links" : standupSectionPlacement(n);
+  const rows = n.rows
+    .map((r) => {
+      if (!free) return `<tr>${standupTdHtml(escapeHtml(r.site), { label: true })}${standupTdHtml(escapeHtml(r.systems.join(", ")))}</tr>`;
+      const inner = n.links ? standupLinkHtml(r.site) : r.listItem ? `&bull; ${escapeHtml(r.site)}` : escapeHtml(r.site);
+      const extra = (r.heading ? "font-weight:700;" : "") + (r.listItem && !n.links ? "padding-left:24px;" : "");
+      return `<tr><td style="${STANDUP_TD_VALUE}${extra}">${inner}</td></tr>`;
+    })
+    .join("");
+  const table = standupTableHtml(n.title || STANDUP_NOTE_KIND_LABELS[kind], free ? ["Update"] : ["Site", "Systems"], free ? [null] : ["52%", null], rows);
+  const summary = n.summary
+    ? `<div style="margin-top:8px; padding:10px 12px; background:#f6f8fa; border:1px solid #d0d7de; font-family:Arial,Helvetica,sans-serif; font-size:14px; color:#1e293b;"><strong>Summary:</strong> ${escapeHtml(n.summary)}</div>`
+    : "";
+  return table + summary;
+}
+
+// ---- AI-organized notes ----
+// "Organize" (the organizeStandupNotes callable) rewrites the plain notes as numbered topic headings with bullet items plus a
+// one-sentence summary. It runs when Generate is pressed (unless the checkbox is off) and is only used while the notes are
+// unchanged since - editing the box falls back to the typed text. A failure never blocks the report.
+let standupOrganized = null; // { sections: [{ heading, items }], summary } | null
+let standupOrganizedSource = ""; // the notes text it was made from
+
+function standupOrganizedSection(o) {
+  return {
+    title: "",
+    freeText: true,
+    placement: "top",
+    rows: o.sections.flatMap((sec, i) => [
+      { site: `${i + 1}. ${sec.heading}`, systems: [], heading: true },
+      ...sec.items.map((item) => ({ site: item, systems: [], listItem: true })),
+    ]),
+    ...(o.summary ? { summary: o.summary } : {}),
+  };
+}
+
+// The sections as shown: all plain notes merged into one Notes card (the AI's organized version when there is a current one).
+function standupDisplayNotes(sections) {
+  const merged = standupMergeTopNotes(sections);
+  const useAi = standupOrganized && standupOrganized.sections.length > 0 && standupOrganizedSource === standupNotesText();
+  return useAi ? merged.map((n) => (standupIsPlainNote(n) ? standupOrganizedSection(standupOrganized) : n)) : merged;
+}
+
+// Returns "organized" | "empty" (AI gave nothing usable) | "failed" | null (nothing to organize / switched off).
+async function standupOrganizeNotesIfWanted() {
+  const text = standupNotesText();
+  standupOrganized = null;
+  standupOrganizedSource = "";
+  if (!document.getElementById("standupOrganizeToggle")?.checked) return null;
+  const note = standupMergeTopNotes(standupParseNotes(text)).find(standupIsPlainNote);
+  if (!note) return null;
+  const lines = note.rows.map((r) => (r.heading ? `${r.site}:` : r.listItem ? `- ${r.site}` : r.site));
+  try {
+    const res = await organizeStandupNotesFn({ lines });
+    const d = res.data;
+    if (!d || !Array.isArray(d.sections) || !d.sections.length) return "empty";
+    standupOrganized = { sections: d.sections, summary: d.summary || null };
+    standupOrganizedSource = text;
+    return "organized";
+  } catch (err) {
+    console.error(err);
+    return "failed";
+  }
+}
+
+// ---- Email include toggles ----
+// Which bottom cards go out in the email: all of them unless unticked (remembered in this browser).
+const STANDUP_EMAIL_INCLUDE_KEY = "keycard.standupEmailInclude";
+const STANDUP_INCLUDE_IDS = { access: "standupIncludeAccess", issues: "standupIncludeIssues", roadmap: "standupIncludeRoadmap", tracking: "standupIncludeTracking" };
+function standupEmailInclude() {
+  const include = { access: true, issues: true, roadmap: true, tracking: true };
+  for (const [key, id] of Object.entries(STANDUP_INCLUDE_IDS)) {
+    if (document.getElementById(id)?.checked === false) include[key] = false;
+  }
+  return include;
+}
+(function initStandupEmailInclude() {
+  let saved = {};
+  try {
+    saved = JSON.parse(window.localStorage.getItem(STANDUP_EMAIL_INCLUDE_KEY) || "{}");
+  } catch {
+    /* keep the defaults (all ticked) */
+  }
+  for (const [key, id] of Object.entries(STANDUP_INCLUDE_IDS)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    if (saved[key] === false) el.checked = false;
+    el.addEventListener("change", () => {
+      try {
+        const now = Object.fromEntries(Object.entries(STANDUP_INCLUDE_IDS).map(([k, i]) => [k, document.getElementById(i)?.checked !== false]));
+        window.localStorage.setItem(STANDUP_EMAIL_INCLUDE_KEY, JSON.stringify(now));
+      } catch {
+        /* private mode etc. - the choice just is not remembered */
+      }
+    });
+  }
+})();
+
+// ---- Current Roadmap + Open issues cards (2026-12-18, Stage 3) ----
+// Ported from the Cubework IT Next.js Standup (standup-roadmap.tsx / standup-open-issues.tsx). Nothing is recorded: both read the
+// Roadmap and Issue lists. Those tabs' own listeners only run while their tab is open, so the Report step reads them fresh
+// (getDocs) when Generate is pressed and when a card is opened.
+const STANDUP_OPEN_ROADMAP_STATUSES = ["active", "pending", "planning"]; // Complete is left out
+let standupRoadmapItems = null; // null = not loaded yet
+let standupRoadmapNote = ""; // why the list is unavailable (no access / read failed)
+let standupOpenIssueItems = null;
+
+async function standupFetchRoadmapItems() {
+  try {
+    const snap = await getDocs(query(collection(db, "roadmapItems"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT)));
+    standupRoadmapItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    standupRoadmapNote = "";
+  } catch (err) {
+    console.error("Could not read the Roadmap list for the Standup report:", err);
+    if (standupRoadmapItems === null) standupRoadmapItems = [];
+    standupRoadmapNote = "The Roadmap list could not be read (this account may not have Roadmap access).";
+  }
+}
+
+// The Roadmap's open items by status; inside a status the earliest deployment first, undated last.
+function standupOpenRoadmapGroups(items = standupRoadmapItems || []) {
+  return STANDUP_OPEN_ROADMAP_STATUSES.map((status) => {
+    const rows = items
+      .filter((it) => effectiveRoadmapStatus(it) === status)
+      .map((it) => ({ it, range: roadmapDeploymentRange(it) }))
+      .sort((a, b) => {
+        const as = a.range?.start?.getTime();
+        const bs = b.range?.start?.getTime();
+        const byTitle = String(a.it.title || "").localeCompare(String(b.it.title || ""));
+        if (as == null) return bs == null ? byTitle : 1;
+        if (bs == null) return -1;
+        return as - bs || byTitle;
+      });
+    return { status, rows, total: rows.reduce((n, x) => n + (Number(roadmapItemTotal(x.it)) || 0), 0) };
+  }).filter((g) => g.rows.length > 0);
+}
+
+// Report/email: one Location | State | Deployment | Total cost table per status.
+function standupRoadmapTablesHtml() {
+  const groups = standupOpenRoadmapGroups();
+  if (!groups.length) return "";
+  const heading = `<div style="margin-top:22px; font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#2563eb;">Current Roadmap</div>`;
+  const tables = groups
+    .map((g) => {
+      const body = g.rows
+        .map(({ it, range }) => {
+          const reason =
+            g.status === "pending" && it.pendingReason
+              ? `<div style="font-weight:400; font-size:12px; color:#64748b;">Pending: ${escapeHtml(it.pendingReason)}</div>`
+              : "";
+          return `<tr>${standupTdHtml(`<strong>${escapeHtml(it.title || "(untitled)")}</strong>${reason}`)}${standupTdHtml(escapeHtml(it.state || ""))}${standupTdHtml(range ? escapeHtml(formatDeployRangeLabel(range)) : "No date")}${standupTdHtml(escapeHtml(formatCurrency(roadmapItemTotal(it))))}</tr>`;
+        })
+        .join("");
+      return standupTableHtml(`${ROADMAP_STATUS_LABELS[g.status]} — ${g.rows.length} · ${formatCurrency(g.total)}`, ["Location", "State", "Deployment", "Total cost"], [null, "80px", "28%", "110px"], body);
+    })
+    .join("");
+  return heading + tables;
+}
+
+// The collapsible "Current Roadmap" card on the Report step.
+function renderStandupRoadmapCard() {
+  const listEl = document.getElementById("standupRoadmapList");
+  const countEl = document.getElementById("standupRoadmapCount");
+  const groups = standupOpenRoadmapGroups();
+  if (countEl) countEl.textContent = String(groups.reduce((n, g) => n + g.rows.length, 0));
+  if (!listEl) return;
+  const note = (msg) => `<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">${escapeHtml(msg)}</p>`;
+  if (standupRoadmapItems === null) return void standupSetHtml(listEl, note("Open this card or press Generate report to load the Roadmap."));
+  if (standupRoadmapNote) return void standupSetHtml(listEl, note(standupRoadmapNote));
+  if (!groups.length) return void standupSetHtml(listEl, note("No Active, Pending or Planning items on the Roadmap."));
+  standupSetHtml(
+    listEl,
+    groups
+      .map((g) => {
+        const rows = g.rows
+          .map(
+            ({ it, range }) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
+              <span style="flex:1 1 40%; font-weight:600;">${escapeHtml(it.title || "(untitled)")}${g.status === "pending" && it.pendingReason ? `<span style="display:block; font-weight:400; font-size:12px; color:#a6a6ad;">Pending: ${escapeHtml(it.pendingReason)}</span>` : ""}</span>
+              <span style="flex:0 0 60px; color:#a6a6ad;">${escapeHtml(it.state || "")}</span>
+              <span style="flex:1 1 25%; color:#a6a6ad;">${range ? escapeHtml(formatDeployRangeLabel(range)) : "No date"}</span>
+              <span style="flex:0 0 90px; text-align:right;">${escapeHtml(formatCurrency(roadmapItemTotal(it)))}</span>
+            </div>`
+          )
+          .join("");
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(ROADMAP_STATUS_LABELS[g.status])} <span style="color:#a6a6ad; font-weight:400;">(${g.rows.length}) · ${escapeHtml(formatCurrency(g.total))}</span></div>${rows}`;
+      })
+      .join("")
+  );
+}
+
+// ---- Current Tracking card (2026-12-18, Stage 4) ----
+// Ported from the Cubework IT Next.js Standup (standup-tracking.tsx). The Tracking tab's open records (Issue, Pending, In Transit,
+// Delivered; Complete is left out), read fresh like the Roadmap above, nothing recorded. The same list goes into the report and
+// the email (unless unticked) as one table per status.
+const STANDUP_OPEN_TRACKING_STATUSES = ["issue", "pending", "in_transit", "delivered"];
+let standupTrackingItems = null; // null = not loaded yet
+let standupTrackingNote = ""; // why the list is unavailable (no access / read failed)
+
+async function standupFetchTrackingItems() {
+  try {
+    const snap = await getDocs(query(collection(db, "trackingItems"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT)));
+    standupTrackingItems = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    standupTrackingNote = "";
+  } catch (err) {
+    console.error("Could not read the Tracking list for the Standup report:", err);
+    if (standupTrackingItems === null) standupTrackingItems = [];
+    standupTrackingNote = "The Tracking list could not be read (this account may not have Tracking access).";
+  }
+}
+
+// A record's status as the tab shows it: the legacy "received" reads as "delivered".
+const standupTrackingStatusOf = (it) => (it.status === "received" ? "delivered" : it.status || "pending");
+
+// "2026-12-10T14:30" -> "12/10/2026"; "" when there is no date.
+const standupTrackingDate = (dateTime) => (dateTime ? String(dateTime).slice(0, 10).replace(/^(\d{4})-(\d{2})-(\d{2})$/, "$2/$3/$1") : "");
+
+// "Received at -> for", or whichever of the two is set.
+function standupTrackingWhere(it) {
+  const received = String(it.receivedLocation || "").trim();
+  const forLoc = String(it.forLocation || "").trim();
+  return received && forLoc && received !== forLoc ? `${received} → ${forLoc}` : received || forLoc;
+}
+
+// The open records by status; inside a status the newest date first, undated last.
+function standupOpenTrackingGroups(items = standupTrackingItems || []) {
+  return STANDUP_OPEN_TRACKING_STATUSES.map((status) => ({
+    status,
+    items: items
+      .filter((it) => standupTrackingStatusOf(it) === status)
+      .sort((a, b) => {
+        const byName = String(a.name || "").localeCompare(String(b.name || ""));
+        if (!a.dateTime) return b.dateTime ? 1 : byName;
+        if (!b.dateTime) return -1;
+        return String(b.dateTime).localeCompare(String(a.dateTime)) || byName;
+      }),
+  })).filter((g) => g.items.length > 0);
+}
+
+const standupTrackingCarrier = (it) => TRACKING_COMPANIES.find((c) => c.key === it.company)?.label || it.company || "";
+
+// Report/email: one Item | Carrier | Tracking # | Where | Date table per status.
+function standupTrackingTablesHtml() {
+  const groups = standupOpenTrackingGroups();
+  if (!groups.length) return "";
+  const heading = `<div style="margin-top:22px; font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#2563eb;">Current Tracking</div>`;
+  const tables = groups
+    .map((g) => {
+      const body = g.items
+        .map(
+          (it) =>
+            `<tr>${standupTdHtml(`<strong>${escapeHtml(it.name || "(no name)")}</strong>`)}${standupTdHtml(escapeHtml(standupTrackingCarrier(it)))}${standupTdHtml(escapeHtml(trackingNumbersOf(it).join(", ")))}${standupTdHtml(escapeHtml(standupTrackingWhere(it)))}${standupTdHtml(escapeHtml(standupTrackingDate(it.dateTime)) || "No date")}</tr>`
+        )
+        .join("");
+      return standupTableHtml(`${trackingStatusLabel(g.status)} — ${g.items.length}`, ["Item", "Carrier", "Tracking #", "Where", "Date"], [null, "80px", "22%", "20%", "90px"], body);
+    })
+    .join("");
+  return heading + tables;
+}
+
+// The collapsible "Current Tracking" card on the Report step.
+function renderStandupTrackingCard() {
+  const listEl = document.getElementById("standupTrackingList");
+  const countEl = document.getElementById("standupTrackingCount");
+  const groups = standupOpenTrackingGroups();
+  if (countEl) countEl.textContent = String(groups.reduce((n, g) => n + g.items.length, 0));
+  if (!listEl) return;
+  const note = (msg) => `<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">${escapeHtml(msg)}</p>`;
+  if (standupTrackingItems === null) return void standupSetHtml(listEl, note("Open this card or press Generate report to load Tracking."));
+  if (standupTrackingNote) return void standupSetHtml(listEl, note(standupTrackingNote));
+  if (!groups.length) return void standupSetHtml(listEl, note("No Issue, Pending, In Transit or Delivered records on Tracking."));
+  standupSetHtml(
+    listEl,
+    groups
+      .map((g) => {
+        const rows = g.items
+          .map(
+            (it) => `<div style="display:flex; gap:10px; align-items:baseline; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
+              <span style="flex:1 1 30%; font-weight:600;">${escapeHtml(it.name || "(no name)")}</span>
+              <span style="flex:0 0 60px; color:#a6a6ad;">${escapeHtml(standupTrackingCarrier(it))}</span>
+              <span style="flex:1 1 22%; word-break:break-all; font-variant-numeric:tabular-nums;">${escapeHtml(trackingNumbersOf(it).join(", "))}</span>
+              <span style="flex:1 1 20%; color:#a6a6ad;">${escapeHtml(standupTrackingWhere(it))}</span>
+              <span style="flex:0 0 80px; color:#a6a6ad;">${escapeHtml(standupTrackingDate(it.dateTime)) || "No date"}</span>
+            </div>`
+          )
+          .join("");
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(trackingStatusLabel(g.status))} <span style="color:#a6a6ad; font-weight:400;">(${g.items.length})</span></div>${rows}`;
+      })
+      .join("")
+  );
+}
+
+// Open issues (the Issue tab's Active and Pending items) for one region, by location; Active before Pending inside a location.
+function standupOpenIssueGroups(items, region) {
+  const byLocation = new Map();
+  for (const it of items) {
+    const status = effectiveIssueStatus(it);
+    if ((it.region || "cali") !== region || (status !== "active" && status !== "pending")) continue;
+    const key = String(it.location || "").trim() || "No location";
+    if (!byLocation.has(key)) byLocation.set(key, []);
+    byLocation.get(key).push(it);
+  }
+  return [...byLocation.entries()]
+    .map(([location, list]) => ({
+      location,
+      items: list.sort((a, b) => Number(effectiveIssueStatus(a) === "pending") - Number(effectiveIssueStatus(b) === "pending")),
+    }))
+    .sort((a, b) => (a.location === "No location") - (b.location === "No location") || a.location.localeCompare(b.location));
+}
+
+// The collapsible "Open issues" card: Cali and Outside Cali, read-only. (The report's editable "Cali Issues" text above is
+// unchanged; this card also shows the Pending items and groups by location.)
+function renderStandupOpenIssuesCard() {
+  const listEl = document.getElementById("standupOpenIssuesList");
+  const countEl = document.getElementById("standupOpenIssuesCount");
+  const items = standupOpenIssueItems;
+  const regions = [
+    ["Cali Issues", "cali"],
+    ["Outside Cali Issues", "outsideCali"],
+  ].map(([title, region]) => ({ title, groups: items ? standupOpenIssueGroups(items, region) : [] }));
+  if (countEl) countEl.textContent = String(regions.reduce((n, r) => n + r.groups.reduce((m, g) => m + g.items.length, 0), 0));
+  if (!listEl) return;
+  if (items === null) return void standupSetHtml(listEl, '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">Open this card or press Generate report to load the Issue list.</p>');
+  if (!regions.some((r) => r.groups.length)) return void standupSetHtml(listEl, '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">No Active or Pending issues.</p>');
+  standupSetHtml(
+    listEl,
+    regions
+      .filter((r) => r.groups.length)
+      .map((r) => {
+        const body = r.groups
+          .map(
+            (g) => `<div style="margin:8px 0 2px; font-weight:600; font-size:13px;">${escapeHtml(g.location)}</div>${g.items
+              .map(
+                (it) => `<div style="padding:4px 0 4px 12px; border-top:1px solid #38383c; font-size:13px;">
+                  <span style="font-weight:600;">${escapeHtml(it.title || "(untitled)")}</span>${effectiveIssueStatus(it) === "pending" ? ' <span style="color:#fbbf24; font-size:11px; font-weight:600;">PENDING</span>' : ""}
+                  ${(it.notes || "").trim() ? `<span style="display:block; color:#a6a6ad; font-size:12px;">${escapeHtml(String(it.notes).trim())}</span>` : ""}
+                </div>`
+              )
+              .join("")}`
+          )
+          .join("");
+        return `<div style="margin:12px 0 4px; font-weight:700; font-size:14px;">${escapeHtml(r.title)}</div>${body}`;
+      })
+      .join("")
+  );
+}
+
+// Reads both lists fresh and redraws both cards (Generate, and opening a card).
+async function standupRefreshOpenCards() {
+  const [issues] = await Promise.all([fetchActiveIssueItemsFresh(), standupFetchRoadmapItems(), standupFetchTrackingItems()]);
+  standupOpenIssueItems = issues;
+  renderStandupRoadmapCard();
+  renderStandupTrackingCard();
+  renderStandupOpenIssuesCard();
+}
+for (const id of ["standupOpenIssuesWrap", "standupRoadmapWrap", "standupTrackingWrap"]) {
+  document.getElementById(id)?.addEventListener("toggle", (e) => {
+    if (e.target.open) standupRefreshOpenCards();
+  });
+}
+
+// Report/email fragment ("" when everything is empty): the notes shown on top, then the bottom cards in order - the recorded
+// HikCentral Access Level list, Issue notes, the Current Roadmap, the Current Tracking - each followed by the notes placed with it.
+// forEmail drops the cards that are unticked.
+function standupAdditionalUpdatesHtml(forEmail = false) {
+  const shown = standupDisplayNotes(standupParseNotes(standupNotesText()));
+  const include = forEmail ? standupEmailInclude() : { access: true, issues: true, roadmap: true, tracking: true };
+  const notesAt = (kind) => shown.filter((n) => standupSectionPlacement(n) === kind).map(standupNotesSectionHtml).join("");
+  const cards = { access: standupAccessLevelsTablesHtml(), issues: "", roadmap: standupRoadmapTablesHtml(), tracking: standupTrackingTablesHtml() };
+  return (
+    notesAt("top") +
+    ["access", "issues", "roadmap", "tracking"].map((kind) => (include[kind] ? cards[kind] + notesAt(kind) : "")).join("")
+  );
+}
+
+// ---- Saved search (2026-12-18, Stage 3) ----
+// Fuzzy search over every saved day: every typed word must match some field of an entry (or of the day itself) - a word start
+// scores 3, a part of a word 2, a typo or two 1. Best day first, newest first on ties. Unlike the Next.js page, a matching day
+// still lists ALL its entries: each Saved row is an editor over save.items, so trimming it to the matches could drop entries on Save.
+function standupTokenScore(token, field) {
+  const t = token.toLowerCase();
+  const f = String(field || "").toLowerCase();
+  if (!f) return 0;
+  const words = f.split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.some((w) => w.startsWith(t))) return 3;
+  if (f.includes(t)) return 2;
+  const compact = t.replace(/[^a-z0-9]/g, "");
+  if (compact.length >= 6 && /\d/.test(compact) && f.replace(/[^a-z0-9]/g, "").includes(compact)) return 2;
+  if (/^[a-z]{4,}$/.test(t)) {
+    const allowed = t.length >= 7 ? 2 : 1;
+    if (words.some((w) => w.length >= t.length - allowed && trackingEditDistance(t, w.slice(0, t.length)) <= allowed)) return 1;
+  }
+  return 0;
+}
+
+// Every token must match some field; the best field's score per token is added up. 0 = no match.
+function standupSearchScore(tokens, fields) {
+  let total = 0;
+  for (const token of tokens) {
+    let best = 0;
+    for (const f of fields) {
+      best = Math.max(best, standupTokenScore(token, f));
+      if (best === 3) break;
+    }
+    if (!best) return 0;
+    total += best;
+  }
+  return total;
+}
+
+function standupSearchSaves(saves, query) {
+  const tokens = String(query || "").trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return null;
+  const labelOf = new Map(standupAllTags().map((t) => [t.key, t.label]));
+  const results = [];
+  for (const save of saves) {
+    const day = [standupDateToMMDDYYYY(save.date), save.date || ""];
+    const dayScore = standupSearchScore(tokens, [...day, save.summaryIntroText || ""]);
+    let best = 0;
+    for (const item of Array.isArray(save.items) ? save.items : []) {
+      const keys = Array.isArray(item.tags) && item.tags.length ? item.tags : item.tag ? [item.tag] : [];
+      best = Math.max(
+        best,
+        standupSearchScore(tokens, [
+          item.text,
+          item.subject,
+          item.threadSummary,
+          item.aiReportSummary,
+          item.requesterName,
+          item.ticket,
+          effectiveEntryLocation(item) || "",
+          ...keys.map((k) => labelOf.get(k) || k),
+          ...day,
+        ])
+      );
+    }
+    if (best || dayScore) results.push({ save, score: Math.max(best, dayScore) });
+  }
+  return results.sort((a, b) => b.score - a.score || String(b.save.date || "").localeCompare(String(a.save.date || "")));
+}
+
+let standupSavedSearchTimer = null;
+document.getElementById("standupSavedSearchInput")?.addEventListener("input", () => {
+  clearTimeout(standupSavedSearchTimer);
+  standupSavedSearchTimer = setTimeout(() => renderStandupSavedList(), 200);
+});
+
+// ---- Pull restore (2026-12-18, Stage 3) ----
+// An entry pulled again for a day that was already saved gets back what was chosen for the same email then (categories, location,
+// whether it is included), so the same entries are not sorted by hand on every pull. The text and summaries stay fresh.
+function standupRestoreSavedChoices(row) {
+  const saved = allStandupSaves.find((s) => s.date === row.pulledDate || s.id === row.pulledDate);
+  const before = Array.isArray(saved?.items) ? saved.items.find((i) => i.id === row.id) : null;
+  if (!before) return row;
+  const tags = Array.isArray(before.tags) ? before.tags : row.tags;
+  return {
+    ...row,
+    tags,
+    tag: before.tag || (tags.length ? row.tag : "other"),
+    locationOverride: before.locationOverride || null,
+    included: before.included !== false,
+    learnedRuleId: before.learnedRuleId ?? row.learnedRuleId,
+  };
+}
+
+// The cumulative list as tables (report + email): a heading, then one Site | Systems | First added table per group.
+function standupAccessLevelsTablesHtml(rows = standupAccessLevels) {
+  const groups = standupAccessLevelSections(rows);
+  if (!groups.length) return "";
+  const heading = `<div style="margin-top:22px; font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#2563eb;">${escapeHtml(STANDUP_ACCESS_HEADING)}</div>`;
+  const tables = groups
+    .map((g) => {
+      const body = g.rows
+        .map(
+          (r) =>
+            `<tr>${standupTdHtml(escapeHtml(r.site), { label: true })}${standupTdHtml(escapeHtml((r.systems || []).join(", ")))}${standupTdHtml(escapeHtml(r.first_added_date || ""))}</tr>`
+        )
+        .join("");
+      return standupTableHtml(g.title, ["Site", "Systems", "First added"], ["46%", "34%", null], body);
+    })
+    .join("");
+  return heading + tables;
+}
+
+// The collapsible "HikCentral Access Level Project" card on the Report step.
+function renderStandupAccessLevelsList() {
+  const listEl = document.getElementById("standupAccessLevelsList");
+  const countEl = document.getElementById("standupAccessLevelsCount");
+  if (countEl) countEl.textContent = String(standupAccessLevels.length);
+  if (!listEl) return;
+  const groups = standupAccessLevelSections(standupAccessLevels);
+  if (!groups.length) {
+    standupSetHtml(
+      listEl,
+      '<p style="font-size:12px; color:#a6a6ad; margin:6px 0;">No sites recorded yet. Paste a "Cubework - Site Access Level Completed" update above and press Generate report.</p>'
+    );
+    return;
+  }
+  standupSetHtml(
+    listEl,
+    groups
+      .map((g) => {
+        const muted = g.section === "decommissioned";
+        const rows = g.rows
+          .map(
+            (r) => `<div class="standup-access-row" data-id="${standupAttr(r.id)}" style="display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid #38383c; font-size:13px;">
+              <span style="flex:1 1 40%; font-weight:600;">${escapeHtml(r.site)}</span>
+              <span style="flex:1 1 30%; color:${muted ? "#a6a6ad" : "#4ade80"};">${escapeHtml((r.systems || []).join(", "))}</span>
+              <span style="flex:0 0 90px; color:#a6a6ad;">${escapeHtml(r.first_added_date || "")}</span>
+              <button type="button" class="secondary standup-access-del" aria-label="Remove ${standupAttr(r.site)}" style="font-size:12px; padding:2px 8px;">✕</button>
+            </div>`
+          )
+          .join("");
+        return `<div style="margin:10px 0 4px; font-weight:700; font-size:13px;">${escapeHtml(g.title)} <span style="color:#a6a6ad; font-weight:400;">(${g.rows.length})</span></div>${rows}`;
+      })
+      .join("")
+  );
+}
+
+document.getElementById("standupAccessLevelsList")?.addEventListener("click", async (e) => {
+  const btn = e.target.closest(".standup-access-del");
+  if (!btn) return;
+  const row = btn.closest(".standup-access-row");
+  if (!row) return;
+  const label = row.querySelector("span")?.textContent || "this site";
+  if (!confirm(`Remove "${label}" from the HikCentral Access Level list?`)) return;
+  btn.disabled = true;
+  try {
+    await deleteStandupAccessLevelFn({ id: row.dataset.id });
+  } catch (err) {
+    console.error(err);
+    btn.disabled = false;
+    alert(err?.message || "Could not remove that site.");
+  }
+});
+
+// Records the pasted Cubework/Unis/Decommissioned sites (called when Generate is pressed). Returns the callable's
+// { added, skipped }, { error } on a failure (the report itself is never blocked by it), or null when there is nothing to record.
+async function standupRecordAccessLevels() {
+  const sections = standupParseNotes(standupNotesText()).flatMap((n) => {
+    const section = n.freeText ? null : standupToAccessSection(n.title); // bullet/link/Issue/Roadmap text is never a site
+    return section ? [{ section, rows: n.rows }] : [];
+  });
+  if (!sections.length) return null;
+  const date = standupTargetDate() || new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  try {
+    const res = await addStandupAccessLevelsFn({ date, sections });
+    return res.data;
+  } catch (err) {
+    console.error(err);
+    return { error: err?.message || "Could not record the Access Level sites." };
+  }
+}
+
+function subscribeToStandupAccessLevels() {
+  onSnapshot(
+    collection(db, "standupAccessLevels"),
+    (snapshot) => {
+      standupAccessLevels = snapshot.docs
+        .map((d) => ({ id: d.id, ...d.data() }))
+        .sort(
+          (a, b) =>
+            String(a.first_added_date || "").localeCompare(String(b.first_added_date || "")) ||
+            (a.addedAt?.seconds || 0) - (b.addedAt?.seconds || 0) ||
+            String(a.site || "").localeCompare(String(b.site || ""))
+        );
+      renderStandupAccessLevelsList();
+      // The recorded list is part of the generated report, so a change here (including the one Generate just caused)
+      // rebuilds it - a no-op until Generate has run once.
+      standupRefreshReportIfGenerated();
+    },
+    (err) => console.error(err)
+  );
+}
+
+// additionalHtml (2026-12-18): the live "Additional updates" tables + HikCentral Access Level list. The Saved step's
+// two rebuilds of a past day pass "" so today's pasted notes never leak into an old save.
+function buildStandupReportHtml(items = standupChecklistItems, introText = standupSummaryIntroText, dateStr = standupTargetDate(), additionalHtml = standupAdditionalUpdatesHtml()) {
   const mmddyyyy = standupDateOrRangeLabel(dateStr);
 
   // The per-tag cards used to render here, below the summary block - removed
@@ -4721,6 +5757,7 @@ function buildStandupReportHtml(items = standupChecklistItems, introText = stand
   const summaryHtml = `<div style="font-weight:700; font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:#2563eb;">Summary for Kuan Goh</div>
     ${standupIssuesTablesHtml(standupParseIntroSections(introText))}
     ${standupDetailTableHtml(items, "Today's Standup")}
+    ${additionalHtml}
     ${standupBuildAttachmentsHtml(dateStr, true)}`;
 
   // (2026-08-08) Section 2 - see standupReportEntriesStaticHtml's own
@@ -4798,14 +5835,7 @@ function buildStandupReportEntriesEditorHtml() {
   // the two stay visually consistent with each other.
   const allTags = standupAllTags();
   const sortedItems = standupSortByTagThenLocation(standupChecklistItems, allTags);
-  // 2026-09-11: shares the Pull step's own category filter state (see
-  // standupIsTagVisible) rather than a second filter UI - "reasonably...
-  // share" per the redesign's filter requirement.
-  const visibleItems = sortedItems.filter((item) => standupIsTagVisible(standupPrimaryTag(item, allTags)));
-  if (!visibleItems.length) {
-    return '<p class="standup-report-entries-empty" style="font-size:13px; color:var(--text);">No entries match the current category filter.</p>';
-  }
-  return visibleItems.map((item) => standupReportEditRowHtml(item)).join("");
+  return sortedItems.map((item) => standupReportEditRowHtml(item)).join("");
 }
 
 // "→ Issue" checkbox / "already sent" badge, shared by the Pull step's rows and
@@ -4877,7 +5907,7 @@ function standupReportEditRowHtml(item) {
 // candidates too - called after every edit below so nothing here can go
 // stale relative to what was just changed.
 function standupRefreshReportEntriesEditor() {
-  if (standupReportEntriesEditEl) standupReportEntriesEditEl.innerHTML = buildStandupReportEntriesEditorHtml();
+  if (standupReportEntriesEditEl) standupSetHtml(standupReportEntriesEditEl, buildStandupReportEntriesEditorHtml());
   standupRefreshReportIfGenerated();
   renderStandupLocationCandidates();
 }
@@ -4945,7 +5975,7 @@ standupReportAddEntryBtn?.addEventListener("click", () => {
     included: true,
     locationOverride: null,
   });
-  if (standupReportEntriesEditEl) standupReportEntriesEditEl.innerHTML = buildStandupReportEntriesEditorHtml();
+  if (standupReportEntriesEditEl) standupSetHtml(standupReportEntriesEditEl, buildStandupReportEntriesEditorHtml());
   const textInputs = standupReportEntriesEditEl?.querySelectorAll(".standup-report-edit-text");
   textInputs?.[textInputs.length - 1]?.focus();
 });
@@ -5449,9 +6479,10 @@ async function standupSummarizeIncludedItemsForReport() {
 }
 
 standupGenerateReportBtn?.addEventListener("click", async () => {
-  if (!standupHasIncludedItems()) {
+  // (2026-12-18) Pasted "Additional updates" alone are enough to generate a report.
+  if (!standupHasIncludedItems() && !standupNotesText().trim()) {
     if (standupReportStatusEl) {
-      standupReportStatusEl.textContent = "Nothing to report — check off or add at least one task in step 1's checklist first.";
+      standupReportStatusEl.textContent = "Nothing to report — check off or add at least one task in step 1's checklist, or paste Additional updates, first.";
     }
     return;
   }
@@ -5481,6 +6512,13 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   // becomes freely editable immediately afterward via #standupSummaryInput.
   standupSummaryIntroText = buildIssueCaliIssuesIntroText(caliActiveIssues, outsideCaliActiveIssues);
   renderStandupLocationCandidates();
+  // (2026-12-18) Record the pasted Cubework/Unis/Decommissioned sites on the Access Level list; a failure never blocks
+  // the report. The list's own onSnapshot rebuilds the report once the new rows arrive.
+  const accessResult = await standupRecordAccessLevels();
+  // (2026-12-18, Stage 2) AI-organize the plain notes into topics + a summary (unless the checkbox is off).
+  const organizeResult = await standupOrganizeNotesIfWanted();
+  // (Stage 3) Read the Roadmap and Issue lists fresh for the Current Roadmap / Open issues cards; a failure never blocks the report.
+  await standupRefreshOpenCards().catch((err) => console.error(err));
   standupReportHtml = buildStandupReportHtml();
   if (standupReportPreviewEl) {
     // srcdoc'd iframe so the report's own <style> block can't leak into (or
@@ -5498,14 +6536,24 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   if (standupSaveBtn) standupSaveBtn.style.display = "";
   // (2026-08-08) Section 2 - shown/populated the same way as the other
   // action buttons above, hidden until Generate has run once.
-  if (standupReportEntriesEditEl) standupReportEntriesEditEl.innerHTML = buildStandupReportEntriesEditorHtml();
+  if (standupReportEntriesEditEl) standupSetHtml(standupReportEntriesEditEl, buildStandupReportEntriesEditorHtml());
   if (standupReportSection2WrapEl) standupReportSection2WrapEl.style.display = "block";
   // (2026-08-15, sixth pass) No more href to prime here - the button below
   // now sends via Graph directly instead of opening a deeplink, so just
   // reveal it; see standupEmailOpenBtn's click handler for why.
   if (standupEmailOpenLinkEl) standupEmailOpenLinkEl.style.display = "";
-  if (standupReportStatusEl) standupReportStatusEl.textContent = `Ready: ${standupReportFilename()}.html`;
+  if (standupReportStatusEl) {
+    let status = `Ready: ${standupReportFilename()}.html`;
+    if (accessResult?.error) status += ` · Access Level list not updated: ${accessResult.error}`;
+    else if (accessResult) status += ` · Access Level list: ${accessResult.added} added, ${accessResult.skipped} already listed`;
+    if (organizeResult === "organized") status += " · Notes organized by AI";
+    else if (organizeResult === "empty" || organizeResult === "failed") status += " · AI could not organize the notes (typed notes shown)";
+    standupReportStatusEl.textContent = status;
+  }
 });
+
+// (2026-12-18) Typing in "Additional updates" rebuilds the generated report live, like the intro textarea below.
+standupNotesInputEl?.addEventListener("input", () => standupRefreshReportIfGenerated());
 
 // Every edit rebuilds standupReportHtml and refreshes the live iframe
 // preview immediately, so Download/Print/Save always reflect whatever's
@@ -6062,7 +7110,7 @@ function buildStandupEmailBody() {
 // standupSummaryIntroText, which stays the plain, freely-editable version
 // shown on screen per Huy's request) - see buildStandupReportEmailHtml's
 // own comment above. Recipients/subject are unchanged from the old deeplink
-// version: both "to" (not "cc", which silently drops on this tenant),
+// version: both "to" (not "cc", which silently drops on this licensee),
 // standupEmailSubject() as-is.
 //
 // (Previously: a plain https://outlook.office.com/mail/deeplink/compose URL,
@@ -6246,8 +7294,10 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
 async function renderStandupSavedList() {
   if (!standupSavedListEl) return;
   if (!allStandupSaves.length) {
-    standupSavedListEl.innerHTML =
-      '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>';
+    standupSetHtml(
+      standupSavedListEl,
+      '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>'
+    );
     return;
   }
   // From/To range (both must be filled - a lone From or To is treated as no
@@ -6262,13 +7312,27 @@ async function renderStandupSavedList() {
   } else {
     savesToRender = allStandupSaves.slice(0, STANDUP_SAVED_DEFAULT_LIMIT);
   }
+  // (Stage 3) A typed search looks through every saved day and shows the matching days, best first, setting the
+  // 10-newest limit and the From/To range aside. Whole days are shown (never trimmed): each row is an editor over save.items.
+  const searchQuery = (document.getElementById("standupSavedSearchInput")?.value || "").trim();
+  const searchResults = searchQuery ? standupSearchSaves(allStandupSaves, searchQuery) : null;
+  if (searchResults) savesToRender = searchResults.map((r) => r.save);
   if (!savesToRender.length) {
-    standupSavedListEl.innerHTML = rangeActive
-      ? '<p style="font-size:13px; color:var(--text);">No saved days in that range.</p>'
-      : '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>';
+    standupSetHtml(
+      standupSavedListEl,
+      searchResults
+        ? '<p style="font-size:13px; color:var(--text);">No saved day matches that search.</p>'
+        : rangeActive
+        ? '<p style="font-size:13px; color:var(--text);">No saved days in that range.</p>'
+        : '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>'
+    );
     return;
   }
-  const issueRegions = await standupFetchIssueRegions();
+  // A recent copy of the Issue tab data is fine here (see
+  // fetchActiveIssueItemsFresh's maxAgeMs) - this runs on every visit to
+  // Saved and on every standupSaves snapshot, and used to re-read up to
+  // FETCH_LIMIT issue documents from Firestore each time.
+  const issueRegions = await standupFetchIssueRegions(STANDUP_SAVED_ISSUES_MAX_AGE_MS);
   const rowsHtml = await Promise.all(
     savesToRender.map(async (save) => {
       const mmddyyyy = standupDateToMMDDYYYY(save.date);
@@ -6296,7 +7360,12 @@ async function renderStandupSavedList() {
       </div>`;
     })
   );
-  standupSavedListEl.innerHTML = rowsHtml.join("");
+  // Identical HTML = the DOM (and the location-candidates prompts already
+  // populated into it below) is still correct - leave it alone.
+  const searchNote = searchResults
+    ? `<p style="font-size:12px; color:#a6a6ad; margin:0 0 8px;">${savesToRender.length} saved day${savesToRender.length === 1 ? "" : "s"} match "${escapeHtml(searchQuery)}", best match first.</p>`
+    : "";
+  if (!standupSetHtml(standupSavedListEl, searchNote + rowsHtml.join(""))) return;
   // Location-candidates prompts need each row's own <div> in the DOM first
   // (just built above) - same prompt the old "View report" click handler
   // used to populate on open, now populated for every already-expanded row.
@@ -6347,8 +7416,8 @@ async function buildStandupSavePreviewHtml(save, issueRegions) {
 // comment, next to effectiveIssueStatus). Factored out so
 // renderStandupSavedList can call it once for the whole list instead of once
 // per row.
-async function standupFetchIssueRegions() {
-  const freshIssueItems = await fetchActiveIssueItemsFresh();
+async function standupFetchIssueRegions(maxAgeMs = 0) {
+  const freshIssueItems = await fetchActiveIssueItemsFresh(maxAgeMs);
   return {
     caliActiveIssues: activeIssueItemsForRegion(freshIssueItems, "cali"),
     outsideCaliActiveIssues: activeIssueItemsForRegion(freshIssueItems, "outsideCali"),
@@ -6610,7 +7679,7 @@ standupSavedListEl?.addEventListener("click", async (e) => {
       typeof save.summaryIntroText === "string" && save.summaryIntroText
         ? save.summaryIntroText
         : await standupSaveFallbackIntroText();
-    const reportHtml = buildStandupReportHtml(items, introText, save.date);
+    const reportHtml = buildStandupReportHtml(items, introText, save.date, "");
 
     saveStandupReportFn({
       date: save.date,
@@ -6663,7 +7732,7 @@ standupSavedListEl?.addEventListener("click", async (e) => {
     saveBtn.textContent = "Saving…";
     if (statusEl) statusEl.textContent = "";
     const items = Array.isArray(save.items) ? save.items : [];
-    const reportHtml = buildStandupReportHtml(items, introText, save.date);
+    const reportHtml = buildStandupReportHtml(items, introText, save.date, "");
     saveStandupReportFn({
       date: save.date,
       items,
@@ -7800,8 +8869,229 @@ dailyTodoSavedListEl?.addEventListener("click", async (e) => {
 
 searchInput.addEventListener("input", render);
 
+// WELCOME-POPUP:BEGIN
+// Welcome popup (2026-10-20): "Welcome" for a first-time visitor, "Welcome
+// Back!" for a returning one, each with a slogan from its own list. Shown once
+// per tab session, only from the onAuthStateChanged success path below - i.e.
+// after the role lookup resolves - so it can never flash the wrong variant
+// while auth is still loading, and never touches the sign-in screen/flow.
+// Each category rotates through a Fisher-Yates-shuffled cycle persisted in
+// localStorage (state: {order: slogan indices, pos: next index into order}).
+const WELCOME_CATEGORIES = {
+  first: {
+    storageKey: "welcome_first_visit_rotation",
+    heading: "Welcome",
+    slogans: [
+      "Welcome to the Blueprint.",
+      "You didn’t stumble here by accident.",
+      "The destination for people who want more.",
+      "Your new competitive advantage.",
+      "Level up starts right here.",
+      "Where execution meets ambition.",
+      "Engineered for growth.",
+      "No fluff. Just results.",
+      "The masterclass is in session.",
+      "Engineered for Massive Growth.",
+    ],
+  },
+  returning: {
+    storageKey: "welcome_returning_visit_rotation",
+    heading: "Welcome Back!",
+    slogans: [
+      "The New Era of Execution.",
+      "They Talk. We Build.",
+      "Where Ambition Finds a Way.",
+      "Welcome to the Inner Circle.",
+      "Zero Fluff. Maximum Output.",
+      "The Playbook Has Changed.",
+      "Demand More From Yourself.",
+      "Architects of Momentum.",
+      "Unfair Advantage by Design.",
+      "Engineered to Stand Out.",
+      "The Framework for What's Next.",
+    ],
+  },
+};
+// An account whose last sign-in is this much later than its creation has
+// visited before. Generous because requestEmailOtp creates the auth user a
+// few minutes before its first sign-in completes.
+const WELCOME_RETURNING_AFTER_MS = 60 * 60 * 1000;
+
+function welcomeShuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Returns a valid {order, pos} for a list of n slogans, or null for anything
+// missing/corrupt/outdated (wrong length, duplicates, bad pos, bad JSON).
+function welcomeReadRotation(storageKey, n) {
+  try {
+    const st = JSON.parse(localStorage.getItem(storageKey));
+    if (!st || !Array.isArray(st.order) || st.order.length !== n) return null;
+    if (!Number.isInteger(st.pos) || st.pos < 0 || st.pos > n) return null;
+    const seen = new Set(st.order);
+    if (seen.size !== n || st.order.some((v) => !Number.isInteger(v) || v < 0 || v >= n)) return null;
+    return { order: st.order, pos: st.pos };
+  } catch (e) {
+    return null;
+  }
+}
+
+// Picks the next slogan of a category and persists the advanced cycle. A
+// finished cycle (pos === n) reshuffles, avoiding the slogan shown last.
+function welcomeNextSlogan(category) {
+  const n = category.slogans.length;
+  let st = welcomeReadRotation(category.storageKey, n);
+  if (!st || st.pos >= n) {
+    const last = st ? st.order[n - 1] : -1;
+    const order = welcomeShuffle(Array.from({ length: n }, (_, i) => i));
+    if (n > 1 && order[0] === last) {
+      const j = 1 + Math.floor(Math.random() * (n - 1));
+      [order[0], order[j]] = [order[j], order[0]];
+    }
+    st = { order, pos: 0 };
+  }
+  const slogan = category.slogans[st.order[st.pos]];
+  st.pos += 1;
+  try {
+    localStorage.setItem(category.storageKey, JSON.stringify(st));
+  } catch (e) {
+    /* storage unavailable (private mode/quota): still show a slogan */
+  }
+  return slogan;
+}
+
+// "returning" if this browser already showed this account the popup (local
+// marker, keyed by uid so a shared browser classifies each person on their own)
+// or the Firebase account itself predates this sign-in; otherwise "first".
+function welcomeVisitorKind(user) {
+  try {
+    if (localStorage.getItem("welcome_seen_" + user.uid) === "1") return "returning";
+  } catch (e) {
+    /* fall through to the account-level check */
+  }
+  const created = Date.parse(user.metadata?.creationTime);
+  const lastSignIn = Date.parse(user.metadata?.lastSignInTime);
+  return lastSignIn - created > WELCOME_RETURNING_AFTER_MS ? "returning" : "first";
+}
+
+// Auto-dismiss: the popup closes itself after this long; a ring around the X
+// button (CSS animation, same duration) drains to show the time left.
+const WELCOME_AUTO_CLOSE_MS = 30 * 1000;
+// [label, data-era-mode of the matching Cubework Email Request sidebar button]
+const WELCOME_DESTINIES = [
+  ["Keycard", "keycard"],
+  ["Wi-Fi", "wifi"],
+  ["Employee", "employee"],
+  ["Software", "app"],
+  ["Hardware", "hardware"],
+];
+let welcomeAutoCloseTimer = null;
+
+function closeWelcomePopup() {
+  clearTimeout(welcomeAutoCloseTimer);
+  welcomeAutoCloseTimer = null;
+  document.getElementById("welcomePopup")?.remove();
+  document.removeEventListener("keydown", welcomePopupKeydown);
+}
+function welcomePopupKeydown(e) {
+  if (e.key === "Escape") closeWelcomePopup();
+}
+
+function showWelcomePopup(user) {
+  // One popup per tab session per account (sessionStorage survives refreshes
+  // in the same tab, so a refresh neither re-pops nor advances the rotation).
+  try {
+    if (sessionStorage.getItem("welcome_session_uid") === user.uid) return;
+    sessionStorage.setItem("welcome_session_uid", user.uid);
+  } catch (e) {
+    if (document.getElementById("welcomePopup")) return;
+  }
+  const kind = welcomeVisitorKind(user);
+  const category = WELCOME_CATEGORIES[kind];
+  const slogan = welcomeNextSlogan(category);
+  try {
+    localStorage.setItem("welcome_seen_" + user.uid, "1");
+  } catch (e) {
+    /* storage unavailable: classification falls back to account metadata */
+  }
+  closeWelcomePopup();
+  const popup = document.createElement("div");
+  popup.id = "welcomePopup";
+  popup.setAttribute("role", "dialog");
+  popup.setAttribute("aria-labelledby", "welcomePopupTitle");
+  popup.setAttribute("aria-describedby", "welcomePopupSlogan");
+  const title = document.createElement("h2");
+  title.id = "welcomePopupTitle";
+  title.textContent = category.heading;
+  const sub = document.createElement("p");
+  sub.id = "welcomePopupSlogan";
+  sub.textContent = slogan;
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.className = "welcome-popup-close";
+  closeBtn.setAttribute("aria-label", "Close welcome message");
+  const ringNS = "http://www.w3.org/2000/svg";
+  const ring = document.createElementNS(ringNS, "svg");
+  ring.setAttribute("class", "welcome-popup-ring");
+  ring.setAttribute("viewBox", "0 0 36 36");
+  ring.setAttribute("aria-hidden", "true");
+  const ringTrack = document.createElementNS(ringNS, "circle");
+  ringTrack.setAttribute("class", "welcome-popup-ring-track");
+  const ringBar = document.createElementNS(ringNS, "circle");
+  ringBar.setAttribute("class", "welcome-popup-ring-bar");
+  for (const c of [ringTrack, ringBar]) {
+    c.setAttribute("cx", "18");
+    c.setAttribute("cy", "18");
+    c.setAttribute("r", "16");
+    c.setAttribute("pathLength", "100");
+  }
+  ring.append(ringTrack, ringBar);
+  const closeX = document.createElement("span");
+  closeX.textContent = "×";
+  closeBtn.append(ring, closeX);
+  closeBtn.addEventListener("click", closeWelcomePopup);
+  popup.append(closeBtn, title, sub);
+  // "Choose your destiny" (2026-10-21): while the countdown runs, the five
+  // Cubework Email Request entries fade in one after another; clicking one
+  // closes the popup and clicks the matching sidebar button, so the normal
+  // sidebar handler (tab grants, Employee chooser reset, landing screen) runs.
+  if (canSeeTab(EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY)) {
+    const destiny = document.createElement("div");
+    destiny.className = "welcome-popup-destiny";
+    const destinyTitle = document.createElement("div");
+    destinyTitle.className = "welcome-popup-destiny-title";
+    destinyTitle.textContent = "Choose your destiny";
+    const destinyRow = document.createElement("div");
+    destinyRow.className = "welcome-popup-destiny-row";
+    WELCOME_DESTINIES.forEach(([label, mode], i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "welcome-popup-destiny-btn";
+      b.textContent = label;
+      b.style.setProperty("--i", i);
+      b.addEventListener("click", () => {
+        closeWelcomePopup();
+        appSwitcherEl?.querySelector(`.tab-sub[data-era-mode="${mode}"]`)?.click();
+      });
+      destinyRow.appendChild(b);
+    });
+    destiny.append(destinyTitle, destinyRow);
+    popup.appendChild(destiny);
+  }
+  document.body.appendChild(popup);
+  document.addEventListener("keydown", welcomePopupKeydown);
+  welcomeAutoCloseTimer = setTimeout(closeWelcomePopup, WELCOME_AUTO_CLOSE_MS);
+  closeBtn.focus({ preventScroll: true });
+}
+// WELCOME-POPUP:END
+
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
+    closeWelcomePopup();
     currentUserRole = null;
     subscribeToKeycardHistory(null, null);
     subscribeToWifiHistory(null, null);
@@ -7809,6 +9099,10 @@ onAuthStateChanged(auth, async (user) => {
     subscribeToSoftwareHistory(null, null);
     subscribeToHardwareHistory(null, null);
     document.body.classList.remove("no-animations");
+    currentUserEmail = null;
+    currentUserRoleForAnimations = null;
+    globalAnimationsForAll = false;
+    syncAnimationsForAllBtn();
     signInScreen.style.display = "flex";
     appScreen.style.display = "none";
     // Reset the OTP panel back to its initial state on every sign-out (own
@@ -7832,12 +9126,14 @@ onAuthStateChanged(auth, async (user) => {
   let tabs = null;
   let eraPermissions = null;
   let disableAnimations = false;
+  let animationsForAll = false;
   try {
     const result = await getMyRoleFn();
     role = result.data?.role || null;
     tabs = Array.isArray(result.data?.tabs) ? result.data.tabs : null;
     eraPermissions = Array.isArray(result.data?.eraPermissions) ? result.data.eraPermissions : null;
     disableAnimations = result.data?.disableAnimations === true;
+    animationsForAll = result.data?.animationsForAll === true;
   } catch (err) {
     console.error(err);
   }
@@ -7848,7 +9144,14 @@ onAuthStateChanged(auth, async (user) => {
   // "remove all animations for standard employee/staff users") - anyone
   // below the "full" (admin) role. Admins keep their own Manage Access
   // preference as before.
-  document.body.classList.toggle("no-animations", disableAnimations || role !== "full");
+  // The owner's global "animations for all users" switch (button next to
+  // Theme, see initAnimationsForAllBtn) overrides all of the above for
+  // everyone without touching any stored per-user preference.
+  currentUserRoleForAnimations = role;
+  currentUserDisableAnimations = disableAnimations;
+  globalAnimationsForAll = animationsForAll;
+  applyAnimationsClass();
+  syncAnimationsForAllBtn();
 
   if (!role) {
     alert("You don't have access to this dashboard yet. Ask someone with full access to add your email.");
@@ -7868,10 +9171,14 @@ onAuthStateChanged(auth, async (user) => {
   currentUserEraPermissions = eraPermissions;
   signInScreen.style.display = "none";
   appScreen.style.display = "block";
+  showWelcomePopup(user);
   signedInAs.textContent = user.email + " (" + (ROLE_LABELS[role] || role) + ")";
   // Access tab is owner-only (see isOwner above), not just "full" role -
   // matches the server-side requireOwner check in functions/index.js.
   if (accessTabBtn) accessTabBtn.style.display = isOwner() ? "" : "none";
+  // currentUserEmail is only set now, so re-resolve the owner-vs-user logic.
+  applyAnimationsClass();
+  syncAnimationsForAllBtn();
   // Per-user tab restriction (see MANAGEABLE_TABS/canSeeTab above) - hide
   // any tab button this person isn't allowed to see. This is only UI
   // polish; the actual enforcement is tabAllowed() in firestore.rules.
@@ -7883,13 +9190,30 @@ onAuthStateChanged(auth, async (user) => {
       btn.style.display = canSeeNetworkMap() ? "" : "none";
       return;
     }
+    // Home Systems: explicit-grant only (see canSeeHomeSystems), not canSeeTab().
+    if (key === HOME_SYSTEMS_APP_KEY) {
+      btn.style.display = canSeeHomeSystems() ? "" : "none";
+      return;
+    }
     // Email Request / Email (Attachments) are globally hidden (2026-08-10,
     // superseded by "CW Email Request") regardless of any user's
     // Access-tab grants - leave index.html's static display:none alone
     // instead of letting canSeeTab() re-show them for unrestricted users.
     if (key === EMAIL_REQUEST_APP_KEY || key === EMAIL_REQUEST_ATTACHMENTS_APP_KEY) return;
+    // Cubework IT is now a dropdown group (2026-10-23): its row shows when the
+    // user can see the group itself OR either child (Layout / Email Request) -
+    // each child keeps its own grant check.
+    if (key === CUBEWORK_IT_APP_KEY) {
+      btn.style.display = canSeeTab(CUBEWORK_IT_APP_KEY) || canSeeNetworkMap() || canSeeTab(EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY) ? "" : "none";
+      return;
+    }
     btn.style.display = canSeeTab(key) ? "" : "none";
   });
+  const cwItGroupVisible = canSeeTab(CUBEWORK_IT_APP_KEY) || canSeeNetworkMap() || canSeeTab(EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY);
+  const cwItGroupEl = document.getElementById("appSwitcherCubeworkItSubgroup");
+  if (cwItGroupEl) cwItGroupEl.style.display = cwItGroupVisible ? "" : "none";
+  const hsGroupEl = document.getElementById("appSwitcherHomeSystemsSubgroup");
+  if (hsGroupEl) hsGroupEl.style.display = canSeeHomeSystems() ? "" : "none";
   if (currentApp === ACCESS_APP_KEY && !isOwner()) {
     // Role/identity was downgraded since this tab was last open (e.g.
     // re-signing in as someone else) - don't strand the UI on a tab it can
@@ -7902,7 +9226,12 @@ onAuthStateChanged(auth, async (user) => {
     // tabs-list check below, which picks the first tab this person can see.
     currentApp = ROADMAP_APP_KEY;
   }
-  if (currentApp !== ACCESS_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY && !canSeeTab(currentApp)) {
+  if (currentApp === HOME_SYSTEMS_APP_KEY) {
+    // Home Systems is only a dropdown parent now (2026-12-14) and the Joseph Serrato child opens a
+    // new browser tab, so no in-app view is left to land on - also covers a remembered selection.
+    currentApp = ROADMAP_APP_KEY;
+  }
+  if (currentApp !== ACCESS_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY && currentApp !== HOME_SYSTEMS_APP_KEY && !canSeeTab(currentApp)) {
     // Same idea, for the tabs-list restriction: land on the first tab this
     // person is actually allowed to see instead of a blank/inaccessible one.
     // Email Request (Attachments) is excluded from the candidates - it's a
@@ -7922,7 +9251,7 @@ onAuthStateChanged(auth, async (user) => {
     // logic, not anything specific to that account).
     currentApp =
       MANAGEABLE_TABS.find(
-        (t) => t.key !== EMAIL_REQUEST_ATTACHMENTS_APP_KEY && t.key !== EMAIL_REQUEST_APP_KEY && canSeeTab(t.key),
+        (t) => t.key !== EMAIL_REQUEST_ATTACHMENTS_APP_KEY && t.key !== EMAIL_REQUEST_APP_KEY && t.key !== KEYCARD_REQUEST_APP_KEY && t.key !== HOME_SYSTEMS_APP_KEY && canSeeTab(t.key),
       )?.key || NO_ACCESS_APP_KEY;
   }
   // .tab-sub excluded (2026-09-22) - see the appSwitcher click handler's own
@@ -7931,7 +9260,7 @@ onAuthStateChanged(auth, async (user) => {
   appSwitcherEl?.querySelectorAll(".tab:not(.tab-sub)").forEach((t) => t.classList.toggle("active", t.dataset.app === currentApp));
   syncHeaderForCurrentApp();
   updateAppChrome();
-  if (currentApp !== ACCESS_APP_KEY && currentApp !== EMAIL_REQUEST_APP_KEY && currentApp !== EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY && currentApp !== STANDUP_APP_KEY && currentApp !== DAILY_TODO_APP_KEY && currentApp !== ISSUE_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY) renderActionTabs();
+  if (currentApp !== ACCESS_APP_KEY && currentApp !== EMAIL_REQUEST_APP_KEY && currentApp !== EMAIL_REQUEST_ATTACHMENTS_EMBED_APP_KEY && currentApp !== STANDUP_APP_KEY && currentApp !== DAILY_TODO_APP_KEY && currentApp !== ISSUE_APP_KEY && currentApp !== TRACKING_APP_KEY && currentApp !== KEYCARD_REQUEST_APP_KEY && currentApp !== CUBEWORK_IT_APP_KEY && currentApp !== NETWORK_MAP_APP_KEY && currentApp !== HOME_SYSTEMS_APP_KEY) renderActionTabs();
   subscribeToCurrentApp();
   subscribeToThreadStatus();
   subscribeToCustomLineItemCatalog();
@@ -7940,6 +9269,7 @@ onAuthStateChanged(auth, async (user) => {
   // any of standup/dailyTodo/issue) - otherwise a user without those tabs
   // granted gets an unconditional permission-denied error on every sign-in.
   if (canSeeTab(STANDUP_APP_KEY)) subscribeToStandupLocationCatalog();
+  if (canSeeTab(STANDUP_APP_KEY)) subscribeToStandupAccessLevels();
   if (canSeeTab(STANDUP_APP_KEY)) subscribeToStandupCategoryRules();
   if (canSeeTab(STANDUP_APP_KEY) || canSeeTab(DAILY_TODO_APP_KEY) || canSeeTab(ISSUE_APP_KEY)) subscribeToSharedTagCatalog();
 });
@@ -7971,11 +9301,29 @@ let unsubscribeDailyTodoSaves = null;
 let allIssueItems = [];
 let unsubscribeIssueItems = null;
 
+// Tracking tab - same always-live listener shape as Issue above.
+let allTrackingItems = [];
+let unsubscribeTrackingItems = null;
+
+// Keycard Request tab - same always-live listener shape.
+let allKeycardRequests = [];
+let unsubscribeKeycardRequests = null;
+
 // Single entry point for "the current app's data just became active" -
 // routes to the Roadmap listener, the Access user-list listener, the
 // Standup Saves listener, or the Daily To-Do Saves listener, and makes sure
 // only one of the four is ever attached at a time.
 function subscribeToCurrentApp() {
+  // Every other tab's subscribe fn detaches the listeners it knows about but
+  // not Tracking's, so Tracking's is dropped here whenever it isn't current.
+  if (currentApp !== TRACKING_APP_KEY && unsubscribeTrackingItems) {
+    unsubscribeTrackingItems();
+    unsubscribeTrackingItems = null;
+  }
+  if (currentApp !== KEYCARD_REQUEST_APP_KEY && unsubscribeKeycardRequests) {
+    unsubscribeKeycardRequests();
+    unsubscribeKeycardRequests = null;
+  }
   if (currentApp === ROADMAP_APP_KEY) {
     subscribeToRoadmapItems();
   } else if (currentApp === ACCESS_APP_KEY) {
@@ -7986,6 +9334,8 @@ function subscribeToCurrentApp() {
     subscribeToDailyTodoSaves();
   } else if (currentApp === ISSUE_APP_KEY) {
     subscribeToIssueItems();
+  } else if (currentApp === TRACKING_APP_KEY) {
+    subscribeToTrackingItems();
   } else {
     // Email Request / Email Request (Attachments): just static embedded
     // tools - no Firestore data of their own, but still detach whatever
@@ -8011,6 +9361,9 @@ function subscribeToCurrentApp() {
       unsubscribeIssueItems();
       unsubscribeIssueItems = null;
     }
+    // Keycard Request has its own listener but no shared-subscribe branch, so it
+    // lands here (everything else just detached) and attaches its own.
+    if (currentApp === KEYCARD_REQUEST_APP_KEY) subscribeToKeycardRequests();
   }
 }
 
@@ -8090,7 +9443,7 @@ function subscribeToStandupSaves() {
 
   allStandupSaves = [];
   if (standupSavedListEl) {
-    standupSavedListEl.innerHTML = '<div style="text-align:center; color:var(--text); padding:20px 0;">Loading…</div>';
+    standupSetHtml(standupSavedListEl, '<div style="text-align:center; color:var(--text); padding:20px 0;">Loading…</div>');
   }
 
   const q = query(collection(db, "standupSaves"), orderBy("date", "desc"));
@@ -8110,8 +9463,10 @@ function subscribeToStandupSaves() {
     (err) => {
       console.error(err);
       if (standupSavedListEl) {
-        standupSavedListEl.innerHTML =
-          '<div style="text-align:center; color:var(--text); padding:20px 0;">Could not load saved standups.</div>';
+        standupSetHtml(
+          standupSavedListEl,
+          '<div style="text-align:center; color:var(--text); padding:20px 0;">Could not load saved standups.</div>'
+        );
       }
     }
   );
@@ -13498,14 +14853,35 @@ function effectiveIssueStatus(item) {
 // fetch here is what makes this work even if Huy never visited the Issue tab
 // this session. Falls back to whatever's already cached in allIssueItems
 // (stale, but better than nothing) if the fetch itself fails.
-async function fetchActiveIssueItemsFresh() {
-  try {
-    const snap = await getDocs(query(collection(db, "issueItems"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT)));
-    return snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
-  } catch (err) {
-    console.error("Could not refresh Issue tab data for the Standup report:", err);
-    return allIssueItems.slice();
+//
+// (2026-10-26) maxAgeMs: callers that run constantly (the Saved list, on every
+// visit and snapshot) accept a copy up to this old, and a fetch already in
+// flight is shared, instead of each paying a full FETCH_LIMIT-document read.
+// The default 0 keeps every other caller (Generate report, etc.) strictly
+// fresh.
+let issueItemsFreshCache = { at: 0, items: null, pending: null };
+const STANDUP_SAVED_ISSUES_MAX_AGE_MS = 60 * 1000;
+async function fetchActiveIssueItemsFresh(maxAgeMs = 0) {
+  if (maxAgeMs > 0 && issueItemsFreshCache.items && Date.now() - issueItemsFreshCache.at < maxAgeMs) {
+    return issueItemsFreshCache.items;
   }
+  if (maxAgeMs > 0 && issueItemsFreshCache.pending) return issueItemsFreshCache.pending;
+  const fetching = (async () => {
+    try {
+      const snap = await getDocs(query(collection(db, "issueItems"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT)));
+      const items = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      issueItemsFreshCache.items = items;
+      issueItemsFreshCache.at = Date.now();
+      return items;
+    } catch (err) {
+      console.error("Could not refresh Issue tab data for the Standup report:", err);
+      return allIssueItems.slice();
+    } finally {
+      issueItemsFreshCache.pending = null;
+    }
+  })();
+  if (maxAgeMs > 0) issueItemsFreshCache.pending = fetching;
+  return fetching;
 }
 
 function activeIssueItemsForRegion(items, region) {
@@ -13610,7 +14986,9 @@ function buildTodaysStandupSectionHtml(items = standupChecklistItems) {
 // included in today's checklist); the whole thing is "" only when BOTH are
 // empty, which the caller uses as its "nothing to send" signal.
 function buildStandupReportEmailHtml(caliItems, outsideItems, standupItems = standupChecklistItems) {
-  const html = [buildCaliIssuesSectionsHtml(caliItems, outsideItems), buildTodaysStandupSectionHtml(standupItems)]
+  // (2026-12-18) + the pasted "Additional updates" tables and the HikCentral Access Level list.
+  // (Stage 3) The Cali/Outside Cali Issues sections follow the "Open issues" include checkbox (ticked by default).
+  const html = [standupEmailInclude().issues ? buildCaliIssuesSectionsHtml(caliItems, outsideItems) : "", buildTodaysStandupSectionHtml(standupItems), standupAdditionalUpdatesHtml(true)]
     .filter(Boolean)
     .join("");
   if (!html) return "";
@@ -14757,6 +16135,1777 @@ issueExportFormatPdfBtn?.addEventListener("click", () => runIssueExport("pdf"));
 issueExportFormatPngBtn?.addEventListener("click", () => runIssueExport("png"));
 issueExportFormatCancelBtn?.addEventListener("click", () => {
   if (issueExportFormatModalEl) issueExportFormatModalEl.style.display = "none";
+});
+
+// ===========================================================================
+// Tracking tab (2026-10-03) - incoming-delivery tracker. See
+// docs/tracking-tab.md. Records live in trackingItems (read via the listener
+// below, written only through the add/update/deleteTrackingItem callables).
+//
+// The view is seven collapsible sections - ALL plus one per carrier - built
+// once by buildTrackingSections(); after that only each section's table body,
+// pager and counts are re-rendered, so a section's search input is never
+// re-created and keeps focus while the user types. Every section shows at most
+// TRACKING_PAGE_SIZE records at a time and pages through the rest. Selection
+// (selectedTrackingIds) is ONE shared set across every section, so a record
+// ticked in Amazon is also ticked in ALL and Export always means "everything
+// currently selected".
+// ===========================================================================
+const TRACKING_COMPANIES = [
+  { key: "amazon", label: "Amazon", abbr: "AM", color: "#d97706" },
+  { key: "lts", label: "LTS", abbr: "LT", color: "#0e7490" },
+  { key: "unifi", label: "UNIFI", abbr: "UN", color: "#2563eb" },
+  { key: "fedex", label: "FedEx", abbr: "FX", color: "#7c3aed" },
+  { key: "ups", label: "UPS", abbr: "UP", color: "#92400e" },
+  { key: "usps", label: "USPS", abbr: "US", color: "#1e40af" },
+];
+const TRACKING_ALL = { key: "all", label: "ALL", abbr: "ALL", color: "var(--green)" };
+const TRACKING_SECTIONS = [TRACKING_ALL, ...TRACKING_COMPANIES];
+const TRACKING_STATUSES = [
+  { key: "pending", label: "Pending" },
+  { key: "in_transit", label: "In Transit" },
+  { key: "delivered", label: "Delivered" },
+  { key: "issue", label: "Issue" },
+  { key: "complete", label: "Complete" }, // set only by a person (Edit); Refresh never sets or overrides it
+];
+// History-entry statuses (what an email update says) - separate from the
+// record's own status above; Refresh records these without forcing the record.
+const TRACKING_UPDATE_STATUS_LABELS = {
+  confirmed: "Confirmed",
+  processing: "Processing",
+  shipped: "Shipped",
+  in_transit: "In Transit",
+  out_for_delivery: "Out for Delivery",
+  delivered: "Delivered",
+  delivery_attempted: "Delivery Attempted",
+  delayed: "Delayed",
+  lost: "Lost in Transit",
+  returned: "Returned",
+  cancelled: "Cancelled",
+  exception: "Exception",
+};
+// Excel status-cell colors (ARGB) - same hues as the on-screen pills.
+const TRACKING_STATUS_XLSX = {
+  pending: { font: "FF92400E", fill: "FFFEF3C7" },
+  in_transit: { font: "FF1D4ED8", fill: "FFDBEAFE" },
+  delivered: { font: "FF0F766E", fill: "FFCCFBF1" },
+  issue: { font: "FFB91C1C", fill: "FFFEE2E2" },
+  complete: { font: "FF6D28D9", fill: "FFEDE9FE" },
+};
+const TRACKING_PAGE_SIZE = 10;
+
+const addTrackingItemFn = httpsCallable(functions, "addTrackingItem");
+const updateTrackingItemFn = httpsCallable(functions, "updateTrackingItem");
+const deleteTrackingItemFn = httpsCallable(functions, "deleteTrackingItem");
+const refreshTrackingItemFn = httpsCallable(functions, "refreshTrackingItem");
+const addTrackingAttachmentFn = httpsCallable(functions, "addTrackingAttachment");
+const renameTrackingAttachmentFn = httpsCallable(functions, "renameTrackingAttachment");
+const removeTrackingAttachmentFn = httpsCallable(functions, "removeTrackingAttachment");
+const getTrackingAttachmentDataFn = httpsCallable(functions, "getTrackingAttachmentData");
+
+// Per-section UI state - survives snapshot updates and tab switches.
+const trackingSectionState = {};
+TRACKING_SECTIONS.forEach((c) => {
+  trackingSectionState[c.key] = { open: c.key === "all", search: "", page: 1, sort: null }; // sort: { col, dir: 1 | -1 } | null
+});
+const selectedTrackingIds = new Set();
+const trackingDrafts = {}; // itemId -> in-progress edit values
+const trackingEditSection = {}; // itemId -> the one section key showing that row's edit fields
+const savingTrackingIds = new Set();
+const refreshingTrackingIds = new Set(); // Refresh in flight
+const trackingHistOpen = new Set(); // itemIds whose Updates history is expanded (collapsed by default)
+const trackingRefreshMsg = {}; // itemId -> { text, kind: "busy" | "ok" | "info" | "error" }
+let trackingSectionsBuilt = false;
+let trackingLoadError = "";
+const trackingFlashTimers = {};
+
+function trackingEsc(v) {
+  return String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function trackingCompany(key) {
+  return TRACKING_COMPANIES.find((c) => c.key === key) || { key, label: key || "—", abbr: "?", color: "var(--border-strong)" };
+}
+function trackingStatusLabel(key) {
+  return TRACKING_STATUSES.find((s) => s.key === key)?.label || key || "";
+}
+
+// "YYYY-MM-DDTHH:mm" (stored wall-clock string) -> "Oct 3, 2026, 2:15 PM".
+function trackingFormatDateTime(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v || "");
+  if (!m) return "";
+  const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function trackingNowInputValue() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// ---- Fuzzy search ---------------------------------------------------------
+// Every whitespace-separated token in the query must match at least one of the
+// record's searchable fields, as (best first): a word starting with the token,
+// the token anywhere inside the field (so a piece from the middle/end of a
+// tracking number works - tracking numbers are compared with punctuation and
+// spaces stripped), or a near-miss typo of a word (Damerau-Levenshtein, 1 edit
+// for short tokens / 2 for long ones, tokens of 4+ letters only; long digit
+// strings also tolerate 1 wrong digit). Matches re-rank by total score.
+function trackingNorm(s) {
+  return String(s ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+}
+function trackingEditDistance(a, b) {
+  const al = a.length;
+  const bl = b.length;
+  if (!al) return bl;
+  if (!bl) return al;
+  const d = [];
+  for (let i = 0; i <= al; i++) {
+    d[i] = new Array(bl + 1);
+    d[i][0] = i;
+  }
+  for (let j = 0; j <= bl; j++) d[0][j] = j;
+  for (let i = 1; i <= al; i++) {
+    for (let j = 1; j <= bl; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[al][bl];
+}
+function trackingFieldIndex(value, isNumber) {
+  const text = trackingNorm(value);
+  const compact = text.replace(/[^a-z0-9]/g, "");
+  return { text, compact, isNumber, words: isNumber ? (compact ? [compact] : []) : text.split(/[^a-z0-9]+/).filter(Boolean) };
+}
+// A record can carry several Tracking # (`trackingNumbers`); older records only
+// have the single `trackingNumber` string.
+const TRACKING_MAX_NUMBERS = 20;
+function trackingNumbersOf(item) {
+  const list = Array.isArray(item?.trackingNumbers) && item.trackingNumbers.length ? item.trackingNumbers : [item?.trackingNumber];
+  return list.map((n) => String(n ?? "").trim()).filter(Boolean);
+}
+// "1Z999… (+2 more)" for flash messages, the delete prompt and aria labels.
+function trackingNumberSummary(item) {
+  const nums = trackingNumbersOf(item);
+  return nums.length > 1 ? `${nums[0]} (+${nums.length - 1} more)` : nums[0] || "";
+}
+const trackingIndexCache = new WeakMap();
+function trackingSearchIndex(item) {
+  let idx = trackingIndexCache.get(item);
+  if (!idx) {
+    idx = [
+      trackingFieldIndex(trackingCompany(item.company).label, false),
+      trackingFieldIndex(item.name, false),
+      trackingFieldIndex(item.receivedLocation, false),
+      trackingFieldIndex(item.forLocation, false),
+      ...trackingNumbersOf(item).map((n) => trackingFieldIndex(n, true)),
+    ];
+    trackingIndexCache.set(item, idx);
+  }
+  return idx;
+}
+function trackingTokenScore(token, f) {
+  if (!f.text) return 0;
+  const compactTok = token.replace(/[^a-z0-9]/g, "");
+  if (f.words.some((w) => w.startsWith(token))) return 4;
+  if (f.text.includes(token) || (compactTok && f.compact.includes(compactTok))) return 3;
+  if (f.isNumber) {
+    if (compactTok.length >= 8) {
+      for (let i = 0; i + compactTok.length <= f.compact.length; i++) {
+        if (trackingEditDistance(compactTok, f.compact.slice(i, i + compactTok.length)) <= 1) return 1;
+      }
+    }
+    return 0;
+  }
+  if (token.length >= 4) {
+    const max = token.length <= 5 ? 1 : 2;
+    for (const w of f.words) {
+      if (trackingEditDistance(token, w.slice(0, token.length)) <= max || trackingEditDistance(token, w) <= max) return 1;
+    }
+  }
+  return 0;
+}
+// Returns 0 when any token has no match anywhere in the record.
+function trackingMatchScore(item, tokens, includeCompany) {
+  const idx = trackingSearchIndex(item);
+  let total = 0;
+  for (const token of tokens) {
+    let best = 0;
+    for (let i = includeCompany ? 0 : 1; i < idx.length; i++) {
+      const s = trackingTokenScore(token, idx[i]);
+      if (s > best) best = s;
+      if (best === 4) break;
+    }
+    if (!best) return 0;
+    total += best;
+  }
+  return total;
+}
+
+// Sortable columns -> the plain-text value each record sorts by.
+const TRACKING_SORT_VALUES = {
+  company: (i) => trackingCompany(i.company).label,
+  trackingNumber: (i) => trackingNumbersOf(i)[0] || "",
+  name: (i) => i.name || "",
+  receivedLocation: (i) => i.receivedLocation || "",
+  forLocation: (i) => i.forLocation || "",
+  status: (i) => trackingStatusLabel(i.status) || "",
+  dateTime: (i) => i.dateTime || "", // YYYY-MM-DDTHH:mm sorts correctly as text
+};
+// Natural, case-insensitive order; blank values always sink to the bottom.
+function trackingSortItems(items, sort) {
+  const val = TRACKING_SORT_VALUES[sort.col];
+  if (!val) return items;
+  return items
+    .map((item, order) => ({ item, order, v: String(val(item)).trim() }))
+    .sort((a, b) => {
+      if (!a.v !== !b.v) return a.v ? -1 : 1;
+      return sort.dir * a.v.localeCompare(b.v, undefined, { numeric: true, sensitivity: "base" }) || a.order - b.order;
+    })
+    .map((x) => x.item);
+}
+function trackingSortHeaderHtml(st, col, label) {
+  const active = st.sort && st.sort.col === col;
+  const ind = active ? (st.sort.dir === 1 ? "▲" : "▼") : "↕";
+  return `<th aria-sort="${active ? (st.sort.dir === 1 ? "ascending" : "descending") : "none"}"><button type="button" class="trk-sort-btn${active ? " is-active" : ""}" data-trk-sort="${col}" title="Sort by ${trackingEsc(label)}">${trackingEsc(label)}<span class="trk-sort-ind" aria-hidden="true">${ind}</span></button></th>`;
+}
+
+function trackingRecordsForSection(key) {
+  const st = trackingSectionState[key];
+  const base = key === "all" ? allTrackingItems : allTrackingItems.filter((i) => i.company === key);
+  const tokens = trackingNorm(st.search).split(/\s+/).filter(Boolean);
+  if (!tokens.length) return st.sort ? trackingSortItems(base, st.sort) : base;
+  const scored = [];
+  base.forEach((item, order) => {
+    const score = trackingMatchScore(item, tokens, key === "all");
+    if (score) scored.push({ item, score, order });
+  });
+  scored.sort((a, b) => b.score - a.score || a.order - b.order);
+  const ranked = scored.map((x) => x.item);
+  return st.sort ? trackingSortItems(ranked, st.sort) : ranked; // an explicit sort overrides relevance ranking
+}
+
+// ---- Listener -------------------------------------------------------------
+function subscribeToTrackingItems() {
+  if (unsubscribeRoadmapItems) {
+    unsubscribeRoadmapItems();
+    unsubscribeRoadmapItems = null;
+  }
+  if (unsubscribeAccessList) {
+    unsubscribeAccessList();
+    unsubscribeAccessList = null;
+  }
+  if (unsubscribeStandupSaves) {
+    unsubscribeStandupSaves();
+    unsubscribeStandupSaves = null;
+  }
+  if (unsubscribeDailyTodoSaves) {
+    unsubscribeDailyTodoSaves();
+    unsubscribeDailyTodoSaves = null;
+  }
+  if (unsubscribeIssueItems) {
+    unsubscribeIssueItems();
+    unsubscribeIssueItems = null;
+  }
+  if (unsubscribeTrackingItems) {
+    unsubscribeTrackingItems();
+    unsubscribeTrackingItems = null;
+  }
+  trackingLoadError = "";
+  const q = query(collection(db, "trackingItems"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT));
+  unsubscribeTrackingItems = onSnapshot(
+    q,
+    (snapshot) => {
+      trackingLoadError = "";
+      // "received" was retired (2026-10-23): legacy records read as Delivered.
+      allTrackingItems = snapshot.docs.map((doc) => {
+        const d = { id: doc.id, ...doc.data() };
+        if (d.status === "received") d.status = "delivered";
+        return d;
+      });
+      // Drop selection/edit state for records that no longer exist (deleted
+      // here or from another browser).
+      const live = new Set(allTrackingItems.map((i) => i.id));
+      [...selectedTrackingIds].forEach((id) => live.has(id) || selectedTrackingIds.delete(id));
+      Object.keys(trackingDrafts).forEach((id) => {
+        if (!live.has(id)) {
+          delete trackingDrafts[id];
+          delete trackingEditSection[id];
+        }
+      });
+      if (currentApp === TRACKING_APP_KEY) renderTrackingView();
+    },
+    (err) => {
+      console.error("Tracking listener failed:", err);
+      trackingLoadError = "Couldn't load tracking records" + (err && err.code === "permission-denied" ? " — you don't have access to Tracking." : ".");
+      if (currentApp === TRACKING_APP_KEY) renderTrackingView();
+    },
+  );
+}
+
+// ---- Rendering ------------------------------------------------------------
+function buildTrackingSections() {
+  const host = document.getElementById("trackingSections");
+  if (!host) return;
+  host.innerHTML = TRACKING_SECTIONS.map((c) => {
+    const st = trackingSectionState[c.key];
+    const noun = c.key === "all" ? "ALL" : c.label;
+    return `<section class="trk-section${st.open ? "" : " is-collapsed"}" data-trk-section="${c.key}" style="--co:${c.color}">
+      <button type="button" class="trk-section-head" data-trk-toggle aria-expanded="${st.open}">
+        <span class="trk-badge" aria-hidden="true">${c.abbr}</span>
+        <span class="trk-section-title">${trackingEsc(c.label)} — <span class="trk-section-count" data-trk-count>0 Entries</span></span>
+        <span class="trk-chevron" aria-hidden="true">▼</span>
+      </button>
+      <div class="trk-section-body">
+        <div class="trk-toolbar">
+          <input type="search" class="trk-search" data-trk-search placeholder="Search ${trackingEsc(noun)} Tracking..." aria-label="Search ${trackingEsc(noun)} Tracking" autocomplete="off" />
+          <button type="button" class="secondary" data-trk-new>+ New</button>
+          <button type="button" class="secondary" data-trk-export>Export</button>
+          <span class="trk-sel-info" data-trk-selinfo></span>
+          <button type="button" class="secondary" data-trk-clear style="display:none; font-size:12px; padding:5px 10px;">Deselect all</button>
+          <div class="trk-msg" data-trk-msg role="alert"></div>
+        </div>
+        <div class="trk-table-wrap" data-trk-table></div>
+        <div class="trk-pager" data-trk-pager></div>
+      </div>
+    </section>`;
+  }).join("");
+  const fillSelect = (id, options) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = options.map((o) => `<option value="${o.key}">${trackingEsc(o.label)}</option>`).join("");
+  };
+  fillSelect("trackingNewCompany", TRACKING_COMPANIES);
+  fillSelect("trackingNewStatus", TRACKING_STATUSES);
+  const statusSel = document.getElementById("trackingNewStatus");
+  if (statusSel) statusSel.value = "pending";
+  trackingSectionsBuilt = true;
+}
+
+function trackingSectionEl(key) {
+  return document.querySelector(`#trackingSections [data-trk-section="${key}"]`);
+}
+
+// "10/07/2026 4:15 PM" from an ISO instant (an email's received time), local zone.
+function trackingFormatUpdateTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+}
+function trackingUpdatesNewestFirst(item) {
+  const ups = Array.isArray(item.updates) ? item.updates : [];
+  return [...ups].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+// Plain-text outcome of a Refresh call, per the spec's wording.
+function trackingRefreshMessage(res) {
+  const toLabel = { in_transit: "In Transit", delivered: "Delivered", issue: "Issue" }[res.newStatus];
+  if (toLabel) {
+    const why = { delivered: "Delivered", delivery_attempted: "Delivery attempted", delayed: "Delayed / rescheduled", exception: "Exception", lost: "Lost in transit", returned: "Returned", cancelled: "Cancelled" }[res.newestUpdateStatus];
+    return { text: `${why ? why + " — " : ""}Status moved to ${toLabel}.`, kind: "ok" };
+  }
+  if (res.added > 0) return { text: `Updated — ${res.added} new update${res.added === 1 ? "" : "s"} found.`, kind: "ok" };
+  if (res.matched > 0) return { text: "Up to date — No new email updates found.", kind: "info" };
+  return { text: "No matching email updates found.", kind: "info" };
+}
+
+// Collapsible Notes / Updates strip right under a record's row. Collapsed it is
+// one slim line ("Updates (4) · Last Update: Delivered — 10/07/2026"); expanded
+// it lists every recorded update, newest first.
+function trackingHistoryRowHtml(item, cols, selected) {
+  const ups = trackingUpdatesNewestFirst(item);
+  const open = trackingHistOpen.has(item.id);
+  const label = (s) => TRACKING_UPDATE_STATUS_LABELS[s] || s || "";
+  const last = ups[0];
+  const summary = ups.length
+    ? `Updates (${ups.length}) · Last Update: ${label(last.status)} — ${trackingFormatUpdateTime(last.at).split(" ")[0]}`
+    : "Updates (0)";
+  const m = trackingRefreshMsg[item.id];
+  const msg = m ? `<span class="trk-hist-msg" data-kind="${m.kind}">${trackingEsc(m.text)}</span>` : "";
+  let detail = "";
+  if (open) {
+    detail = ups.length
+      ? `<table class="trk-hist-table"><thead><tr><th>Date / Time</th><th>Status</th><th>Note</th></tr></thead><tbody>${ups
+          .map((u) => {
+            const link = typeof u.webLink === "string" && /^https:\/\//i.test(u.webLink) ? ` <a href="${trackingEsc(u.webLink)}" target="_blank" rel="noopener noreferrer" title="Open source email">↗</a>` : "";
+            return `<tr><td class="trk-hist-when">${trackingEsc(trackingFormatUpdateTime(u.at))}</td><td><span class="trk-hist-pill trk-hs-${trackingEsc(u.status)}">${trackingEsc(label(u.status))}</span></td><td>${trackingEsc(u.note || "")}${link}</td></tr>`;
+          })
+          .join("")}</tbody></table>`
+      : '<div class="trk-hist-empty">No updates yet — click Refresh to check email.</div>';
+  }
+  return `<tr class="trk-hist-row${selected ? " is-selected" : ""}" data-trk-id="${trackingEsc(item.id)}">
+    <td colspan="${cols}"><div class="trk-hist${open ? " is-open" : ""}">
+      <div class="trk-hist-bar"><button type="button" class="trk-hist-toggle" data-trk-hist-toggle aria-expanded="${open}" title="Show / hide updates"><span class="trk-hist-chev" aria-hidden="true">▶</span> ${trackingEsc(summary)}</button>${msg}</div>
+      ${trackingAttachmentsStripHtml(item)}
+      ${detail}
+    </div></td>
+  </tr>`;
+}
+
+// Repeatable Tracking # inputs, shared by the inline edit row and the New
+// Tracking form. Handlers key off data-trk-num / -num-rm / -num-add.
+function trackingNumberInputsHtml(nums) {
+  const list = Array.isArray(nums) && nums.length ? nums : [""];
+  const rows = list
+    .map(
+      (n, i) => `<div class="trk-numrow"><input type="text" data-trk-num="${i}" value="${trackingEsc(n)}" maxlength="120" aria-label="Tracking # ${i + 1}" autocomplete="off" />${
+        list.length > 1 ? `<button type="button" class="secondary trk-num-rm" data-trk-num-rm="${i}" aria-label="Remove Tracking # ${i + 1}" title="Remove">✕</button>` : ""
+      }</div>`,
+    )
+    .join("");
+  const add = list.length < TRACKING_MAX_NUMBERS ? '<button type="button" class="secondary trk-num-add" data-trk-num-add>+ Add Tracking #</button>' : "";
+  return `<div class="trk-numlist">${rows}${add}</div>`;
+}
+
+function trackingRowHtml(item, sectionKey) {
+  return trackingMainRowHtml(item, sectionKey) + trackingHistoryRowHtml(item, sectionKey === "all" ? 9 : 8, selectedTrackingIds.has(item.id));
+}
+
+function trackingMainRowHtml(item, sectionKey) {
+  const showCompany = sectionKey === "all";
+  const co = trackingCompany(item.company);
+  const selected = selectedTrackingIds.has(item.id);
+  const editingHere = trackingDrafts[item.id] && trackingEditSection[item.id] === sectionKey;
+  const editingElsewhere = trackingDrafts[item.id] && !editingHere;
+  const label = trackingEsc(`${co.label} ${trackingNumberSummary(item)}`);
+  const check = `<td class="trk-col-check"><input type="checkbox" data-trk-select aria-label="Select ${label}"${selected ? " checked" : ""} /></td>`;
+  const dash = '<span class="trk-muted">—</span>';
+
+  if (editingHere) {
+    const d = trackingDrafts[item.id];
+    const saving = savingTrackingIds.has(item.id);
+    const field = (name, extra = "") => `data-trk-field="${name}" value="${trackingEsc(d[name] || "")}" ${extra}`;
+    const companyCell = showCompany
+      ? `<td><select data-trk-field="company" aria-label="Company">${TRACKING_COMPANIES.map((c) => `<option value="${c.key}"${d.company === c.key ? " selected" : ""}>${trackingEsc(c.label)}</option>`).join("")}</select></td>`
+      : "";
+    return `<tr data-trk-id="${trackingEsc(item.id)}" class="is-editing${selected ? " is-selected" : ""}">
+      ${check}${companyCell}
+      <td>${trackingNumberInputsHtml(d.trackingNumbers)}</td>
+      <td><input type="text" ${field("name", 'maxlength="120" aria-label="Name"')} /></td>
+      <td><input type="text" class="trk-loc" list="trackingLocationList" ${field("receivedLocation", 'maxlength="200" aria-label="Received Location" autocomplete="off"')} /></td>
+      <td><input type="text" class="trk-loc" list="trackingLocationList" ${field("forLocation", 'maxlength="200" aria-label="For Location" autocomplete="off"')} /></td>
+      <td><select data-trk-field="status" aria-label="Status">${TRACKING_STATUSES.map((s) => `<option value="${s.key}"${d.status === s.key ? " selected" : ""}>${trackingEsc(s.label)}</option>`).join("")}</select></td>
+      <td><input type="datetime-local" ${field("dateTime", 'aria-label="Date / Time"')} /></td>
+      <td class="trk-actions">
+        <button type="button" data-trk-save${saving ? " disabled" : ""}>${saving ? "Saving…" : "Save"}</button>
+        <button type="button" class="secondary" data-trk-cancel${saving ? " disabled" : ""}>Cancel</button>
+        <button type="button" class="secondary" data-trk-delete${saving ? " disabled" : ""} style="color:var(--danger-light);">Delete</button>
+      </td>
+    </tr>`;
+  }
+
+  const actions = !canEdit()
+    ? ""
+    : editingElsewhere
+      ? '<span class="trk-muted">Editing…</span>'
+      : `<button type="button" class="secondary" data-trk-edit>Edit</button>${
+          refreshingTrackingIds.has(item.id)
+            ? '<button type="button" class="secondary" data-trk-refresh disabled>Refreshing…</button>'
+            : '<button type="button" class="secondary" data-trk-refresh title="Check email for new updates">Refresh</button>'
+        }<button type="button" class="secondary" data-trk-delete style="color:var(--danger-light);">Delete</button>`;
+  return `<tr data-trk-id="${trackingEsc(item.id)}"${selected ? ' class="is-selected"' : ""}>
+    ${check}
+    ${showCompany ? `<td><span class="trk-co-chip" style="--co:${co.color}"><i></i>${trackingEsc(co.label)}</span></td>` : ""}
+    <td class="trk-num">${trackingNumbersOf(item).map((n) => `<div>${trackingEsc(n)}</div>`).join("") || dash}</td>
+    <td>${trackingEsc(item.name) || dash}</td>
+    <td>${trackingEsc(item.receivedLocation) || dash}</td>
+    <td>${trackingEsc(item.forLocation) || dash}</td>
+    <td><span class="trk-status trk-st-${trackingEsc(item.status)}">${trackingEsc(trackingStatusLabel(item.status))}</span></td>
+    <td class="trk-muted">${trackingEsc(trackingFormatDateTime(item.dateTime)) || dash}</td>
+    <td class="trk-actions">${actions}</td>
+  </tr>`;
+}
+
+function renderTrackingSection(key) {
+  const el = trackingSectionEl(key);
+  if (!el) return;
+  const st = trackingSectionState[key];
+  const total = key === "all" ? allTrackingItems.length : allTrackingItems.filter((i) => i.company === key).length;
+  const items = trackingRecordsForSection(key);
+  const pages = Math.max(1, Math.ceil(items.length / TRACKING_PAGE_SIZE));
+  st.page = Math.min(Math.max(1, st.page), pages);
+  const start = (st.page - 1) * TRACKING_PAGE_SIZE;
+  const pageItems = items.slice(start, start + TRACKING_PAGE_SIZE);
+
+  const searching = !!st.search.trim();
+  const countEl = el.querySelector("[data-trk-count]");
+  if (countEl) countEl.textContent = `${total} ${total === 1 ? "Entry" : "Entries"}` + (searching ? ` · ${items.length} match${items.length === 1 ? "" : "es"}` : "");
+  el.classList.toggle("is-collapsed", !st.open);
+  el.querySelector("[data-trk-toggle]")?.setAttribute("aria-expanded", String(st.open));
+
+  // Selection summary + buttons (shown even while the table is skipped).
+  const selCount = selectedTrackingIds.size;
+  const infoEl = el.querySelector("[data-trk-selinfo]");
+  if (infoEl) infoEl.textContent = selCount ? `${selCount} selected${key === "all" ? "" : " (across all companies)"}` : "";
+  const clearBtn = el.querySelector("[data-trk-clear]");
+  if (clearBtn) clearBtn.style.display = selCount ? "" : "none";
+  const newBtn = el.querySelector("[data-trk-new]");
+  if (newBtn) newBtn.style.display = canEdit() ? "" : "none";
+
+  if (!st.open) return;
+
+  const tableEl = el.querySelector("[data-trk-table]");
+  const pagerEl = el.querySelector("[data-trk-pager]");
+  // Keep the caret where it was if a snapshot arrives while a row is mid-edit.
+  const active = document.activeElement;
+  let restore = null;
+  if (active && tableEl.contains(active) && (active.dataset?.trkField || active.dataset?.trkNum != null)) {
+    restore = {
+      id: active.closest("[data-trk-id]")?.dataset.trkId,
+      sel: active.dataset.trkField ? `[data-trk-field="${active.dataset.trkField}"]` : `[data-trk-num="${active.dataset.trkNum}"]`,
+      start: active.selectionStart,
+      end: active.selectionEnd,
+    };
+  }
+
+  const showCompany = key === "all";
+  const cols = showCompany ? 9 : 8;
+  let body;
+  if (trackingLoadError) {
+    body = `<tr><td colspan="${cols}" class="trk-empty">${trackingEsc(trackingLoadError)}</td></tr>`;
+  } else if (!pageItems.length) {
+    const msg = searching
+      ? "No tracking records match your search."
+      : key === "all"
+        ? "No tracking records yet — use “+ New Tracking” to add the first one."
+        : `No ${trackingEsc(trackingCompany(key).label)} records yet.`;
+    body = `<tr><td colspan="${cols}" class="trk-empty">${msg}</td></tr>`;
+  } else {
+    body = pageItems.map((item) => trackingRowHtml(item, key)).join("");
+  }
+  const allPageSelected = pageItems.length > 0 && pageItems.every((i) => selectedTrackingIds.has(i.id));
+  const somePageSelected = pageItems.some((i) => selectedTrackingIds.has(i.id));
+  tableEl.innerHTML = `<table class="trk-table">
+    <thead><tr>
+      <th class="trk-col-check"><input type="checkbox" data-trk-selectall aria-label="Select all shown"${allPageSelected ? " checked" : ""}${pageItems.length ? "" : " disabled"} /></th>
+      ${showCompany ? trackingSortHeaderHtml(st, "company", "Company") : ""}
+      ${trackingSortHeaderHtml(st, "trackingNumber", "Tracking #")}${trackingSortHeaderHtml(st, "name", "Name")}${trackingSortHeaderHtml(st, "receivedLocation", "Received Location")}${trackingSortHeaderHtml(st, "forLocation", "For Location")}${trackingSortHeaderHtml(st, "status", "Status")}${trackingSortHeaderHtml(st, "dateTime", "Date / Time")}<th style="text-align:right;">Actions</th>
+    </tr></thead>
+    <tbody>${body}</tbody>
+  </table>`;
+  const selAll = tableEl.querySelector("[data-trk-selectall]");
+  if (selAll) selAll.indeterminate = somePageSelected && !allPageSelected;
+
+  if (restore && restore.id) {
+    const row = [...tableEl.querySelectorAll("[data-trk-id]")].find((r) => r.dataset.trkId === restore.id);
+    const input = row?.querySelector(restore.sel);
+    if (input) {
+      input.focus();
+      try {
+        if (restore.start != null) input.setSelectionRange(restore.start, restore.end);
+      } catch (e) {
+        /* select/datetime inputs have no selection range */
+      }
+    }
+  }
+
+  const from = items.length ? start + 1 : 0;
+  const to = start + pageItems.length;
+  pagerEl.innerHTML = `<span>${items.length ? `Showing ${from}–${to} of ${items.length}` : "Showing 0 of 0"}</span>
+    <span class="trk-pager-btns">
+      <button type="button" class="secondary" data-trk-prev${st.page <= 1 ? " disabled" : ""}>‹ Previous</button>
+      <span>Page ${st.page} of ${pages}</span>
+      <button type="button" class="secondary" data-trk-next${st.page >= pages ? " disabled" : ""}>Next ›</button>
+    </span>`;
+}
+
+function renderTrackingSummary() {
+  const el = document.getElementById("trackingSummary");
+  if (!el) return;
+  const counts = {};
+  allTrackingItems.forEach((i) => (counts[i.status] = (counts[i.status] || 0) + 1));
+  const colorVar = { pending: "--trk-pending", in_transit: "--trk-transit", delivered: "--trk-delivered", issue: "--trk-issue", complete: "--trk-complete" };
+  const tile = (num, label, color) =>
+    `<div class="trk-tile" style="--tile-c:${color}"><div class="trk-tile-num">${num}</div><div class="trk-tile-label">${trackingEsc(label)}</div></div>`;
+  el.innerHTML =
+    tile(allTrackingItems.length, "Total", "var(--green)") +
+    TRACKING_STATUSES.map((s) => tile(counts[s.key] || 0, s.label, `var(${colorVar[s.key]})`)).join("");
+}
+
+function renderTrackingView() {
+  if (!trackingViewEl) return;
+  if (!trackingSectionsBuilt) buildTrackingSections();
+  const newBtn = document.getElementById("trackingNewBtn");
+  if (newBtn) newBtn.style.display = canEdit() ? "" : "none";
+  if (!canEdit()) closeTrackingCreate();
+  renderTrackingSummary();
+  TRACKING_SECTIONS.forEach((c) => renderTrackingSection(c.key));
+  syncTrackingViewer();
+}
+
+function trackingFlash(sectionKey, text, ok = false) {
+  const msg = trackingSectionEl(sectionKey)?.querySelector("[data-trk-msg]");
+  if (!msg) return;
+  msg.textContent = text;
+  if (ok) msg.setAttribute("data-ok", "");
+  else msg.removeAttribute("data-ok");
+  clearTimeout(trackingFlashTimers[sectionKey]);
+  if (text) trackingFlashTimers[sectionKey] = setTimeout(() => (msg.textContent = ""), 6000);
+}
+
+// ---- Create ---------------------------------------------------------------
+let trackingNewNumbers = [""];
+function renderTrackingNewNumbers(focusIdx) {
+  const host = document.getElementById("trackingNewNumbers");
+  if (!host) return;
+  host.innerHTML = trackingNumberInputsHtml(trackingNewNumbers);
+  if (focusIdx != null) host.querySelector(`[data-trk-num="${focusIdx}"]`)?.focus();
+}
+function openTrackingCreate(companyKey) {
+  const panel = document.getElementById("trackingCreatePanel");
+  if (!panel || !canEdit()) return;
+  if (!trackingSectionsBuilt) buildTrackingSections();
+  if (panel.hidden) renderTrackingNewNumbers();
+  panel.hidden = false;
+  if (companyKey) document.getElementById("trackingNewCompany").value = companyKey;
+  const dt = document.getElementById("trackingNewDateTime");
+  if (dt && !dt.value) dt.value = trackingNowInputValue();
+  document.getElementById("trackingNewError").textContent = "";
+  panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  document.querySelector("#trackingNewNumbers [data-trk-num]")?.focus();
+}
+function closeTrackingCreate() {
+  const panel = document.getElementById("trackingCreatePanel");
+  if (panel) panel.hidden = true;
+}
+
+// ============================================================================
+// Keycard Request tab (2026-10-22) - request log. Records live in keycardRequests
+// (read via the listener below); every write goes through a callable.
+// ============================================================================
+const KEYCARD_REQUEST_TYPES = [
+  { key: "new", label: "New" },
+  { key: "replacement", label: "Replacement" },
+  { key: "activate", label: "Activate" },
+  { key: "deactivate", label: "De-activate" },
+  { key: "troubleshoot", label: "Troubleshoot" },
+];
+const addKeycardRequestFn = httpsCallable(functions, "addKeycardRequest");
+const setKeycardRequestStatusFn = httpsCallable(functions, "setKeycardRequestStatus");
+const deleteKeycardRequestFn = httpsCallable(functions, "deleteKeycardRequest");
+let keycardRequestSearch = "";
+let keycardRequestLoadError = "";
+let keycardRequestFlashTimer = null;
+const busyKeycardRequestIds = new Set();
+
+function keycardRequestTypeLabel(key) {
+  return KEYCARD_REQUEST_TYPES.find((t) => t.key === key)?.label || key || "—";
+}
+
+function subscribeToKeycardRequests() {
+  if (unsubscribeKeycardRequests) {
+    unsubscribeKeycardRequests();
+    unsubscribeKeycardRequests = null;
+  }
+  keycardRequestLoadError = "";
+  const q = query(collection(db, "keycardRequests"), orderBy("createdAt", "desc"), limit(FETCH_LIMIT));
+  unsubscribeKeycardRequests = onSnapshot(
+    q,
+    (snapshot) => {
+      keycardRequestLoadError = "";
+      allKeycardRequests = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      if (currentApp === KEYCARD_REQUEST_APP_KEY) renderKeycardRequestView();
+    },
+    (err) => {
+      console.error("Keycard Request listener failed:", err);
+      keycardRequestLoadError = "Couldn't load keycard requests" + (err && err.code === "permission-denied" ? " — you don't have access to Keycard Request." : ".");
+      if (currentApp === KEYCARD_REQUEST_APP_KEY) renderKeycardRequestView();
+    },
+  );
+}
+
+function keycardRequestFlash(text, ok = false) {
+  const msg = document.getElementById("kcrListMsg");
+  if (!msg) return;
+  msg.textContent = text;
+  if (ok) msg.setAttribute("data-ok", "");
+  else msg.removeAttribute("data-ok");
+  clearTimeout(keycardRequestFlashTimer);
+  if (text) keycardRequestFlashTimer = setTimeout(() => (msg.textContent = ""), 6000);
+}
+
+function keycardRequestFormatDate(ts) {
+  const d = ts && typeof ts.toDate === "function" ? ts.toDate() : null;
+  return d ? d.toLocaleString([], { year: "numeric", month: "2-digit", day: "2-digit", hour: "numeric", minute: "2-digit" }) : "—";
+}
+
+function renderKeycardRequestView() {
+  const body = document.getElementById("kcrBody");
+  if (!body) return;
+  const editable = canEdit();
+  const form = document.getElementById("keycardRequestForm");
+  if (form) form.style.display = editable ? "" : "none";
+  const terms = keycardRequestSearch.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = allKeycardRequests.filter((r) => {
+    if (!terms.length) return true;
+    const hay = [r.name, r.email, r.employeeId, keycardRequestTypeLabel(r.requestType), r.status].join(" ").toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  });
+  const countEl = document.getElementById("kcrCount");
+  if (countEl) {
+    countEl.textContent = terms.length ? `${rows.length} of ${allKeycardRequests.length} requests` : `${allKeycardRequests.length} request${allKeycardRequests.length === 1 ? "" : "s"}`;
+  }
+  if (keycardRequestLoadError) {
+    body.innerHTML = `<tr><td colspan="7" class="kcr-empty">${trackingEsc(keycardRequestLoadError)}</td></tr>`;
+    return;
+  }
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="7" class="kcr-empty">${terms.length ? "No requests match your search." : "No keycard requests yet."}</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows
+    .map((r) => {
+      const busy = busyKeycardRequestIds.has(r.id);
+      const complete = r.status === "complete";
+      const actions = editable
+        ? `<button type="button" class="secondary" data-kcr-toggle="${trackingEsc(r.id)}"${busy ? " disabled" : ""}>${complete ? "Mark Pending" : "Mark Complete"}</button>` +
+          `<button type="button" class="secondary" data-kcr-delete="${trackingEsc(r.id)}"${busy ? " disabled" : ""}>Delete</button>`
+        : "";
+      return (
+        `<tr>` +
+        `<td>${trackingEsc(r.name)}</td>` +
+        `<td>${trackingEsc(r.email)}</td>` +
+        `<td>${trackingEsc(r.employeeId)}</td>` +
+        `<td>${trackingEsc(keycardRequestTypeLabel(r.requestType))}</td>` +
+        `<td><span class="kcr-pill ${complete ? "is-complete" : "is-pending"}">${complete ? "Complete" : "Pending"}</span></td>` +
+        `<td>${trackingEsc(keycardRequestFormatDate(r.createdAt))}</td>` +
+        `<td class="kcr-actions-col">${actions}</td>` +
+        `</tr>`
+      );
+    })
+    .join("");
+}
+
+async function submitKeycardRequest() {
+  const val = (id) => document.getElementById(id).value.trim();
+  const msg = document.getElementById("kcrFormMsg");
+  const btn = document.getElementById("kcrSubmitBtn");
+  const payload = { name: val("kcrName"), email: val("kcrEmail"), employeeId: val("kcrEmployeeId"), requestType: val("kcrType") };
+  const fail = (text) => {
+    msg.removeAttribute("data-ok");
+    msg.textContent = text;
+  };
+  if (!payload.name) return fail("Name is required.");
+  if (!payload.email) return fail("Email is required.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) return fail("Enter a valid email address.");
+  if (!payload.employeeId) return fail("Employee ID is required.");
+  msg.textContent = "";
+  btn.disabled = true;
+  try {
+    await addKeycardRequestFn(payload);
+    ["kcrName", "kcrEmail", "kcrEmployeeId"].forEach((id) => (document.getElementById(id).value = ""));
+    document.getElementById("kcrType").value = "new";
+    msg.setAttribute("data-ok", "");
+    msg.textContent = "Request submitted.";
+    setTimeout(() => {
+      if (msg.textContent === "Request submitted.") msg.textContent = "";
+    }, 6000);
+  } catch (err) {
+    console.error(err);
+    fail(err?.message || "Could not submit the request.");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.getElementById("keycardRequestForm")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitKeycardRequest();
+});
+document.getElementById("kcrSearch")?.addEventListener("input", (e) => {
+  keycardRequestSearch = e.target.value;
+  renderKeycardRequestView();
+});
+document.getElementById("kcrBody")?.addEventListener("click", async (e) => {
+  const toggleBtn = e.target.closest("[data-kcr-toggle]");
+  const deleteBtn = e.target.closest("[data-kcr-delete]");
+  const id = toggleBtn?.dataset.kcrToggle || deleteBtn?.dataset.kcrDelete;
+  if (!id || busyKeycardRequestIds.has(id)) return;
+  const item = allKeycardRequests.find((r) => r.id === id);
+  if (!item) return;
+  if (deleteBtn && !confirm(`Delete the keycard request for ${item.name} (${item.email})?`)) return;
+  busyKeycardRequestIds.add(id);
+  renderKeycardRequestView();
+  try {
+    if (toggleBtn) {
+      await setKeycardRequestStatusFn({ requestId: id, status: item.status === "complete" ? "pending" : "complete" });
+    } else {
+      await deleteKeycardRequestFn({ requestId: id });
+      keycardRequestFlash("Request deleted.", true);
+    }
+  } catch (err) {
+    console.error(err);
+    keycardRequestFlash(err?.message || "Could not update the request.");
+  } finally {
+    busyKeycardRequestIds.delete(id);
+    renderKeycardRequestView();
+  }
+});
+
+async function submitTrackingCreate() {
+  const val = (id) => document.getElementById(id).value.trim();
+  const errEl = document.getElementById("trackingNewError");
+  const saveBtn = document.getElementById("trackingNewSaveBtn");
+  const payload = {
+    company: val("trackingNewCompany"),
+    trackingNumbers: trackingNewNumbers.map((n) => n.trim()).filter(Boolean),
+    name: val("trackingNewName"),
+    receivedLocation: val("trackingNewReceived"),
+    forLocation: val("trackingNewFor"),
+    status: val("trackingNewStatus"),
+    dateTime: val("trackingNewDateTime"),
+  };
+  if (!payload.trackingNumbers.length) {
+    errEl.textContent = "Tracking # is required.";
+    return;
+  }
+  if (!payload.name) {
+    errEl.textContent = "Name is required.";
+    return;
+  }
+  errEl.textContent = "";
+  saveBtn.disabled = true;
+  try {
+    const created = await addTrackingItemFn(payload);
+    // Files upload one at a time once the record has an id (Storage paths are scoped by it). A failed file
+    // doesn't undo the record - it's reported, and can be added from the record's Attachments row.
+    const staged = trackingNewFiles.slice();
+    const attachFailures = [];
+    let attached = 0;
+    for (let i = 0; i < staged.length && created?.data?.id; i++) {
+      saveBtn.textContent = `Uploading ${i + 1} of ${staged.length}…`;
+      try {
+        await uploadTrackingAttachment(created.data.id, staged[i], null);
+        attached++;
+      } catch (err) {
+        console.error(err);
+        attachFailures.push(`"${staged[i].name}" (${trackingErrText(err, "upload failed")})`);
+      }
+    }
+    trackingNewFiles = [];
+    renderTrackingNewFiles();
+    ["trackingNewName", "trackingNewReceived", "trackingNewFor"].forEach((id) => (document.getElementById(id).value = ""));
+    trackingNewNumbers = [""];
+    renderTrackingNewNumbers();
+    document.getElementById("trackingNewDateTime").value = "";
+    document.getElementById("trackingNewStatus").value = "pending";
+    closeTrackingCreate();
+    // Make the new record visible: open its carrier's section and clear any
+    // search that would hide it. (ALL is already open by default.)
+    const st = trackingSectionState[payload.company];
+    st.open = true;
+    st.search = "";
+    st.page = 1;
+    const sectionEl = trackingSectionEl(payload.company);
+    const searchEl = sectionEl?.querySelector("[data-trk-search]");
+    if (searchEl) searchEl.value = "";
+    renderTrackingView();
+    const added = `Added ${trackingNumberSummary({ trackingNumbers: payload.trackingNumbers })}.`;
+    trackingFlash(
+      payload.company,
+      attachFailures.length
+        ? `${added} ${attached ? `${attached} of ${staged.length} attachments uploaded. ` : ""}Couldn't upload ${attachFailures.join(", ")} — add it from the record's Attachments row.`
+        : `${added}${attached ? ` ${attached} attachment${attached === 1 ? "" : "s"} uploaded.` : ""}`,
+      !attachFailures.length,
+    );
+    sectionEl?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (err) {
+    console.error(err);
+    errEl.textContent = err?.message || "Could not save the tracking record.";
+  } finally {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Save";
+  }
+}
+
+// New-form file staging: validated as soon as they're picked, uploaded on Save.
+let trackingNewFiles = [];
+function renderTrackingNewFiles(errors = []) {
+  const list = document.getElementById("trackingNewFileList");
+  const errEl = document.getElementById("trackingNewFileErr");
+  if (errEl) errEl.textContent = errors.join(" ");
+  if (!list) return;
+  list.innerHTML = trackingNewFiles
+    .map((f, i) => {
+      const size = trackingFmtBytes(f.size);
+      return `<li class="trk-newfile"><span title="${trackingEsc(f.name)}">${trackingFileIcon(f.name)} ${trackingEsc(f.name)}${size ? ` · ${size}` : ""}</span><button type="button" data-trk-newfile-rm="${i}" aria-label="Remove ${trackingEsc(f.name)} from the list" title="Remove">✕</button></li>`;
+    })
+    .join("");
+}
+function stageTrackingNewFiles(fileList) {
+  const errors = [];
+  for (const f of Array.from(fileList || [])) {
+    const problem = trackingFileProblem(f);
+    if (problem) errors.push(problem);
+    else if (trackingNewFiles.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) continue;
+    else if (trackingNewFiles.length >= MAX_TRACKING_ATTACHMENTS) errors.push(`A record can have at most ${MAX_TRACKING_ATTACHMENTS} attachments.`);
+    else trackingNewFiles.push(f);
+  }
+  renderTrackingNewFiles(errors);
+}
+document.getElementById("trackingNewFiles")?.addEventListener("change", (e) => {
+  stageTrackingNewFiles(e.target.files);
+  e.target.value = ""; // so picking the same file again still fires
+});
+
+// ---- Edit / Save / Delete -------------------------------------------------
+function startTrackingEdit(id, sectionKey) {
+  const item = allTrackingItems.find((i) => i.id === id);
+  if (!item || !canEdit()) return;
+  trackingDrafts[id] = {
+    company: item.company || "amazon",
+    trackingNumbers: trackingNumbersOf(item).length ? trackingNumbersOf(item) : [""],
+    name: item.name || "",
+    receivedLocation: item.receivedLocation || "",
+    forLocation: item.forLocation || "",
+    status: item.status || "pending",
+    dateTime: item.dateTime || "",
+  };
+  trackingEditSection[id] = sectionKey;
+  renderTrackingView();
+  trackingSectionEl(sectionKey)?.querySelector(`[data-trk-id="${CSS.escape(id)}"] [data-trk-num]`)?.focus();
+}
+function cancelTrackingEdit(id) {
+  delete trackingDrafts[id];
+  delete trackingEditSection[id];
+  renderTrackingView();
+}
+async function saveTrackingEdit(id, sectionKey) {
+  const d = trackingDrafts[id];
+  if (!d || savingTrackingIds.has(id)) return;
+  const payload = {
+    itemId: id,
+    company: d.company,
+    trackingNumbers: d.trackingNumbers.map((n) => n.trim()).filter(Boolean),
+    name: d.name.trim(),
+    receivedLocation: d.receivedLocation.trim(),
+    forLocation: d.forLocation.trim(),
+    status: d.status,
+    dateTime: d.dateTime,
+  };
+  if (!payload.trackingNumbers.length) return trackingFlash(sectionKey, "Tracking # is required.");
+  if (!payload.name) return trackingFlash(sectionKey, "Name is required.");
+  trackingFlash(sectionKey, "");
+  savingTrackingIds.add(id);
+  renderTrackingView();
+  try {
+    await updateTrackingItemFn(payload);
+    delete trackingDrafts[id];
+    delete trackingEditSection[id];
+  } catch (err) {
+    console.error(err);
+    trackingFlash(sectionKey, err?.message || "Could not save changes.");
+  } finally {
+    savingTrackingIds.delete(id);
+    renderTrackingView();
+  }
+}
+const trackingMsgTimers = {};
+function setTrackingRefreshMsg(id, text, kind) {
+  clearTimeout(trackingMsgTimers[id]);
+  if (!text) delete trackingRefreshMsg[id];
+  else trackingRefreshMsg[id] = { text, kind };
+  // Success/info lines fade after a while; busy and errors stay until the next action.
+  if (text && (kind === "ok" || kind === "info")) {
+    trackingMsgTimers[id] = setTimeout(() => {
+      delete trackingRefreshMsg[id];
+      if (currentApp === TRACKING_APP_KEY) renderTrackingView();
+    }, 20000);
+  }
+}
+async function refreshTrackingRecord(id) {
+  const item = allTrackingItems.find((i) => i.id === id);
+  if (!item || !canEdit() || refreshingTrackingIds.has(id)) return;
+  refreshingTrackingIds.add(id);
+  setTrackingRefreshMsg(id, "Refreshing...", "busy");
+  renderTrackingView();
+  try {
+    const res = (await refreshTrackingItemFn({ itemId: id })).data || {};
+    const m = trackingRefreshMessage(res);
+    setTrackingRefreshMsg(id, m.text, m.kind);
+    // Newly found updates are worth seeing - open the history.
+    if (res.added > 0) trackingHistOpen.add(id);
+  } catch (err) {
+    console.error(err);
+    const code = err?.code || "";
+    const specific = ["functions/failed-precondition", "functions/permission-denied", "functions/not-found"].includes(code) && err.message;
+    setTrackingRefreshMsg(id, specific || "Unable to refresh tracking information. Please try again.", "error");
+  } finally {
+    refreshingTrackingIds.delete(id);
+    renderTrackingView();
+  }
+}
+
+async function deleteTrackingRecord(id, sectionKey) {
+  const item = allTrackingItems.find((i) => i.id === id);
+  if (!item || !canEdit()) return;
+  const attCount = trackingAttachmentsOf(item).length;
+  const ok = confirm(
+    `Permanently delete this tracking record?\n\nCompany: ${trackingCompany(item.company).label}\nTracking #: ${trackingNumbersOf(item).join(", ") || "—"}\nName: ${item.name || "—"}${attCount ? `\nAttachments: ${attCount} (also deleted)` : ""}\n\nThis can't be undone.`,
+  );
+  if (!ok) return;
+  try {
+    await deleteTrackingItemFn({ itemId: id });
+    selectedTrackingIds.delete(id);
+    delete trackingDrafts[id];
+    delete trackingEditSection[id];
+    renderTrackingView();
+    trackingFlash(sectionKey, `Deleted ${trackingNumberSummary(item) || "record"}.`, true);
+  } catch (err) {
+    console.error(err);
+    trackingFlash(sectionKey, err?.message || "Could not delete the record.");
+  }
+}
+
+// ---- Attachments (2026-10-26) ---------------------------------------------
+// Files live in Storage (trackingAttachments/{itemId}/...), metadata on the
+// record as `attachments` [{path,name,contentType,size,uploadedAt,uploadedBy}].
+// Every write AND read goes through callables (storage.rules gives clients no
+// direct access) so the "tracking" tab grant is enforced per request. Uploads
+// from this UI persist immediately - they are not part of Edit's Save/Cancel.
+// Rules mirror the Issue tab's upload field; functions/trackingAttachments.js
+// is the server copy of the same list - keep the two in step.
+const TRACKING_ATTACH_EXTS = new Set(["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "heic", "heif", "svg", "pdf", "xls", "xlsx", "csv", "doc", "docx"]);
+const TRACKING_IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "svg"]); // browsers can draw these in <img>
+const MAX_TRACKING_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_TRACKING_ATTACHMENTS = 20;
+const trackingAttBusy = new Set(); // itemIds with an upload/rename/remove in flight
+let trackingAttachTarget = null; // { itemId, replacePath } while the shared file picker is open
+let trackingViewerState = null; // { itemId, path, seq, replacing } while the pop-out is showing a file
+
+function trackingAttachmentsOf(item) {
+  return (Array.isArray(item?.attachments) ? item.attachments : []).filter((a) => a && typeof a.path === "string" && typeof a.name === "string");
+}
+function trackingFileExt(name) {
+  const m = /\.([A-Za-z0-9]{1,8})$/.exec(String(name || ""));
+  return m ? m[1].toLowerCase() : "";
+}
+function trackingAttachmentKind(name) {
+  const ext = trackingFileExt(name);
+  return ext === "pdf" ? "pdf" : TRACKING_IMAGE_EXTS.has(ext) ? "image" : "other";
+}
+function trackingFileIcon(name) {
+  const ext = trackingFileExt(name);
+  if (ext === "pdf") return "📄";
+  if (ext === "xls" || ext === "xlsx" || ext === "csv") return "📊";
+  if (ext === "doc" || ext === "docx") return "📝";
+  return "🖼️";
+}
+function trackingFmtBytes(n) {
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+// Returns an error string, or "" when the file may be uploaded.
+function trackingFileProblem(file) {
+  if (!TRACKING_ATTACH_EXTS.has(trackingFileExt(file.name))) return `"${file.name}" isn't an allowed file type (images, PDF, Word, Excel or CSV).`;
+  if (!file.size) return `"${file.name}" is empty.`;
+  if (file.size > MAX_TRACKING_UPLOAD_BYTES) return `"${file.name}" is too large (max 8 MB).`;
+  return "";
+}
+
+// The strip under each record's row: chips (view / replace / rename / remove)
+// plus "+ Attach". Read-only roles see the chips with View only.
+function trackingAttachmentsStripHtml(item) {
+  const atts = trackingAttachmentsOf(item);
+  const editor = canEdit();
+  const busy = trackingAttBusy.has(item.id);
+  const dis = busy ? " disabled" : "";
+  const chips = atts
+    .map((a) => {
+      const n = trackingEsc(a.name);
+      const size = trackingFmtBytes(a.size);
+      const acts = editor
+        ? `<button type="button" class="trk-att-act" data-trk-att-replace${dis} title="Replace this file" aria-label="Replace ${n}">⟳</button><button type="button" class="trk-att-act" data-trk-att-rename${dis} title="Rename" aria-label="Rename ${n}">✎</button><button type="button" class="trk-att-act" data-trk-att-remove${dis} title="Remove" aria-label="Remove ${n}">✕</button>`
+        : "";
+      return `<span class="trk-att-chip" data-trk-att-path="${trackingEsc(a.path)}"><button type="button" class="trk-att-open" data-trk-att-open title="View ${n}" aria-label="View ${n}"><span aria-hidden="true">${trackingFileIcon(a.name)}</span><span class="trk-att-name">${n}</span>${size ? `<span class="trk-att-size">${size}</span>` : ""}</button>${acts}</span>`;
+    })
+    .join("");
+  const add = editor && atts.length < MAX_TRACKING_ATTACHMENTS ? `<button type="button" class="secondary trk-att-add" data-trk-att-add${dis}>+ Attach</button>` : "";
+  return `<div class="trk-att" role="group" aria-label="Attachments"><span class="trk-att-label">Attachments (${atts.length})</span>${chips}${add}</div>`;
+}
+
+// ---- Upload / rename / remove
+async function uploadTrackingAttachment(itemId, file, replacePath) {
+  const base64Data = await readFileAsBase64(file);
+  const res = await addTrackingAttachmentFn({
+    itemId,
+    fileName: file.name,
+    contentType: file.type || "application/octet-stream",
+    base64Data,
+    ...(replacePath ? { replacePath } : {}),
+  });
+  return res.data?.attachment || null;
+}
+const trackingErrText = (err, fallback) => (err && typeof err.message === "string" && err.message && !/^internal$/i.test(err.message) ? err.message : fallback);
+
+// Adds files to a record (or, with replacePath, swaps one file). Resolves to
+// { added, failed: [{name, message}], last } and reports progress on the record's status line.
+async function attachTrackingFiles(itemId, fileList, replacePath = null) {
+  const item = allTrackingItems.find((i) => i.id === itemId);
+  if (!item || !canEdit() || trackingAttBusy.has(itemId)) return null;
+  const files = Array.from(fileList || []);
+  const failed = [];
+  const queue = [];
+  let room = MAX_TRACKING_ATTACHMENTS - trackingAttachmentsOf(item).length;
+  for (const f of files) {
+    const problem = trackingFileProblem(f);
+    if (problem) failed.push({ name: f.name, message: problem });
+    else if (!replacePath && room-- <= 0) failed.push({ name: f.name, message: `A record can have at most ${MAX_TRACKING_ATTACHMENTS} attachments.` });
+    else queue.push(f);
+  }
+  let added = 0;
+  let last = null;
+  if (queue.length) {
+    trackingAttBusy.add(itemId);
+    for (let i = 0; i < queue.length; i++) {
+      setTrackingRefreshMsg(itemId, `${replacePath ? "Replacing" : "Uploading"} ${queue.length > 1 ? `${i + 1} of ${queue.length}: ` : ""}${queue[i].name}…`, "busy");
+      renderTrackingView();
+      try {
+        last = await uploadTrackingAttachment(itemId, queue[i], replacePath);
+        added++;
+      } catch (err) {
+        console.error(err);
+        failed.push({ name: queue[i].name, message: trackingErrText(err, "Upload failed. Please try again.") });
+      }
+    }
+    trackingAttBusy.delete(itemId);
+  }
+  if (!failed.length) setTrackingRefreshMsg(itemId, replacePath ? "File replaced." : `Attached ${added} file${added === 1 ? "" : "s"}.`, "ok");
+  else setTrackingRefreshMsg(itemId, `${added ? `${added} attached. ` : ""}${failed.map((f) => f.message).join(" ")}`, "error");
+  if (currentApp === TRACKING_APP_KEY) renderTrackingView();
+  return { added, failed, last };
+}
+
+// Opens the shared file picker for "+ Attach" (many files) or Replace (one).
+function trackingPickFiles(itemId, replacePath) {
+  const input = document.getElementById("trackingAttachInput");
+  if (!input || !canEdit() || trackingAttBusy.has(itemId)) return;
+  trackingAttachTarget = { itemId, replacePath: replacePath || null };
+  input.multiple = !replacePath;
+  input.value = "";
+  input.click();
+}
+document.getElementById("trackingAttachInput")?.addEventListener("change", async (e) => {
+  const input = e.target;
+  const target = trackingAttachTarget;
+  const files = Array.from(input.files || []);
+  input.value = "";
+  trackingAttachTarget = null;
+  if (!target || !files.length) return;
+  const viewing = trackingViewerState && trackingViewerState.itemId === target.itemId && trackingViewerState.path === target.replacePath;
+  if (viewing) trackingViewerState.replacing = true; // keep the window open while the old path disappears
+  const res = await attachTrackingFiles(target.itemId, files, target.replacePath);
+  if (viewing && trackingViewerState) {
+    trackingViewerState.replacing = false;
+    if (res?.last) openTrackingViewer(target.itemId, res.last.path, res.last);
+    else syncTrackingViewer();
+  }
+});
+
+async function renameTrackingAttachmentUi(itemId, path) {
+  const att = trackingAttachmentsOf(allTrackingItems.find((i) => i.id === itemId)).find((a) => a.path === path);
+  if (!att || !canEdit() || trackingAttBusy.has(itemId)) return;
+  const input = prompt("Rename attachment (the file type stays the same):", att.name);
+  const name = (input || "").trim();
+  if (!name || name === att.name) return;
+  trackingAttBusy.add(itemId);
+  setTrackingRefreshMsg(itemId, "Renaming…", "busy");
+  renderTrackingView();
+  try {
+    await renameTrackingAttachmentFn({ itemId, path, name });
+    setTrackingRefreshMsg(itemId, "Attachment renamed.", "ok");
+  } catch (err) {
+    console.error(err);
+    setTrackingRefreshMsg(itemId, trackingErrText(err, "Could not rename the attachment."), "error");
+  } finally {
+    trackingAttBusy.delete(itemId);
+    renderTrackingView();
+  }
+}
+
+async function removeTrackingAttachmentUi(itemId, path) {
+  const att = trackingAttachmentsOf(allTrackingItems.find((i) => i.id === itemId)).find((a) => a.path === path);
+  if (!att || !canEdit() || trackingAttBusy.has(itemId)) return false;
+  if (!confirm(`Remove "${att.name}" from this tracking record?\n\nThe file will be permanently deleted. This can't be undone.`)) return false;
+  trackingAttBusy.add(itemId);
+  setTrackingRefreshMsg(itemId, "Removing…", "busy");
+  renderTrackingView();
+  let ok = false;
+  try {
+    await removeTrackingAttachmentFn({ itemId, path });
+    forgetTrackingBlob(path);
+    setTrackingRefreshMsg(itemId, `Removed "${att.name}".`, "ok");
+    ok = true;
+  } catch (err) {
+    console.error(err);
+    setTrackingRefreshMsg(itemId, trackingErrText(err, "Could not remove the attachment."), "error");
+  } finally {
+    trackingAttBusy.delete(itemId);
+    renderTrackingView();
+  }
+  return ok;
+}
+
+// ---- Fetching file bytes (callable -> Blob URL, cached for the session)
+const TRACKING_BLOB_CACHE_MAX = 8;
+const trackingBlobCache = new Map(); // path -> { url, contentType }
+const trackingBlobPending = new Map(); // path -> Promise
+function forgetTrackingBlob(path) {
+  const hit = trackingBlobCache.get(path);
+  if (hit) URL.revokeObjectURL(hit.url);
+  trackingBlobCache.delete(path);
+}
+function trackingBase64ToBlob(base64, type) {
+  const bin = atob(base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+function trackingAttachmentBlob(itemId, path) {
+  const hit = trackingBlobCache.get(path);
+  if (hit) return Promise.resolve(hit);
+  if (trackingBlobPending.has(path)) return trackingBlobPending.get(path);
+  const p = (async () => {
+    const res = (await getTrackingAttachmentDataFn({ itemId, path })).data || {};
+    if (!res.base64Data) throw new Error("The file came back empty.");
+    const type = res.contentType || "application/octet-stream";
+    const entry = { url: URL.createObjectURL(trackingBase64ToBlob(res.base64Data, type)), contentType: type };
+    trackingBlobCache.set(path, entry);
+    for (const key of [...trackingBlobCache.keys()]) {
+      if (trackingBlobCache.size <= TRACKING_BLOB_CACHE_MAX) break;
+      if (key !== path && key !== trackingViewerState?.path) forgetTrackingBlob(key);
+    }
+    return entry;
+  })();
+  trackingBlobPending.set(path, p);
+  p.then(
+    () => trackingBlobPending.delete(path),
+    () => trackingBlobPending.delete(path),
+  );
+  return p;
+}
+
+// ---- Pop-out window: one shared, draggable + resizable, non-modal viewer
+const trackingViewerEl = document.getElementById("trackingViewer");
+const trackingViewerHeadEl = document.getElementById("trackingViewerHead");
+const trackingViewerBodyEl = document.getElementById("trackingViewerBody");
+const trackingViewerResizeEl = document.getElementById("trackingViewerResize");
+const TRACKING_VIEWER_MIN_W = 320;
+const TRACKING_VIEWER_MIN_H = 240;
+let trackingViewerGeom = null; // last position/size, reused on the next open this session
+let trackingViewerCloseTimer = null;
+const trackingReducedMotion = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const trackingViewerFullscreen = () => !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+
+function trackingViewerClampGeom(g) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const width = Math.round(Math.min(Math.max(g.width, Math.min(TRACKING_VIEWER_MIN_W, vw - 16)), vw - 16));
+  const height = Math.round(Math.min(Math.max(g.height, Math.min(TRACKING_VIEWER_MIN_H, vh - 16)), vh - 16));
+  // Keep the whole window on screen so its title bar can never be lost.
+  const left = Math.round(Math.min(Math.max(g.left, 8), vw - width - 8));
+  const top = Math.round(Math.min(Math.max(g.top, 8), vh - height - 8));
+  return { left, top, width, height };
+}
+function trackingViewerDefaultGeom() {
+  const width = Math.min(860, window.innerWidth - 32);
+  const height = Math.min(640, window.innerHeight - 72);
+  return { left: Math.round((window.innerWidth - width) / 2), top: Math.round((window.innerHeight - height) / 3), width, height };
+}
+function trackingViewerApplyGeom(g) {
+  const c = trackingViewerClampGeom(g);
+  trackingViewerGeom = c;
+  Object.assign(trackingViewerEl.style, { left: c.left + "px", top: c.top + "px", width: c.width + "px", height: c.height + "px" });
+}
+function trackingViewerCurrentGeom() {
+  const r = trackingViewerEl.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+}
+
+function trackingViewerSetState(kind, title, text, buttons = "") {
+  const spin = kind === "loading" ? '<span class="trk-viewer-spin" aria-hidden="true"></span>' : "";
+  trackingViewerBodyEl.innerHTML = `<div class="trk-viewer-state${kind === "error" ? " is-error" : ""}"${kind === "error" ? ' role="alert"' : ""}>${spin}<strong>${trackingEsc(title)}</strong>${trackingEsc(text)}${buttons ? `<div>${buttons}</div>` : ""}</div>`;
+}
+const TRACKING_VBTN = (act, label, primary) => `<button type="button" class="${primary ? "" : "secondary "}trk-vbtn" data-trk-vact="${act}">${label}</button>`;
+
+function trackingViewerFill(item, att) {
+  document.getElementById("trackingViewerTitle").textContent = att.name;
+  const bits = [trackingFmtBytes(att.size), att.uploadedBy ? `Added by ${att.uploadedBy}` : "", att.uploadedAt ? new Date(att.uploadedAt).toLocaleString() : ""].filter(Boolean);
+  document.getElementById("trackingViewerMeta").textContent = [`${trackingCompany(item.company).label} ${trackingNumberSummary(item)}`, ...bits].join(" · ");
+  const editor = canEdit();
+  ["trackingViewerReplace", "trackingViewerRename", "trackingViewerRemove"].forEach((id) => (document.getElementById(id).hidden = !editor));
+  const busy = trackingAttBusy.has(item.id);
+  ["trackingViewerReplace", "trackingViewerRename", "trackingViewerRemove"].forEach((id) => (document.getElementById(id).disabled = busy));
+}
+
+// `hint` is the attachment entry a callable just returned: the record's
+// snapshot may not have delivered it yet, so the window shows (and keeps) it
+// until the snapshot catches up.
+async function openTrackingViewer(itemId, path, hint = null) {
+  const item = allTrackingItems.find((i) => i.id === itemId);
+  const listed = trackingAttachmentsOf(item).find((a) => a.path === path);
+  const att = listed || (hint && hint.path === path ? hint : null);
+  if (!trackingViewerEl || !item || !att) return;
+  clearTimeout(trackingViewerCloseTimer);
+  const wasOpen = !!trackingViewerState;
+  const seq = (trackingViewerState?.seq || 0) + 1;
+  trackingViewerState = { itemId, path, seq, replacing: false, pending: listed ? null : att };
+  trackingViewerFill(item, att);
+  if (!wasOpen) {
+    trackingViewerApplyGeom(trackingViewerGeom || trackingViewerDefaultGeom());
+    trackingViewerEl.hidden = false;
+    void trackingViewerEl.offsetWidth; // commit the hidden start state so the open animates
+    trackingViewerEl.classList.add("is-open");
+    document.getElementById("trackingViewerClose").focus({ preventScroll: true });
+  }
+  const kind = trackingAttachmentKind(att.name);
+  if (kind === "other") {
+    trackingViewerSetState("info", `No preview for .${trackingFileExt(att.name) || "this"} files`, "Download it to open it in its own app.", TRACKING_VBTN("download", "Download", true));
+    return;
+  }
+  trackingViewerSetState("loading", "Loading…", att.name);
+  try {
+    const blob = await trackingAttachmentBlob(itemId, path);
+    if (trackingViewerState?.seq !== seq) return; // another file was opened meanwhile
+    if (kind === "image") {
+      const img = new Image();
+      img.alt = att.name;
+      img.onload = () => trackingViewerState?.seq === seq && trackingViewerBodyEl.replaceChildren(img);
+      img.onerror = () => trackingViewerState?.seq === seq && trackingViewerSetState("info", "This image can't be previewed", "Your browser can't display this image. You can still download it.", TRACKING_VBTN("download", "Download", true));
+      img.src = blob.url;
+    } else {
+      const loading = trackingViewerBodyEl.firstElementChild;
+      const frame = document.createElement("iframe");
+      frame.title = att.name;
+      frame.onload = () => loading?.remove();
+      frame.src = blob.url;
+      trackingViewerBodyEl.append(frame);
+    }
+  } catch (err) {
+    if (trackingViewerState?.seq !== seq) return;
+    console.error(err);
+    trackingViewerSetState("error", "Couldn't load this file", trackingErrText(err, "Check your connection and try again."), TRACKING_VBTN("retry", "Try again", true) + TRACKING_VBTN("download", "Download"));
+  }
+}
+
+function closeTrackingViewer({ restoreFocus = true } = {}) {
+  if (!trackingViewerEl || !trackingViewerState) return;
+  const { itemId, path } = trackingViewerState;
+  trackingViewerState = null;
+  trackingViewerEl.classList.remove("is-open");
+  const finish = () => {
+    if (trackingViewerState) return; // reopened during the close animation
+    trackingViewerEl.hidden = true;
+    trackingViewerBodyEl.replaceChildren();
+  };
+  clearTimeout(trackingViewerCloseTimer);
+  if (trackingReducedMotion()) finish();
+  else trackingViewerCloseTimer = setTimeout(finish, 180);
+  if (restoreFocus) {
+    const opener = trackingViewEl?.querySelector(`[data-trk-id="${CSS.escape(itemId)}"] [data-trk-att-path="${CSS.escape(path)}"] [data-trk-att-open]`);
+    opener?.focus({ preventScroll: true });
+  }
+}
+
+// Called after every Tracking render: keeps the window's title/actions in step
+// with the record, and closes it if its file or record disappeared.
+function syncTrackingViewer() {
+  if (!trackingViewerState) return;
+  const { itemId, path, replacing, pending } = trackingViewerState;
+  const item = allTrackingItems.find((i) => i.id === itemId);
+  const listed = trackingAttachmentsOf(item).find((a) => a.path === path);
+  if (listed) trackingViewerState.pending = null;
+  const att = listed || pending;
+  if (item && att) return trackingViewerFill(item, att);
+  if (!replacing) closeTrackingViewer({ restoreFocus: false });
+}
+
+async function downloadTrackingAttachment(itemId, path) {
+  const att = trackingAttachmentsOf(allTrackingItems.find((i) => i.id === itemId)).find((a) => a.path === path);
+  if (!att) return;
+  try {
+    const blob = await trackingAttachmentBlob(itemId, path);
+    const a = document.createElement("a");
+    a.href = blob.url;
+    a.download = att.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (err) {
+    console.error(err);
+    if (trackingViewerState?.path === path) trackingViewerSetState("error", "Couldn't download this file", trackingErrText(err, "Check your connection and try again."), TRACKING_VBTN("retry", "Try again", true) + TRACKING_VBTN("download", "Download"));
+  }
+}
+
+trackingViewerEl?.addEventListener("click", async (e) => {
+  const t = e.target instanceof Element ? e.target : null;
+  const st = trackingViewerState;
+  if (!t || !st) return;
+  const { itemId, path } = st;
+  if (t.closest("#trackingViewerClose")) return closeTrackingViewer();
+  if (t.closest("#trackingViewerReplace")) return trackingPickFiles(itemId, path);
+  if (t.closest("#trackingViewerRename")) return void renameTrackingAttachmentUi(itemId, path);
+  if (t.closest("#trackingViewerDownload") || t.closest('[data-trk-vact="download"]')) return void downloadTrackingAttachment(itemId, path);
+  if (t.closest('[data-trk-vact="retry"]')) return void openTrackingViewer(itemId, path);
+  if (t.closest("#trackingViewerRemove")) {
+    if (await removeTrackingAttachmentUi(itemId, path)) closeTrackingViewer({ restoreFocus: false });
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && trackingViewerState && !e.defaultPrevented) closeTrackingViewer();
+});
+
+// Drag by the title bar (mouse, touch, pen) or move with the arrow keys when it has focus.
+let trackingViewerDrag = null;
+trackingViewerHeadEl?.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest("button") || trackingViewerFullscreen()) return;
+  trackingViewerDrag = { x: e.clientX, y: e.clientY, g: trackingViewerCurrentGeom() };
+  trackingViewerHeadEl.setPointerCapture(e.pointerId);
+  trackingViewerEl.classList.add("is-dragging");
+});
+trackingViewerHeadEl?.addEventListener("pointermove", (e) => {
+  if (!trackingViewerDrag) return;
+  const { x, y, g } = trackingViewerDrag;
+  trackingViewerApplyGeom({ ...g, left: g.left + e.clientX - x, top: g.top + e.clientY - y });
+});
+const endTrackingViewerDrag = () => {
+  trackingViewerDrag = null;
+  trackingViewerEl.classList.remove("is-dragging");
+};
+trackingViewerHeadEl?.addEventListener("pointerup", endTrackingViewerDrag);
+trackingViewerHeadEl?.addEventListener("pointercancel", endTrackingViewerDrag);
+trackingViewerHeadEl?.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 64 : 16;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (!d || e.target !== trackingViewerHeadEl || trackingViewerFullscreen()) return;
+  e.preventDefault();
+  const g = trackingViewerCurrentGeom();
+  trackingViewerApplyGeom({ ...g, left: g.left + d[0], top: g.top + d[1] });
+});
+
+// Resize from the bottom-right handle (pointer) or with the arrow keys when it has focus.
+let trackingViewerResizing = null;
+trackingViewerResizeEl?.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  trackingViewerResizing = { x: e.clientX, y: e.clientY, g: trackingViewerCurrentGeom() };
+  trackingViewerResizeEl.setPointerCapture(e.pointerId);
+  trackingViewerEl.classList.add("is-resizing");
+  e.preventDefault();
+});
+trackingViewerResizeEl?.addEventListener("pointermove", (e) => {
+  if (!trackingViewerResizing) return;
+  const { x, y, g } = trackingViewerResizing;
+  trackingViewerApplyGeom({ ...g, width: g.width + e.clientX - x, height: g.height + e.clientY - y });
+});
+const endTrackingViewerResize = () => {
+  trackingViewerResizing = null;
+  trackingViewerEl.classList.remove("is-resizing");
+};
+trackingViewerResizeEl?.addEventListener("pointerup", endTrackingViewerResize);
+trackingViewerResizeEl?.addEventListener("pointercancel", endTrackingViewerResize);
+trackingViewerResizeEl?.addEventListener("keydown", (e) => {
+  const step = e.shiftKey ? 64 : 24;
+  const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (!d) return;
+  e.preventDefault();
+  const g = trackingViewerCurrentGeom();
+  trackingViewerApplyGeom({ ...g, width: g.width + d[0], height: g.height + d[1] });
+});
+window.addEventListener("resize", () => {
+  if (trackingViewerState && !trackingViewerFullscreen()) trackingViewerApplyGeom(trackingViewerCurrentGeom());
+});
+
+// ---- Export (selected records only) --------------------------------------
+function trackingSelectedForExport() {
+  const order = (key) => {
+    const i = TRACKING_COMPANIES.findIndex((c) => c.key === key);
+    return i < 0 ? 99 : i;
+  };
+  return allTrackingItems
+    .map((item, idx) => ({ item, idx }))
+    .filter((x) => selectedTrackingIds.has(x.item.id))
+    .sort((a, b) => order(a.item.company) - order(b.item.company) || a.idx - b.idx)
+    .map((x) => x.item);
+}
+
+function trackingDownloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function exportTrackingToExcel(items, sectionKey) {
+  const stamp = new Date();
+  const dateStr = `${stamp.getFullYear()}-${String(stamp.getMonth() + 1).padStart(2, "0")}-${String(stamp.getDate()).padStart(2, "0")}`;
+  const scope = sectionKey === "all" ? "ALL" : trackingCompany(sectionKey).label;
+  const fileName = `CW_Tracking_${scope}_${dateStr}.xlsx`;
+  const headers = ["Company", "Tracking #", "Name", "Received Location", "For Location", "Status", "Date / Time"];
+  const rows = items.map((i) => [
+    trackingCompany(i.company).label,
+    trackingNumbersOf(i).join("\n"),
+    i.name || "",
+    i.receivedLocation || "",
+    i.forLocation || "",
+    trackingStatusLabel(i.status),
+    trackingFormatDateTime(i.dateTime),
+  ]);
+
+  try {
+    await ensureExcelJS();
+  } catch (err) {
+    // ExcelJS (styled output) couldn't load - fall back to a plain but valid
+    // workbook rather than failing the export outright.
+    await ensureXLSX();
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    ws["!cols"] = [14, 24, 24, 34, 34, 12, 22].map((wch) => ({ wch }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Tracking");
+    XLSX.writeFile(wb, fileName);
+    return;
+  }
+
+  const GREEN = "FF1D7A3B";
+  const thin = { style: "thin", color: { argb: "FFD0D5DB" } };
+  const border = { top: thin, left: thin, bottom: thin, right: thin };
+  const wb = new ExcelJS.Workbook();
+  wb.creator = currentUserEmail || "CubeWork";
+  wb.created = stamp;
+  const ws = wb.addWorksheet("Tracking", {
+    views: [{ state: "frozen", ySplit: 4, showGridLines: false }],
+    pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  [14, 24, 24, 34, 34, 13, 24].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+
+  ws.mergeCells(1, 1, 1, headers.length);
+  const title = ws.getCell(1, 1);
+  title.value = "CubeWork — Delivery Tracking Report";
+  title.font = { name: "Calibri", size: 16, bold: true, color: { argb: "FFFFFFFF" } };
+  title.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GREEN } };
+  title.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  ws.getRow(1).height = 30;
+
+  ws.mergeCells(2, 1, 2, headers.length);
+  const sub = ws.getCell(2, 1);
+  sub.value = `Scope: ${scope}   |   ${items.length} ${items.length === 1 ? "entry" : "entries"}   |   Generated ${stamp.toLocaleString()}`;
+  sub.font = { name: "Calibri", size: 10, italic: true, color: { argb: "FF4B5563" } };
+  sub.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+  ws.getRow(2).height = 18;
+  ws.getRow(3).height = 8;
+
+  const headerRow = ws.getRow(4);
+  headers.forEach((h, i) => {
+    const c = headerRow.getCell(i + 1);
+    c.value = h;
+    c.font = { name: "Calibri", size: 11, bold: true, color: { argb: "FFFFFFFF" } };
+    c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF0D1B12" } };
+    c.alignment = { vertical: "middle", horizontal: "left", indent: 1 };
+    c.border = border;
+  });
+  headerRow.height = 22;
+
+  rows.forEach((r, ri) => {
+    const row = ws.getRow(5 + ri);
+    r.forEach((v, ci) => {
+      const c = row.getCell(ci + 1);
+      c.value = v;
+      if (ci === 1) c.numFmt = "@"; // tracking numbers are text - never scientific notation
+      c.font = { name: ci === 1 ? "Consolas" : "Calibri", size: 11, bold: ci === 0 };
+      c.alignment = { vertical: "middle", horizontal: "left", wrapText: true, indent: 1 };
+      c.border = border;
+      if (ri % 2 === 1) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F8F5" } };
+    });
+    const sc = TRACKING_STATUS_XLSX[items[ri].status];
+    if (sc) {
+      const c = row.getCell(6);
+      c.font = { name: "Calibri", size: 11, bold: true, color: { argb: sc.font } };
+      c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: sc.fill } };
+    }
+    row.height = Math.max(20, 15 * trackingNumbersOf(items[ri]).length + 5); // one line per Tracking #
+  });
+  ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + rows.length, column: headers.length } };
+
+  const buf = await wb.xlsx.writeBuffer();
+  trackingDownloadBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), fileName);
+}
+
+async function runTrackingExport(sectionKey, btn) {
+  const items = trackingSelectedForExport();
+  if (!items.length) {
+    trackingFlash(sectionKey, "Select at least one tracking entry to export.");
+    return;
+  }
+  trackingFlash(sectionKey, "");
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Exporting…";
+  try {
+    await exportTrackingToExcel(items, sectionKey);
+  } catch (err) {
+    console.error(err);
+    trackingFlash(sectionKey, "Could not export: " + (err?.message || err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+// ---- Events (delegated; the view's shell is static, sections are built once)
+trackingViewEl?.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest("#trackingNewBtn")) return openTrackingCreate(null);
+  if (t.closest("#trackingNewCancelBtn")) return closeTrackingCreate();
+  const newFileRm = t.closest("[data-trk-newfile-rm]");
+  if (newFileRm) {
+    trackingNewFiles.splice(Number(newFileRm.dataset.trkNewfileRm), 1);
+    renderTrackingNewFiles();
+    return void document.getElementById("trackingNewFiles")?.focus();
+  }
+  const numAdd = t.closest("[data-trk-num-add]");
+  const numRm = t.closest("[data-trk-num-rm]");
+  if (numAdd || numRm) {
+    const rowId = t.closest("[data-trk-id]")?.dataset.trkId;
+    const list = rowId ? trackingDrafts[rowId]?.trackingNumbers : t.closest("#trackingNewNumbers") ? trackingNewNumbers : null;
+    if (!list) return;
+    let focusIdx;
+    if (numAdd) {
+      list.push("");
+      focusIdx = list.length - 1;
+    } else {
+      const at = Number(numRm.dataset.trkNumRm);
+      list.splice(at, 1);
+      focusIdx = Math.min(at, list.length - 1);
+    }
+    if (!rowId) return renderTrackingNewNumbers(focusIdx);
+    renderTrackingView();
+    return void trackingSectionEl(trackingEditSection[rowId])?.querySelector(`[data-trk-id="${CSS.escape(rowId)}"] [data-trk-num="${focusIdx}"]`)?.focus();
+  }
+  const sectionEl = t.closest("[data-trk-section]");
+  if (!sectionEl) return;
+  const key = sectionEl.dataset.trkSection;
+  const st = trackingSectionState[key];
+  const rowEl = t.closest("[data-trk-id]");
+  const id = rowEl?.dataset.trkId;
+
+  if (t.closest("[data-trk-toggle]")) {
+    st.open = !st.open;
+    return renderTrackingSection(key);
+  }
+  const sortBtn = t.closest("[data-trk-sort]");
+  if (sortBtn) {
+    // Cycle: ascending -> descending -> back to the default order.
+    const col = sortBtn.dataset.trkSort;
+    if (!st.sort || st.sort.col !== col) st.sort = { col, dir: 1 };
+    else if (st.sort.dir === 1) st.sort = { col, dir: -1 };
+    else st.sort = null;
+    st.page = 1;
+    return renderTrackingSection(key);
+  }
+  if (t.closest("[data-trk-new]")) return openTrackingCreate(key === "all" ? null : key);
+  const exportBtn = t.closest("[data-trk-export]");
+  if (exportBtn) return void runTrackingExport(key, exportBtn);
+  if (t.closest("[data-trk-clear]")) {
+    selectedTrackingIds.clear();
+    return renderTrackingView();
+  }
+  if (t.closest("[data-trk-prev]")) {
+    st.page -= 1;
+    return renderTrackingSection(key);
+  }
+  if (t.closest("[data-trk-next]")) {
+    st.page += 1;
+    return renderTrackingSection(key);
+  }
+  if (!id) return;
+  if (t.closest("[data-trk-hist-toggle]")) {
+    if (trackingHistOpen.has(id)) trackingHistOpen.delete(id);
+    else trackingHistOpen.add(id);
+    return renderTrackingView();
+  }
+  if (t.closest("[data-trk-att-add]")) return trackingPickFiles(id, null);
+  const attChip = t.closest("[data-trk-att-path]");
+  if (attChip) {
+    const path = attChip.dataset.trkAttPath;
+    if (t.closest("[data-trk-att-open]")) return void openTrackingViewer(id, path);
+    if (t.closest("[data-trk-att-replace]")) return trackingPickFiles(id, path);
+    if (t.closest("[data-trk-att-rename]")) return void renameTrackingAttachmentUi(id, path);
+    if (t.closest("[data-trk-att-remove]")) return void removeTrackingAttachmentUi(id, path);
+  }
+  if (t.closest("[data-trk-refresh]")) return void refreshTrackingRecord(id);
+  if (t.closest("[data-trk-edit]")) return startTrackingEdit(id, key);
+  if (t.closest("[data-trk-cancel]")) return cancelTrackingEdit(id);
+  if (t.closest("[data-trk-save]")) return void saveTrackingEdit(id, key);
+  if (t.closest("[data-trk-delete]")) return void deleteTrackingRecord(id, key);
+});
+
+trackingViewEl?.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement)) return;
+  const sectionEl = t.closest("[data-trk-section]");
+  if (!sectionEl) return;
+  const key = sectionEl.dataset.trkSection;
+  if (t.matches("[data-trk-select]")) {
+    const id = t.closest("[data-trk-id]")?.dataset.trkId;
+    if (!id) return;
+    if (t.checked) selectedTrackingIds.add(id);
+    else selectedTrackingIds.delete(id);
+    return renderTrackingView();
+  }
+  if (t.matches("[data-trk-selectall]")) {
+    // Applies to the page currently displayed in this section.
+    const st = trackingSectionState[key];
+    const items = trackingRecordsForSection(key);
+    const pageItems = items.slice((st.page - 1) * TRACKING_PAGE_SIZE, st.page * TRACKING_PAGE_SIZE);
+    pageItems.forEach((i) => (t.checked ? selectedTrackingIds.add(i.id) : selectedTrackingIds.delete(i.id)));
+    return renderTrackingView();
+  }
+});
+
+trackingViewEl?.addEventListener("input", (e) => {
+  const t = e.target;
+  if (!(t instanceof HTMLInputElement || t instanceof HTMLSelectElement)) return;
+  if (t.matches("[data-trk-search]")) {
+    const key = t.closest("[data-trk-section]").dataset.trkSection;
+    trackingSectionState[key].search = t.value;
+    trackingSectionState[key].page = 1;
+    return renderTrackingSection(key);
+  }
+  if (t.matches("[data-trk-num]")) {
+    const idx = Number(t.dataset.trkNum);
+    const rowId = t.closest("[data-trk-id]")?.dataset.trkId;
+    if (rowId) {
+      if (trackingDrafts[rowId]) trackingDrafts[rowId].trackingNumbers[idx] = t.value;
+    } else if (t.closest("#trackingNewNumbers")) {
+      trackingNewNumbers[idx] = t.value;
+    }
+    return;
+  }
+  if (t.matches("[data-trk-field]")) {
+    const id = t.closest("[data-trk-id]")?.dataset.trkId;
+    if (id && trackingDrafts[id]) trackingDrafts[id][t.dataset.trkField] = t.value;
+  }
+  if (t.classList.contains("trk-loc")) {
+    populateLocationDatalist(document.getElementById("trackingLocationList"), t.value.trim());
+  }
+});
+
+document.getElementById("trackingCreatePanel")?.addEventListener("submit", (e) => {
+  e.preventDefault();
+  submitTrackingCreate();
 });
 
 function escapeHtml(str) {

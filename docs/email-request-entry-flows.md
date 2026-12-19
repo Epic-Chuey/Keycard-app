@@ -1,0 +1,50 @@
+# Cubework Email Request: current entry flows (Keycard, Employee, Software, Hardware, Dashboard popups)
+
+> Part of the [documentation map](../CLAUDE.md#documentation-map). Concise **current-behavior** summary, moved out of `CLAUDE.md` so it isn't loaded every session. Per-feature history, field lists and verification notes live in [email-request-attachments-embed-tab.md](email-request-attachments-embed-tab.md) and `docs/log/`. All code is in `public/index.html` unless noted.
+
+Tab key stays `emailRequestAttachmentsEmbed` (display name "Cubework Email Request", formerly "CW Email Request"). Seven modes: Keycard, Wi-Fi, Employee, Printer, Phone, App/Soft/Hardware, Laptop.
+
+## Shared behavior
+
+- Every mode goes through a Preview modal (Format toolbar for hand-edits) before Submit. Sends via Microsoft Graph (`submitEmailRequest` Cloud Function) or an "Open in Outlook" client-side deeplink, selected by the `ERA_SUBMIT_MODE` constant.
+- Printer/Phone/Laptop have no top-level tab; they are reached only via Hardware (Hardware > Printer; Hardware > Laptop/Phone > Phone/Laptop) — see [hardware-tab-hover-menu.md](hardware-tab-hover-menu.md).
+- The in-page top nav `#era_tabs` is CSS `display:none` application-wide (not deleted — every mode-switch function still reads it). The sidebar sub-nav + Dashboard cover every mode.
+- The sidebar sub-nav (`#appSwitcherEraSubgroup`) collapses/expands via a chevron (`#appSwitcherEraChevron`) inside the "Cubework Email Request" parent button (2026-10-21). The appSwitcher click handler in `src/app.js` intercepts the chevron before any navigation (`toggleEraSubgroup()`), so toggling never switches tabs; state persists in localStorage (`cw_era_subgroup_collapsed`, expanded by default). Chevron is hidden in the icon-only rail.
+- Sidebar landing screens: Keycard, Wi-Fi, Employee, Software and Hardware open a centered title + large-card selection screen (Keycard/Wi-Fi/Employee via `#era_landing_*` + `eraShowLanding()`, forwarding into the Dashboard popups' buttons; Software/Hardware via their existing content views) — see [log](log/2026-09-29-landing-screens-keycard-wifi-employee-hardware.md).
+- Dashboard cards use `[data-dash-open="<mode>"]` (one element covers icon and text). Employee, Wi-Fi, Keycard, Software and Hardware cards open a popup (click outside closes) instead of switching mode directly.
+- `ERA_NAV_ENABLED_MODES` lists the modes the nav may switch to; `"app"`, `"laptop"`, `"phone"`, `"hardware"`, `"printer"` must stay in it (Printer was previously missing, so Printer picks silently preset checkboxes without switching the visible tab).
+
+## Employee (was "Electrical"; renamed 2026-09-26)
+
+- Sidebar Employee is a flat button (no dropdown). Clicking it resets `eraEmpSubview` to null (every click, even mid-workflow; no data is cleared, only visibility) and shows the inline entry chooser `#era_emp_entryChooser` inside `era_emp_card`: shared Requestor Email alone first, then the New Hire / End Assignment options once the email passes `eraEmpRequesterReady()`.
+- The two options are a persistent mutually-exclusive **checkbox pair** (`#era_emp_entryChoice_newHire` / `#era_emp_entryChoice_endAssignment`; ticking one force-unchecks the other, same convention as `era_lt_serves_cubework`/`era_lt_serves_unis`). They stay visible after a pick so the user can switch subviews; unchecking the active one with the other unchecked returns to neither-selected. Picking calls `window.eraSetEmployeeSubview()`; both workflows read the one shared `#era_emp_requesterEmail`.
+- Checked state is synced from `eraEmpSubview` inside `eraEmpApplySubviewVisibility()` specifically, **not** the general `eraEmpRefreshFlow()` (which also runs on the checkboxes' native `input` event and would stomp the just-toggled value before `change` fires).
+- The Dashboard Employee card popup (2 buttons) sets a subview directly via `window.eraSetEmployeeSubview()` and skips the chooser.
+- The shared request-level Location card is hidden for the chooser screen and for New Hire (`eraEmpNhHidesSharedLocation()`); it reappears for End Assignment.
+- **New Hire:** 5-step progressive-disclosure wizard (Requester Email → Employee Information → Hiring Type and Employment Status → Access and Setup Needed → Devices Needed, each gated on the previous). Own top-level request mode `"employeeNewHire"` (distinct from `"employee"`) sharing the Se()/Le()/Preview/Send pipeline. Buttons: **Preview** (also writes Pending, guarded so re-Previewing a Complete submission doesn't downgrade it) and **Save** (banks to Dashboard > Employee Submission > Pending without requiring a complete form). Save/Preview/Send share one requestId (`eraGetOrCreateEmpRequestId()`, reset to a fresh one only after an actual send). Own recipients (`CC_EMAILS_EMPLOYEE_NEW_HIRE`, no Jose Ortiz); own trimmed email body (exactly the 12 required fields, Keycard on its own line rather than folded into Devices Needed); subject location comes from the wizard's own Location/Site field; own `employeeNewHire.png` signature asset/label. Records into Employee Submission history tagged `newHireV2`.
+- **End Assignment:** session mechanism (Employee Name/Position/Department + Last Day/End Date + Reason + Notes; shared Location + Attachments + Preview stay request-level). Its in-card action-picker row is hidden; every session reached this way is force-set to `endAssignment`. Uses the `"employee"` signature.
+- Dashboard "Employee Submission" history (All/Pending/Complete tabs, 5 max visible), same shape as Wi-Fi Submission, backed by `employeeRequestHistory` (`functions/employeeHistory.js`) — End-Assignment-shaped; a restored historical `newHire` entry just switches to a blank New Hire subview (its field set is unrelated).
+
+## Keycard (2026-09-22 rework)
+
+- No tab dropdown; clicking Keycard opens the form directly. Full-width page (no 820px cap, unlike other modes); no top Video button. Serves is always Cubework (Unis removed in every mode). In-person Signature/Photo ID/Date Issued/Date Returned/Notes/Keycard Form/Attachments stay hidden.
+- One controller, `eraKeycardRefreshFlow()`: Requester Email (inline history suggestions, max 3) → Card 1 → "Choose an entry" → **Activate** shows that card's own Licensee / Yardi / Location (+ Add Location) / Unit / Floor + Tenant Name / Keycard Number (live "N more digits required") → Tenant Email (inline suggestions) / Phone / Access System / Access Level / Fee → "+ Add another keycard" + **E-Signature panel** → **Issued By** (Requestor Signature + auto-filled read-only Date) → **Save** (appears once cards + Issued By are complete; tenant signatures may still be pending) → **Preview** (appears only once every ticked card is also signed).
+- E-Signature panel: one "Keycard #N" checkbox per completed Activate card + one **Send** button sending only the ticked, not-yet-sent cards through each card's `eraWireKeycardSignId()` send/poll; per-card Resend; no duplicates on return. Submission → Edit re-reads signature status from the backend (`signedCards`, `signatureRequests`) and keeps polling.
+- Hidden request-level `era_k_licenseeCompanyName`/`era_location`/… inputs mirror the first Activate card (`eraKeycardSyncSharedFields()`); other actions keep their own fields and use the shared Location.
+- **Photo ID is gone from the remote E-Signature flow** (`sign.html`, `submitSignatureRequest`, `computeKeycardHistoryStatus`); the tenant's signed form (that card only) is emailed to the Requester Email as an attachment.
+- **One email per card:** `eraKeycardPerCardFields()`/`eraSendKeycardBatch()` send N single-card requests through the same `buildKeycard()`, each with its own Location/Licensee. Required-field checks live in `eraKeycardRequiredProblems()` (called from `Le()` and the Save/Preview gate).
+- Dashboard Keycard popup `#era_keycardDashPopup`: Activate / De-Activate / Replacement / Troubleshoot / Transfer / Request Blank Keycard. Each button sets the per-entry Action `<select>` of the first entry still on "Choose an entry" (or a new one via "+Add Another Keycard" if all have an action); no separate workflow.
+
+## Software (flat sidebar button, no submenu)
+
+- Clicking Software opens `era_ap_card` directly with `era_ap_viewGroup`: a flat Laptop/Phone-grouped button list, 6 actions each (New Install / Troubleshoot / Remove / Access HikCentral / Access Unifi / Access App.CW.Com). Each button forwards a `.click()` into its matching real `era-hw-realleaf` (the leaf of the still-`#era_tabs`-hidden Software ▾ hover-cascade), reusing that leaf's preset + `eraActivateMode` routing into the real Laptop/Phone tabs. Do not duplicate the list.
+- Dashboard Software card → popup `era_softwareDashPopup` with the same 12 buttons, forwarding into `era_ap_viewGroup`'s buttons.
+- The legacy generic "Application/Software" form (`era_ap_actionGroup`/`era_ap_simpleBody`/`era_ap_submitBtn`) stays hidden and untouched; `era_ap_submitBtn` is specifically pinned `era-field-hidden` because enabling `"app"` mode let the old progressive-reveal wiring permanently reveal it on any click inside the card.
+- The shared request-level Location card is hidden for plain `"app"` mode (`eraSyncKLocationGroupVisibility()`/`eraSyncSharedTopCardVisibility()`) — the chooser has no fields and Laptop/Phone show their own.
+
+## Hardware (flat sidebar button)
+
+- Clicking Hardware opens `era_hw_card` directly with `era_hw_viewGroup`: category-grouped buttons (AP/Node, Camera, NVR, Laptop/Phone, Printer with its own Cubework/Tenant sub-split), built from the same leaves as the still-hidden Hardware ▾ hover-cascade. Each forwards a `.click()` into its matching real `era-hw-leaf`/`era-hw-realleaf`/Printer item (existing preset + `eraActivateMode` routing).
+- **Known gap (unchanged):** no field form exists yet for AP/Node/Camera/NVR/New Hire.
+- Dashboard Hardware card → scrollable popup `era_hardwareDashPopup` (5 groups + Printer sub-split) forwarding into `era_hw_viewGroup`'s buttons.
+- Dashboard submission histories: Software (Laptop New Install) and Hardware (Printer/Phone/Hardware-route Laptop) — see the doc-map row in `CLAUDE.md`.

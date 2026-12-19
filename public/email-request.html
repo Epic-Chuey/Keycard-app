@@ -46,7 +46,7 @@
   </div>
 
   <div class="card" id="keycardEntriesCard">
-    <h2 id="keycardEntriesLabel"><span class="step">2</span>Tenant Entries</h2>
+    <h2 id="keycardEntriesLabel"><span class="step">2</span>Licensee Entries</h2>
     <div id="entries"></div>
     <div class="btnrow">
       <button class="btn add" type="button" onclick="addEntry({ focus: true })">＋ Add another entry</button>
@@ -169,7 +169,7 @@
           <option value="Cubework">Cubework</option>
           <option value="Unis">Unis</option>
         </select>
-        <div class="filehint">Cubework \u2014 Cubework Tenant or Employee. Unis \u2014 Unis Employee.</div>
+        <div class="filehint">Cubework \u2014 Cubework Licensee or Employee. Unis \u2014 Unis Employee.</div>
       </div>
       <div class="full">
         <label>Keycard Action</label>
@@ -201,16 +201,16 @@
         <input type="text" class="f-fee-desc" placeholder="Describe the fee...">
       </div>
       <div class="full">
-        <label>Tenant Company Name</label>
-        <input type="text" class="f-company" placeholder="Enter Tenant Company Name...">
+        <label>Licensee Company Name</label>
+        <input type="text" class="f-company" placeholder="Enter Licensee Company Name...">
       </div>
       <div>
-        <label>Tenant First Name</label>
-        <input type="text" class="f-first" placeholder="Enter Tenant First Name...">
+        <label>Licensee First Name</label>
+        <input type="text" class="f-first" placeholder="Enter Licensee First Name...">
       </div>
       <div>
-        <label>Tenant Last Name</label>
-        <input type="text" class="f-last" placeholder="Enter Tenant Last Name...">
+        <label>Licensee Last Name</label>
+        <input type="text" class="f-last" placeholder="Enter Licensee Last Name...">
       </div>
       <div>
         <label>Keycard Number (10 digits)</label>
@@ -219,7 +219,7 @@
       </div>
       <div class="f-email-wrap">
         <label>Email</label>
-        <input type="email" class="f-email" placeholder="Enter Tenant's email to use for Unifi System...">
+        <input type="email" class="f-email" placeholder="Enter Licensee's email to use for Unifi System...">
       </div>
       <div class="f-phone-wrap">
         <label>Phone Number</label>
@@ -244,7 +244,7 @@
       </div>
       <div>
         <label>Company Name</label>
-        <input type="text" class="wf-company" placeholder="Enter Tenant Company Name...">
+        <input type="text" class="wf-company" placeholder="Enter Licensee Company Name...">
       </div>
       <div>
         <label>Unit Code</label>
@@ -264,7 +264,7 @@
       </div>
       <div class="wf-email-wrap">
         <label>Email</label>
-        <input type="email" class="wf-email" placeholder="Enter Tenant's email...">
+        <input type="email" class="wf-email" placeholder="Enter Licensee's email...">
       </div>
       <div class="wf-phone-wrap">
         <label>Phone Number</label>
@@ -279,7 +279,7 @@
         <label>Serves</label>
         <div class="syscheck">
           <label><input type="checkbox" class="pr-cubework" onchange="togglePrinterServes(this)"> Cubework</label>
-          <label><input type="checkbox" class="pr-tenant" onchange="togglePrinterServes(this)"> Tenant</label>
+          <label><input type="checkbox" class="pr-tenant" onchange="togglePrinterServes(this)"> Licensee</label>
         </div>
       </div>
       <div class="full">
@@ -315,14 +315,14 @@
       </div>
       <div>
         <label>Email</label>
-        <input type="email" class="pr-email" placeholder="Enter Tenant's email...">
+        <input type="email" class="pr-email" placeholder="Enter Licensee's email...">
       </div>
       <div>
         <label>Phone Number</label>
         <input type="tel" class="pr-phone" placeholder="000-000-0000" maxlength="12"
                oninput="this.value=formatPhone(this.value)">
       </div>
-    </div>`,document.getElementById("printerEntries").appendChild(e),renumberPrinter(),t&&t.focus&&scrollNewEntryIntoView(e)}function togglePrinterIssue(t){const e=t.closest(".entry")?.querySelector(".pr-issue-wrap");e&&(e.style.display=t.checked?"":"none")}function togglePrinterServes(t){const e=t.closest(".entry");if(!e)return;const n=e.querySelector(".pr-cubework")?.checked,a=e.querySelector(".pr-tenant")?.checked,s=e.querySelector(".pr-company-label"),p=e.querySelector(".pr-company");let u="Company Name",f="Enter Company Name...";n&&a?(u="Cubework / Tenant Company Name",f="Enter Cubework and Tenant Company Name..."):n?(u="Cubework Company Name",f="Enter Cubework Company Name..."):a&&(u="Tenant Company Name",f="Enter Tenant Company Name..."),s&&(s.textContent=u),p&&(p.placeholder=f),saveDraftState()}function removePrinterEntry(t){document.querySelectorAll("#printerEntries .entry").length<=1||(t.closest(".entry").remove(),renumberPrinter())}function updatePrinterRemoveButtons(){const t=document.querySelectorAll("#printerEntries .entry");t.forEach(e=>{e.querySelector(".remove").style.display=t.length>1?"":"none"})}function renumberPrinter(){document.querySelectorAll("#printerEntries .entry").forEach((t,e)=>{t.querySelector(".etitle").textContent="Entry "+(e+1)}),updatePrinterRemoveButtons(),saveDraftState()}function addPhoneEntry(t){const e=document.createElement("div");e.className="entry",e.innerHTML=`
+    </div>`,document.getElementById("printerEntries").appendChild(e),renumberPrinter(),t&&t.focus&&scrollNewEntryIntoView(e)}function togglePrinterIssue(t){const e=t.closest(".entry")?.querySelector(".pr-issue-wrap");e&&(e.style.display=t.checked?"":"none")}function togglePrinterServes(t){const e=t.closest(".entry");if(!e)return;const n=e.querySelector(".pr-cubework")?.checked,a=e.querySelector(".pr-tenant")?.checked,s=e.querySelector(".pr-company-label"),p=e.querySelector(".pr-company");let u="Company Name",f="Enter Company Name...";n&&a?(u="Cubework / Licensee Company Name",f="Enter Cubework and Licensee Company Name..."):n?(u="Cubework Company Name",f="Enter Cubework Company Name..."):a&&(u="Licensee Company Name",f="Enter Licensee Company Name..."),s&&(s.textContent=u),p&&(p.placeholder=f),saveDraftState()}function removePrinterEntry(t){document.querySelectorAll("#printerEntries .entry").length<=1||(t.closest(".entry").remove(),renumberPrinter())}function updatePrinterRemoveButtons(){const t=document.querySelectorAll("#printerEntries .entry");t.forEach(e=>{e.querySelector(".remove").style.display=t.length>1?"":"none"})}function renumberPrinter(){document.querySelectorAll("#printerEntries .entry").forEach((t,e)=>{t.querySelector(".etitle").textContent="Entry "+(e+1)}),updatePrinterRemoveButtons(),saveDraftState()}function addPhoneEntry(t){const e=document.createElement("div");e.className="entry",e.innerHTML=`
     <div class="etitle">Entry</div>
     <button class="remove" type="button" onclick="removePhoneEntry(this)">\u2715 Remove</button>
     <div class="grid">
@@ -339,7 +339,7 @@
       </div>
       <div>
         <label>Company Name</label>
-        <input type="text" class="ph-company" placeholder="Enter Tenant Company Name...">
+        <input type="text" class="ph-company" placeholder="Enter Licensee Company Name...">
       </div>
       <div>
         <label>Unit Code</label>
@@ -359,7 +359,7 @@
       </div>
       <div>
         <label>Email</label>
-        <input type="email" class="ph-email" placeholder="Enter Tenant's email...">
+        <input type="email" class="ph-email" placeholder="Enter Licensee's email...">
       </div>
       <div>
         <label>Phone Number</label>
@@ -383,7 +383,7 @@
       </div>
       <div>
         <label>Company Name</label>
-        <input type="text" class="ap-company" placeholder="Enter Tenant Company Name...">
+        <input type="text" class="ap-company" placeholder="Enter Licensee Company Name...">
       </div>
       <div>
         <label>Unit Code</label>
@@ -403,7 +403,7 @@
       </div>
       <div>
         <label>Email</label>
-        <input type="email" class="ap-email" placeholder="Enter Tenant's email...">
+        <input type="email" class="ap-email" placeholder="Enter Licensee's email...">
       </div>
       <div>
         <label>Phone Number</label>
@@ -449,8 +449,8 @@
 Phone: `+c.phone),c.activate?C.push("Action: Activate"):c.deactivate?C.push("Action: De-activate"):c.transfer&&C.push(`Action: Transfer
 From: `+c.transferFrom+`
 To: `+c.transferTo),c.fee&&C.push("Fee: "+c.feeDesc),C.join(`
-`)}),B="Requests submitted without a completed and signed keycard authorization form will not be processed.",k="For multiple keycard assignments, all users may sign the same authorization form, provided a valid photo ID for each user is included.",A="https://cubework365.sharepoint.com/:v:/s/Cubework_PropertyManagement/IQCvNT-3osupSoNyJUtJpUj6AW7GFpHOtwQl5cYh3fscmWg?e=6J2tU1",I=u.some(c=>c.unifi),x=["ar@cubework365.onmicrosoft.com","Novie.boston@cubework.com"],T=u.some(c=>c.fee),S="How to add Tenant to Unifi: "+A+`
-Or you can call/msg Huy.`,o='<a href="'+A+'">How to add Tenant to Unifi</a> or you can call/msg Huy.',d=u.some(c=>c.activate),l=u.some(c=>c.deactivate),i=u.some(c=>c.transfer),r=l&&!d&&!i,h=r?"Please De-activate the keycard(s).":i&&!d&&!l?"Please transfer the keycard(s).":"Please activate the keycard(s).",R=`Hello Team,
+`)}),B="Requests submitted without a completed and signed keycard authorization form will not be processed.",k="For multiple keycard assignments, all users may sign the same authorization form, provided a valid photo ID for each user is included.",A="https://cubework365.sharepoint.com/:v:/s/Cubework_PropertyManagement/IQCvNT-3osupSoNyJUtJpUj6AW7GFpHOtwQl5cYh3fscmWg?e=6J2tU1",I=u.some(c=>c.unifi),x=["ar@cubework365.onmicrosoft.com","Novie.boston@cubework.com"],T=u.some(c=>c.fee),S="How to add Licensee to Unifi: "+A+`
+Or you can call/msg Huy.`,o='<a href="'+A+'">How to add Licensee to Unifi</a> or you can call/msg Huy.',d=u.some(c=>c.activate),l=u.some(c=>c.deactivate),i=u.some(c=>c.transfer),r=l&&!d&&!i,h=r?"Please De-activate the keycard(s).":i&&!d&&!l?"Please transfer the keycard(s).":"Please activate the keycard(s).",R=`Hello Team,
 
 `+(r?"":B+`
 `+k+`
@@ -481,7 +481,7 @@ Everywhere else need the signed Contract or Addendum showing WiFi +$ on there mo
 
 `);v&&(k+=`
 
-`+E);const A=r=>r.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),I="REQUEST WILL BE IGNORED WITHOUT MANDATORY SIGNED DOCUMENT ",x="CONTRACT OR ADDENDUM",T=A(k).replace(I+x,'<span style="color:#f87171;font-weight:600;font-size:14px;">'+I+'</span><span style="color:#f87171;font-weight:bold;font-size:20px;">'+x+"</span>").replace(/\n/g,"<br>"),o=CC_EMAILS_WIFI.map((r,q)=>fmtAddr(CC_NAMES_WIFI[q],r)).concat(n).join(", "),d="mailto:"+encodeURIComponent(fmtAddr(TO_NAME,TO_EMAIL))+"?cc="+encodeURIComponent(o)+"&subject="+encodeURIComponent(f)+"&body="+encodeURIComponent(k),l="https://outlook.office.com/mail/deeplink/compose?mailtouri="+encodeURIComponent(d);window._draft={url:l},document.getElementById("pTo").textContent=TO_EMAIL,document.getElementById("pCc").textContent=CC_EMAILS_WIFI.concat(n).join(", "),document.getElementById("pSubject").textContent=f,document.getElementById("pBody").innerHTML=T;const i=document.getElementById("previewCard");i.style.display="block",i.scrollIntoView({behavior:"smooth"})}function generatePrinter(){const t=document.getElementById("err");t.style.display="none",document.querySelectorAll(".invalid").forEach(o=>o.classList.remove("invalid")),locInput.classList.remove("invalid"),requesterEmailInput.classList.remove("invalid");const e=[];locInput.value.trim()||(locInput.classList.add("invalid"),e.push("Enter or select a Cubework location."));const n=requesterEmailInput.value.trim();(!n||!EMAIL_RE.test(n))&&(requesterEmailInput.classList.add("invalid"),e.push("Enter your email so you can be Cc'd on the request."));const a=[];if(document.querySelectorAll("#printerEntries .entry").forEach((o,d)=>{const l=r=>o.querySelector(r),i={cubework:l(".pr-cubework").checked,tenant:l(".pr-tenant").checked,create:l(".pr-create").checked,troubleshoot:l(".pr-troubleshoot").checked,issue:l(".pr-issue").value.trim(),company:l(".pr-company").value.trim(),unit:l(".pr-unit").value.trim(),model:l(".pr-model").value.trim(),type:l(".pr-type").value,email:l(".pr-email").value.trim(),phone:l(".pr-phone").value.trim()};[".pr-company",".pr-unit",".pr-model",".pr-email",".pr-phone"].forEach(r=>{l(r).value.trim()||l(r).classList.add("invalid")}),i.type||l(".pr-type").classList.add("invalid"),(!i.company||!i.unit||!i.model||!i.type||!i.email||!i.phone)&&e.push("Entry "+(d+1)+": fill in all fields."),i.troubleshoot&&!i.issue&&(l(".pr-issue").classList.add("invalid"),e.push("Entry "+(d+1)+": describe the issue, or untick Troubleshoot.")),i.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email)&&(l(".pr-email").classList.add("invalid"),e.push("Entry "+(d+1)+": enter a valid email address.")),a.push(i)}),e.length){t.innerHTML=e.join("<br>"),t.style.display="block",document.getElementById("previewCard").style.display="none";return}const s=locInput.value.trim(),u=LOCATIONS.find(o=>o.label.toLowerCase()===s.toLowerCase())||{subjectName:s,bodyLine:s},f=u.subjectName+" - Printer Request",w=a.map(o=>{const d=[o.create?"Setup New Printer":null,o.troubleshoot?"Troubleshoot":null].filter(Boolean).join(", "),l=[o.cubework?"Cubework":null,o.tenant?"Tenant":null].filter(Boolean).join(", ");let i=o.company+" - "+o.unit+" - "+o.model+`
+`+E);const A=r=>r.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),I="REQUEST WILL BE IGNORED WITHOUT MANDATORY SIGNED DOCUMENT ",x="CONTRACT OR ADDENDUM",T=A(k).replace(I+x,'<span style="color:#f87171;font-weight:600;font-size:14px;">'+I+'</span><span style="color:#f87171;font-weight:bold;font-size:20px;">'+x+"</span>").replace(/\n/g,"<br>"),o=CC_EMAILS_WIFI.map((r,q)=>fmtAddr(CC_NAMES_WIFI[q],r)).concat(n).join(", "),d="mailto:"+encodeURIComponent(fmtAddr(TO_NAME,TO_EMAIL))+"?cc="+encodeURIComponent(o)+"&subject="+encodeURIComponent(f)+"&body="+encodeURIComponent(k),l="https://outlook.office.com/mail/deeplink/compose?mailtouri="+encodeURIComponent(d);window._draft={url:l},document.getElementById("pTo").textContent=TO_EMAIL,document.getElementById("pCc").textContent=CC_EMAILS_WIFI.concat(n).join(", "),document.getElementById("pSubject").textContent=f,document.getElementById("pBody").innerHTML=T;const i=document.getElementById("previewCard");i.style.display="block",i.scrollIntoView({behavior:"smooth"})}function generatePrinter(){const t=document.getElementById("err");t.style.display="none",document.querySelectorAll(".invalid").forEach(o=>o.classList.remove("invalid")),locInput.classList.remove("invalid"),requesterEmailInput.classList.remove("invalid");const e=[];locInput.value.trim()||(locInput.classList.add("invalid"),e.push("Enter or select a Cubework location."));const n=requesterEmailInput.value.trim();(!n||!EMAIL_RE.test(n))&&(requesterEmailInput.classList.add("invalid"),e.push("Enter your email so you can be Cc'd on the request."));const a=[];if(document.querySelectorAll("#printerEntries .entry").forEach((o,d)=>{const l=r=>o.querySelector(r),i={cubework:l(".pr-cubework").checked,tenant:l(".pr-tenant").checked,create:l(".pr-create").checked,troubleshoot:l(".pr-troubleshoot").checked,issue:l(".pr-issue").value.trim(),company:l(".pr-company").value.trim(),unit:l(".pr-unit").value.trim(),model:l(".pr-model").value.trim(),type:l(".pr-type").value,email:l(".pr-email").value.trim(),phone:l(".pr-phone").value.trim()};[".pr-company",".pr-unit",".pr-model",".pr-email",".pr-phone"].forEach(r=>{l(r).value.trim()||l(r).classList.add("invalid")}),i.type||l(".pr-type").classList.add("invalid"),(!i.company||!i.unit||!i.model||!i.type||!i.email||!i.phone)&&e.push("Entry "+(d+1)+": fill in all fields."),i.troubleshoot&&!i.issue&&(l(".pr-issue").classList.add("invalid"),e.push("Entry "+(d+1)+": describe the issue, or untick Troubleshoot.")),i.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(i.email)&&(l(".pr-email").classList.add("invalid"),e.push("Entry "+(d+1)+": enter a valid email address.")),a.push(i)}),e.length){t.innerHTML=e.join("<br>"),t.style.display="block",document.getElementById("previewCard").style.display="none";return}const s=locInput.value.trim(),u=LOCATIONS.find(o=>o.label.toLowerCase()===s.toLowerCase())||{subjectName:s,bodyLine:s},f=u.subjectName+" - Printer Request",w=a.map(o=>{const d=[o.create?"Setup New Printer":null,o.troubleshoot?"Troubleshoot":null].filter(Boolean).join(", "),l=[o.cubework?"Cubework":null,o.tenant?"Licensee":null].filter(Boolean).join(", ");let i=o.company+" - "+o.unit+" - "+o.model+`
 `+o.type+`
 Email: `+o.email+`
 Phone: `+o.phone;return l&&(i+=`

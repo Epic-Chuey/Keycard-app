@@ -83,7 +83,7 @@
       <label class="sign-label" for="signerNameInput">Signer's full name</label>
       <input type="text" id="signerNameInput" autocomplete="name" placeholder="Full name">
 
-      <!-- Photo ID removed (2026-09-22): the tenant only reviews, signs and
+      <!-- Photo ID removed (2026-09-22): the licensee only reviews, signs and
            submits. submitSignatureRequest no longer requires one. -->
 
       <label class="consent-row">
@@ -133,7 +133,7 @@
         el.textContent = "Closing…";
         window.close();
         // Fallback: some browsers block window.close() on a tab/window the
-        // page itself didn't open (e.g. one the tenant navigated to directly
+        // page itself didn't open (e.g. one the licensee navigated to directly
         // by clicking an email link that opened a NEW browser instance vs a
         // script-opened window/tab). If it didn't actually close, say so.
         setTimeout(function () {

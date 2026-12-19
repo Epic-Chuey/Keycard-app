@@ -76,6 +76,9 @@ Row summary (checkbox, expand toggle, Title, tag, Status select, Edit/Delete) al
 | `status` | `"active"\|"pending"\|"complete"`, default `"active"` |
 | `resolution`/`pendingReason` | `null` until set via own callable |
 | `attachments` | `{path,name}[]`, appended by `addIssueAttachment` |
+| `tags` | optional (2026-09-29), every category on the Issue (`tag` above stays the primary/pill). Set by Standup's Transfer to Issue; the row shows extra categories as read-only pills |
+| `conversationIds` / `sourceMessageIds` / `sourceSenderEmails` | optional (2026-09-29), `arrayUnion`ed by Standup's Transfer to Issue — what a later entry is matched to this Issue by. Issue-tab-created Issues don't have them (they still match on subject + location) |
+| `source` | optional, `"standup"` when created by Transfer to Issue |
 
 Firestore rules: `allow write: if false` — only write path is `functions/index.js` callables: `addIssueItem`, `updateIssueItem`, `setIssueItemStatus`, `setIssueItemTag`, `setIssueItemResolution`, `setIssueItemPendingReason`, `deleteIssueItem`, `addIssueAttachment`, `removeIssueAttachment` (same pattern as `roadmapItems`). `title`/`ticket`/`location`/`notes` editable via `updateIssueItem`; `tag` via that form or `setIssueItemTag` (inline pill); `region`/`state` set once, no edit path.
 
@@ -85,4 +88,4 @@ Firestore rules: `allow write: if false` — only write path is `functions/index
 
 ## Second creation path: Standup's "Transfer to Issue"
 
-[Standup](standup-tab.md)'s Report step Section 2 "Transfer to Issue" button calls `addIssueItem` per selected entry — same fields/`region`/`state` derivation. Transferred item is indistinguishable from a New-tab one. See [Standup tab](standup-tab.md) for field mapping.
+[Standup](standup-tab.md)'s "Transfer to Issue" (Pull step toolbar, and Report step Section 2) calls `transferStandupEntryToIssue` per selected entry (2026-09-29; used to call `addIssueItem` directly). It **matches an existing Issue first** — Conversation ID → Issue ID → source message → exact subject + location/ticket/requester → ticket — and updates it (categories unioned, dated update appended to `notes`, links added; title/status/region/history untouched), otherwise creates one through the same `buildNewIssueDoc` `addIssueItem` uses, so a created item looks like a New-tab one plus the optional link fields above. See [Standup tab](standup-tab.md#transfer-to-issue-from-pull-2026-09-29) for the full rules and field mapping.

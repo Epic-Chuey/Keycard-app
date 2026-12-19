@@ -25,6 +25,15 @@ service firebase.storage {
       allow write: if false;
     }
 
+    // Files attached to Tracking records (2026-10-26). Unlike the folders
+    // around it, clients get NO direct read either: Storage rules can't see
+    // the per-user "tracking" tab grant, so uploads AND downloads go through
+    // the add/getTrackingAttachment* callables (Admin SDK bypasses this rule),
+    // which enforce that grant on every access.
+    match /trackingAttachments/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     // Files attached to the Standup tab's "Summary for Kuan Goh" section
     // (2026-09-14) - uploaded via the addStandupAttachment callable (Admin
     // SDK bypasses this rule), same read-only-for-clients policy as

@@ -1,0 +1,18 @@
+# 2026-10-02 — Standup > Generate Report rendered as tables
+
+## What changed
+
+Standup's Generate Report output (and the Preview & Send Email modal/email built from the same data) now renders as label/value **tables** in the same visual style as CW Email Request's Preview Email table (`CW_TBL_STYLE`/`CW_TD_LABEL`/`CW_TD_SECTION` in `functions/emailRequest.js` — borders `#d0d7de`, label cells `#f6f8fa`, section rows `#eef2ff`, Arial 14px). Presentation only: no change to how Standup data is collected, summarized, saved or sent.
+
+- **Report document** (`buildStandupReportHtml`, so the live iframe, Download HTML/PDF and the saved `reportHtml` all match): the "Summary for Kuan Goh" card is replaced by tables — one **Category | Issue | Notes** table each for Cali Issues / Outside Cali Issues, a **Category | Location | Summary** table for Today's Standup, an **Attachments** one-cell table, and **Section 2 — Pull entries** as a **Category | Entry | Location** table (✓/☐ included mark rides in the Category cell; legend in the title — a fourth column squeezed Location to a sliver at narrow widths).
+- **Email** (`buildStandupReportEmailHtml` → `buildCaliIssuesSectionsHtml` + `buildTodaysStandupSectionHtml`): same Cali/Outside Cali/Today's Standup tables, from the Issue tab's structured items. Preview and Send still use one HTML string; `sendStandupCaliIssuesEmail` untouched.
+- **Shared helpers** (`src/app.js`, "Report tables" block above `buildStandupSummaryDetailSectionsHtml`): `standupTableHtml`, `standupTdHtml`, `standupDetailTableHtml`, `standupIssuesTablesHtml`, plus `standupDetailIncludedByTag` (extracted so the legacy block layout and the table layout read one source). `STANDUP_TBL_STYLE`/`STANDUP_TD_*` are a hand-synced client copy of the server-only `CW_*` strings.
+- **Editable intro text → table:** the Cali/Outside Cali intro is a hand-editable textarea (`standupSummaryIntroText`), so the report can't use structured data for it. `standupParseIntroSections()` reads it line by line (unindented `Heading:` = table, indented `Topic:` = category, `- text` = issue, split Issue/Notes on the first ` — `; any other non-empty line is kept as an issue row, never dropped).
+- **Untouched on purpose:** Saved-tab Summary panel (`buildStandupSummaryDetailSectionsHtml`, `standupBuildAttachmentsHtml` default mode), Excel export, Standup input form, Dashboard, CW Email Request's own Preview Email.
+- **Layout rules** (found by testing at a ~550px pane): label columns get fixed px widths (120px Category; 130px Section 2 Category) so headers never break mid-word, the main text column takes the remainder, cells use `overflow-wrap:anywhere` + `table-layout:fixed` so long unbroken text wraps in-cell and the table never overflows. Each table is a `.card` div so the PDF export's page-break measuring (which selects `.boss-summary, .card`) still treats it as one unsplittable block; the old `.boss-summary` wrapper is gone from the report.
+
+## Verification
+
+- `node --check` on `src/app.js` and rebuilt `public/app.js`.
+- A throwaway Node harness extracted the real builder functions from `src/app.js` (stubbing only data accessors) and rendered the report + email HTML with sample data incl. HTML-unsafe text, an unbroken 100+ char word, items with no location, an excluded entry, attachments, and a hand-typed stray intro line; viewed in the browser pane at ~550px and 1200px (no horizontal overflow; column widths measured) and the email at 560px.
+- The local Firebase emulator couldn't be signed into from the in-app browser (the page's requests to the Functions emulator on :5001 fail with `ERR_FAILED`), so the full signed-in Generate click-through was **not** exercised locally.

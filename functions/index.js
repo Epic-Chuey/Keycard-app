@@ -9,10 +9,10 @@ const{onCall,onRequest,HttpsError}=require("firebase-functions/v2/https"),{setGl
 // import isn't affected and matches Google's own current recommendation over
 // the namespaced statics. Untested in production but harmless there either
 // way - same class/methods either import path.
-const{Timestamp,FieldValue}=require("firebase-admin/firestore");setGlobalOptions({region:"us-central1",secrets:["MS_CLIENT_ID","MS_CLIENT_SECRET","MS_TENANT_ID","MS_REFRESH_TOKEN"]});const MAILBOX_USER=process.env.MAILBOX_USER||"huy.nguyen@cubework.com",OWNER_EMAIL=MAILBOX_USER,ACCESS_CONTROL_COLLECTION="accessControl",ROLE_RANK={view:1,edit:2,full:3};function normalizeEmail(t){return typeof t=="string"?t.trim().toLowerCase():""}const NAME_FROM_EMAIL_DENYLIST=new Set(["noreply","no-reply","donotreply","do-not-reply","info","support","helpdesk","admin","notifications","alerts","notification","mailer","postmaster","webmaster","system","automated"]);function nameFromEmail(t){if(typeof t!="string"||!t.includes("@"))return null;const e=t.split("@")[0];if(NAME_FROM_EMAIL_DENYLIST.has(e.toLowerCase().replace(/[._-]/g,"")))return null;const a=e.split(/[._+-]+/).filter(Boolean).filter(n=>!/^\d+$/.test(n));return a.length?a.map(n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()).join(" "):null}function senderDisplayName(t,e){const a=typeof t=="string"?t.trim():"";return a&&!a.includes("@")?a:nameFromEmail(e||a)||a||null}function normalizeStateCode(t){if(typeof t!="string")return null;const e=t.trim().toUpperCase();return e?e.slice(0,2):null}const MANAGEABLE_TABS=["standup","dailyTodo","roadmap","networkMap","emailRequestAttachmentsEmbed","issue"];
+const{Timestamp,FieldValue}=require("firebase-admin/firestore");setGlobalOptions({region:"us-central1",secrets:["MS_CLIENT_ID","MS_CLIENT_SECRET","MS_TENANT_ID","MS_REFRESH_TOKEN"]});const MAILBOX_USER=process.env.MAILBOX_USER||"huy.nguyen@cubework.com",OWNER_EMAIL=MAILBOX_USER,ACCESS_CONTROL_COLLECTION="accessControl",ROLE_RANK={view:1,edit:2,full:3};function normalizeEmail(t){return typeof t=="string"?t.trim().toLowerCase():""}const NAME_FROM_EMAIL_DENYLIST=new Set(["noreply","no-reply","donotreply","do-not-reply","info","support","helpdesk","admin","notifications","alerts","notification","mailer","postmaster","webmaster","system","automated"]);function nameFromEmail(t){if(typeof t!="string"||!t.includes("@"))return null;const e=t.split("@")[0];if(NAME_FROM_EMAIL_DENYLIST.has(e.toLowerCase().replace(/[._-]/g,"")))return null;const a=e.split(/[._+-]+/).filter(Boolean).filter(n=>!/^\d+$/.test(n));return a.length?a.map(n=>n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()).join(" "):null}function senderDisplayName(t,e){const a=typeof t=="string"?t.trim():"";return a&&!a.includes("@")?a:nameFromEmail(e||a)||a||null}function normalizeStateCode(t){if(typeof t!="string")return null;const e=t.trim().toUpperCase();return e?e.slice(0,2):null}const MANAGEABLE_TABS=["standup","dailyTodo","roadmap","networkMap","homeSystems","emailRequestAttachmentsEmbed","issue","tracking","keycardRequest","cubeworkIT"];
 // "networkMap" (2026-09-29, Network Map Tool grant) is opt-in only - never
 // part of any implicit "all tabs" snapshot, see migrateAccessControlPermissions.
-const MANAGEABLE_TABS_NEVER_IMPLIED=["networkMap"];
+const MANAGEABLE_TABS_NEVER_IMPLIED=["networkMap","homeSystems","tracking","keycardRequest","cubeworkIT"];
 // sanitizeTabs (and the sibling era sanitizers just below) used to collapse
 // "every current option checked" down to null, on the theory that null means
 // "unrestricted." That was the bug (2026-09-02, "no automatic access
@@ -84,7 +84,7 @@ const ERA_TREE={
     LAPTOP_PHONE:{label:"Laptop/Phone",children:{NEW_HIRE:"New Hire",LAPTOP:"Laptop",PHONE:"Phone"}},
     PRINTER:{label:"Printer",children:{
       CUBEWORK:{label:"Cubework",children:{SETUP_NEW_PRINTER:"Setup New Printer",NEW_REPLACE_PRINTER:"New/Replace Printer",TROUBLESHOOT:"Troubleshoot"}},
-      TENANT:{label:"Tenant",children:{TROUBLESHOOT:"Troubleshoot"}},
+      TENANT:{label:"Licensee",children:{TROUBLESHOOT:"Troubleshoot"}},
     }},
   }},
 };
@@ -661,7 +661,7 @@ exports.deleteSharedEmailHistory = onCall({ timeoutSeconds: 30 }, async (request
 // mirrors sharedEmailHistory above exactly (one doc per fixed field key, up
 // to SHARED_PHONE_HISTORY_MAX most-recent deduped entries, written only via
 // these two callables), added for the CW Email Request tab's Replacement
-// Tenant Phone field. Dedup compares digits-only so "555-123-4567" and
+// Licensee Phone field. Dedup compares digits-only so "555-123-4567" and
 // "(555) 123-4567" collide, but the ORIGINAL formatted string is what's
 // stored/returned (the client already live-formats to ###-###-#### as you
 // type, so in practice everything saved is already in that shape). See the
@@ -773,23 +773,23 @@ exports.logKeycardFormSignature = onCall({ timeoutSeconds: 30 }, async (request)
 });
 
 // Keycard Form remote e-signature workflow (added 2026-08-18) - lets a
-// staff member send the tenant/customer a secure, single-use link to sign
+// staff member send the licensee/customer a secure, single-use link to sign
 // their own card's signature field remotely (email/phone, no in-person
-// drawing by staff, no Firebase Auth account on the tenant's side at all),
+// drawing by staff, no Firebase Auth account on the licensee's side at all),
 // with the completed PDF and an audit record automatically synced back
 // into this app. See docs/email-request-attachments-embed-tab.md.
 //
 // Security model: the token IS the credential (crypto.randomBytes(32) hex,
 // 256 bits - not brute-forceable), same trust model as a password-reset or
 // DocuSign envelope link, not this app's normal Firebase Auth + role model
-// - a tenant has no @cubework.com account. Both public endpoints below are
+// - a licensee has no @cubework.com account. Both public endpoints below are
 // onRequest (no request.auth check possible/expected), reached only via the
 // Hosting rewrites in firebase.json (same-origin from public/sign.html, no
 // CORS needed) and are the ONLY things a client without a role may call in
 // this whole file.
 // - createKeycardSignatureRequest (onCall, staff-only) mints the token,
 //   stores everything needed to finish the document later, and emails the
-//   tenant the link via the same delegated Graph mailbox every other
+//   licensee the link via the same delegated Graph mailbox every other
 //   outgoing email in this app already uses.
 // - getSignatureRequest (public GET) lets sign.html render the pending
 //   request without exposing anything beyond the display fields.
@@ -804,7 +804,7 @@ exports.logKeycardFormSignature = onCall({ timeoutSeconds: 30 }, async (request)
 //   in-person flow uses (submittedByEmail is a "remote-signer:<email>"
 //   marker rather than an authenticated staff email, since there is none),
 //   and only then flips status to "completed". A build/save failure reverts
-//   status back to "pending" so the tenant can retry instead of the link
+//   status back to "pending" so the licensee can retry instead of the link
 //   being permanently stuck.
 // - getSignedKeycardFormPdf (onCall, staff-only) is how the completed PDF
 //   gets back into the app - same base64-download pattern as
@@ -889,7 +889,7 @@ function sanitizeOtherSignatures(arr, excludeField) {
 }
 // Builds the COMPLETE {fieldValues, checkboxFields, photoIdSelections,
 // signatures} for the signed PDF from the LIVE keycardRequestHistory doc at
-// the moment the tenant actually signs, instead of trusting the narrow
+// the moment the licensee actually signs, instead of trusting the narrow
 // per-card fieldValues snapshot captured back when the signature request was
 // first sent (see createKeycardSignatureRequest) - that snapshot only ever
 // held 5 outer + 4 per-card TEXT fields for the one card being sent, so the
@@ -974,7 +974,7 @@ exports.createKeycardSignatureRequest = onCall({ timeoutSeconds: 30 }, async (re
   // Staff/requester address from the Keycard Form's "Your Email..." field -
   // distinct from tenantEmail above. Persisted here so
   // submitSignatureRequest can notify the staff member who filed the
-  // request once the tenant signs, instead of notifying the tenant back
+  // request once the licensee signs, instead of notifying the licensee back
   // (bug report 2026-09-21). Falls back to createdBy (the logged-in
   // sender's auth email) when a caller doesn't supply a valid one, so an
   // older client or a blank "Your Email..." field never yields a request
@@ -1024,11 +1024,11 @@ exports.createKeycardSignatureRequest = onCall({ timeoutSeconds: 30 }, async (re
     day: "numeric",
   });
   // Greeting line per Huy's spec (2026-09-20 pass): "[Company Name] -
-  // [Tenant First Last name]", gracefully degrading when either half is
+  // [Licensee First Last name]", gracefully degrading when either half is
   // missing (companyName is optional - not every card has one on file) so
   // the greeting never reads as "Hello - ," or "Hello ,". The subject line
   // (2026-09-22) reuses the same joined name so multi-card requests each get
-  // a subject naming THEIR OWN card's company/tenant, not a shared one -
+  // a subject naming THEIR OWN card's company/licensee, not a shared one -
   // this function already runs once per targetField/card, so no extra
   // per-card fan-out is needed here.
   const greetingName = [companyName, tenantName].filter(Boolean).join(" - ");
@@ -1117,7 +1117,7 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
   const consented = body.consented === true;
   const signaturePngBase64 = typeof body.signaturePngBase64 === "string" ? body.signaturePngBase64 : "";
   // Photo ID is NO LONGER required (2026-09-22, Choose an Entry +
-  // multi-keycard pass): sign.html stopped collecting it and the tenant signs
+  // multi-keycard pass): sign.html stopped collecting it and the licensee signs
   // and submits without one. A Photo ID that still arrives (an older, cached
   // copy of sign.html) is kept exactly as before; its absence never blocks.
   const photoIdBase64 = typeof body.photoIdBase64 === "string" ? body.photoIdBase64 : "";
@@ -1175,10 +1175,10 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
       metadata: { cacheControl: "private, max-age=0" },
     });
 
-    // Per Huy's request (2026-08-21): keep the tenant's raw signature image
+    // Per Huy's request (2026-08-21): keep the licensee's raw signature image
     // and photo ID retrievable on their own (not just baked into the PDF),
     // so the CW Email Request card can ink the actual signature onto its
-    // own canvas and attach the photo ID once the tenant comes back.
+    // own canvas and attach the photo ID once the licensee comes back.
     const signaturePngPath = `signatureRequests/${token}-signature.png`;
     // signaturePngBase64 is sign.html's canvas.toDataURL("image/png") VERBATIM
     // - a full "data:image/png;base64,...." string, not bare base64. Every
@@ -1228,7 +1228,7 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
     // Captured once, right here, so the value used in the completedAt field
     // written below and the value used in the staff notification email
     // (further down, after the Storage/Firestore writes) are the SAME
-    // instant - the actual moment the tenant's signature+Photo ID submission
+    // instant - the actual moment the licensee's signature+Photo ID submission
     // was accepted, not whenever the notification email happens to go out.
     const completedAtDate = new Date();
     await ref.update({
@@ -1299,7 +1299,7 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
 
     try {
       const graphClient = await getGraphClientForSend();
-      // "[Tenant Company Name] - [Tenant First Last name]" per Huy's spec
+      // "[Licensee Company Name] - [Licensee First Last name]" per Huy's spec
       // (2026-09-20 pass) - falls back to just the signer's typed name if
       // neither companyName nor tenantName was on file for this request.
       const signedByLabel = [d.companyName, d.tenantName].filter(Boolean).join(" - ") || signerName;
@@ -1321,7 +1321,7 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
             (d.fieldValues && d.fieldValues["card" + notifyCardNumber + "_keycard_number"]))) ||
         "";
       // Staff/requester address ("Your Email..." on the Keycard Form),
-      // NOT the tenant who just signed - this notification must go back to
+      // NOT the licensee who just signed - this notification must go back to
       // whoever filed the request, never to d.tenantEmail (bug report
       // 2026-09-21). Falls back to createdBy (the sender's auth email) for
       // requests created before requesterEmail was persisted.
@@ -1330,7 +1330,7 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
       await sendPlainHtmlEmail(graphClient, {
         toEmail: staffNotifyEmail,
         // Subject/greeting (2026-09-22 pass) reuse signedByLabel above
-        // ("[Company Name] - [Tenant First Last name]", falling back to the
+        // ("[Company Name] - [Licensee First Last name]", falling back to the
         // typed signerName when neither is on file) so subject and body stay
         // in sync and both degrade the same way.
         subject: "Signed: Cubework Keycard Form" + (signedByLabel ? " - " + signedByLabel : ""),
@@ -1341,11 +1341,11 @@ exports.submitSignatureRequest = onRequest({ timeoutSeconds: 60 }, async (req, r
           `<p>Signed Date &amp; Time: ${escapeHtmlForEmail(signedDateTimeLabel)}</p>` +
           `<p>Keycard Number: ${keycardNumber ? escapeHtmlForEmail(keycardNumber) : "N/A"}</p>` +
           `<p>The signed Keycard Form is attached.</p>` +
-          `<p>Open the Cubework Email Request tab, click on Submission, click on Edit, and ensure the Signature is attached.</p>` +
-          `<p><a href="${PUBLIC_APP_ORIGIN}/">Open Cubework Email Request</a></p>`,
+          `<p>Open the Email Request tab, click on Submission, click on Edit, and ensure the Signature is attached.</p>` +
+          `<p><a href="${PUBLIC_APP_ORIGIN}/">Open Email Request</a></p>`,
         // The signed Keycard Form itself (2026-09-22) - the same bytes just
         // stored at signatureRequests/{token}.pdf and served to the app by
-        // getSignedKeycardFormPdf. Named per card so two tenants' forms on
+        // getSignedKeycardFormPdf. Named per card so two licensees' forms on
         // one request never share a filename in the Requester's inbox.
         attachments: [{
           name: `Signed_Keycard_Form${notifyCardNumber ? "_Card" + notifyCardNumber : ""}${keycardNumber ? "_" + String(keycardNumber).replace(/[^0-9A-Za-z]/g, "") : ""}.pdf`,
@@ -1377,7 +1377,7 @@ exports.getSignedKeycardFormPdf = onCall({ timeoutSeconds: 30 }, async (request)
   }
   try {
     const [bytes] = await bucket.file(d.signedPdfPath).download();
-    // Per Huy's request (2026-08-21): also hand back the tenant's raw
+    // Per Huy's request (2026-08-21): also hand back the licensee's raw
     // signature image and photo ID (when this request saved them - older
     // completed requests predate these fields) so the caller can ink the
     // signature onto its own canvas and attach the photo ID, not just the
@@ -1574,7 +1574,7 @@ exports.saveKeycardIssuedBySignature = onCall({ timeoutSeconds: 30 }, async (req
 
 // Used by the in-person Keycard Form modal (staff is authenticated, so a
 // plain onCall works here - contrast with submitSignatureRequest's public
-// onRequest, needed because a remote tenant has no session at all).
+// onRequest, needed because a remote licensee has no session at all).
 exports.uploadKeycardPhotoId = onCall({ timeoutSeconds: 60 }, async (request) => {
   await requireRole(request, "view");
   const data = request.data || {};
@@ -1682,7 +1682,7 @@ exports.buildKeycardHistoryFormPdf = onCall({ timeoutSeconds: 60 }, async (reque
   const requestId = typeof data.requestId === "string" && KEYCARD_REQUEST_ID_RE.test(data.requestId) ? data.requestId : "";
   if (!requestId) throw new HttpsError("invalid-argument", "A valid requestId is required.");
   // cardNumber (2026-09-22, one email per keycard): build just that card's
-  // form - its own Deal & Licensee fields, its tenant's signature and the
+  // form - its own Deal & Licensee fields, its licensee's signature and the
   // Issued By sign-off - for that card's own email (buildKeycardFormPdfInputsFromHistory's
   // onlyCard). Omitted = the original whole-submission form.
   const cardNumber = typeof data.cardNumber === "string" && KEYCARD_CARD_NUMBER_RE.test(data.cardNumber) ? data.cardNumber : "";
@@ -1690,7 +1690,7 @@ exports.buildKeycardHistoryFormPdf = onCall({ timeoutSeconds: 60 }, async (reque
   if (!snap.exists) throw new HttpsError("not-found", "No submission found for that requestId.");
   const hist = snap.data();
   const inputs = buildKeycardFormPdfInputsFromHistory(hist, { onlyCard: cardNumber ? Number(cardNumber) : null });
-  // A tenant who signed while no staff browser was open has signedCards[n]
+  // A licensee who signed while no staff browser was open has signedCards[n]
   // but no signIdSignatures[n] yet (only the client's finishRemoteSignature()
   // writes that) - take their ink from the completed signature request
   // itself so the form never goes out unsigned. Card-scoped builds only.
@@ -2146,7 +2146,15 @@ exports.migrateTagCatalogsToShared=onCall({timeoutSeconds:300},async t=>{require
 // (Standup's Transfer to Issue, 2026-09-29) so both build a brand-new Issue
 // doc identically - the Standup path just layers extra link fields on top.
 function buildNewIssueDoc(data,email){const e=(data?.title||"").trim();if(!e)throw new HttpsError("invalid-argument","title (non-empty string) is required.");const a=US_STATE_CODES.includes(data?.state)?data.state:null,n=a?issueRegionForState(a):ISSUE_REGIONS.includes(data?.region)?data.region:"cali",o=(data?.ticket||"").trim(),i=(data?.location||"").trim(),d=(data?.notes||"").trim(),r=isValidSharedTagKey(data?.tag)?data.tag:null;return{region:n,doc:{title:e,ticket:o||null,location:i||null,region:n,state:a,tag:r,notes:d||null,status:"active",resolution:null,pendingReason:null,attachments:[],createdAt:FieldValue.serverTimestamp(),createdBy:email}}}
-exports.addIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{doc:e,region:n}=buildNewIssueDoc(t.data,t.auth.token.email);return{ok:!0,id:(await db.collection(ISSUE_COLLECTION).add(e)).id,region:n}}),exports.updateIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{},a=(t.data?.title||"").trim();if(!e||!a)throw new HttpsError("invalid-argument","itemId (string) and title (non-empty string) are required.");const n=(t.data?.ticket||"").trim(),o=(t.data?.location||"").trim(),i=(t.data?.notes||"").trim(),d=isValidSharedTagKey(t.data?.tag)?t.data.tag:null;return await db.collection(ISSUE_COLLECTION).doc(e).set({title:a,ticket:n||null,location:o||null,notes:i||null,tag:d,updatedAt:FieldValue.serverTimestamp(),updatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemStatus=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e,status:a}=t.data||{};if(!e||!ISSUE_STATUSES.includes(a))throw new HttpsError("invalid-argument","itemId (string) and status (active|pending|complete) are required.");return await db.collection(ISSUE_COLLECTION).doc(e).set({status:a,statusUpdatedAt:FieldValue.serverTimestamp(),statusUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemTag=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=isValidSharedTagKey(t.data?.tag)?t.data.tag:null;return await db.collection(ISSUE_COLLECTION).doc(e).set({tag:a,tagUpdatedAt:FieldValue.serverTimestamp(),tagUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemResolution=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=(t.data?.resolution||"").trim();return await db.collection(ISSUE_COLLECTION).doc(e).set({resolution:a||null,resolutionUpdatedAt:FieldValue.serverTimestamp(),resolutionUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemPendingReason=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=(t.data?.pendingReason||"").trim();return await db.collection(ISSUE_COLLECTION).doc(e).set({pendingReason:a||null,pendingReasonUpdatedAt:FieldValue.serverTimestamp(),pendingReasonUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.deleteIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");return await db.collection(ISSUE_COLLECTION).doc(e).delete(),{ok:!0}});const MAX_ISSUE_ATTACHMENT_BYTES=8*1024*1024;exports.addIssueAttachment=onCall({timeoutSeconds:60},async t=>{await requireRole(t,"edit");const{itemId:e,fileName:a,contentType:n,base64Data:o}=t.data||{};if(!e||!a||!o)throw new HttpsError("invalid-argument","itemId, fileName, and base64Data are required.");const i=Buffer.from(o,"base64");if(i.length>MAX_ISSUE_ATTACHMENT_BYTES)throw new HttpsError("invalid-argument","File is too large (max 8 MB).");const d=a.replace(/[^a-zA-Z0-9._-]/g,"_"),r=`issueAttachments/${e}/${Date.now()}-${d}`;return await bucket.file(r).save(i,{contentType:n||"application/octet-stream",metadata:{cacheControl:"public, max-age=31536000"}}),await db.collection(ISSUE_COLLECTION).doc(e).set({attachments:FieldValue.arrayUnion({path:r,name:a})},{merge:!0}),{ok:!0,path:r}}),exports.removeIssueAttachment=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e,path:a}=t.data||{};if(!e||!a)throw new HttpsError("invalid-argument","itemId and path are required.");if(!a.startsWith(`issueAttachments/${e}/`))throw new HttpsError("invalid-argument","path does not belong to this item.");const n=db.collection(ISSUE_COLLECTION).doc(e),d=((await n.get()).data()?.attachments||[]).filter(r=>r.path!==a);return await n.set({attachments:d},{merge:!0}),bucket.file(a).delete().catch(()=>{}),{ok:!0}}),exports.migrateRoadmapActiveToPlanning=onCall({timeoutSeconds:60},async t=>{await requireRole(t,"full");const e=await db.collection(ROADMAP_COLLECTION).get();let a=db.batch(),n=0,o=0;for(const i of e.docs){const d=i.data();(d.status||(d.completed?"complete":"active"))==="active"&&(a.set(i.ref,{status:"planning"},{merge:!0}),o++,n++,n>=400&&(await a.commit(),a=db.batch(),n=0))}return n>0&&await a.commit(),{updated:o}}),exports.getMyRole=onCall({timeoutSeconds:15},async t=>{if(!t.auth)throw new HttpsError("unauthenticated","Sign in first.");const{role:e,tabs:a,eraModes:m,eraKeycardActions:k,eraHardwareCategories:h,eraPermissions:p,showVideo:n,disableAnimations:s}=await getAccessInfo(t.auth.token.email);return{role:e,tabs:a,eraModes:m,eraKeycardActions:k,eraHardwareCategories:h,eraPermissions:p,showVideo:n,disableAnimations:s}});const VALID_ROLES=["view","edit","full"],VALID_POSITIONS=["dev","sale","facilityLead","facilityManager","boss","hr"];function sanitizePosition(t){return VALID_POSITIONS.includes(t)?t:null}exports.addAuthorizedUser=onCall({timeoutSeconds:30},async t=>{
+exports.addIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{doc:e,region:n}=buildNewIssueDoc(t.data,t.auth.token.email);return{ok:!0,id:(await db.collection(ISSUE_COLLECTION).add(e)).id,region:n}}),exports.updateIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{},a=(t.data?.title||"").trim();if(!e||!a)throw new HttpsError("invalid-argument","itemId (string) and title (non-empty string) are required.");const n=(t.data?.ticket||"").trim(),o=(t.data?.location||"").trim(),i=(t.data?.notes||"").trim(),d=isValidSharedTagKey(t.data?.tag)?t.data.tag:null;return await db.collection(ISSUE_COLLECTION).doc(e).set({title:a,ticket:n||null,location:o||null,notes:i||null,tag:d,updatedAt:FieldValue.serverTimestamp(),updatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemStatus=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e,status:a}=t.data||{};if(!e||!ISSUE_STATUSES.includes(a))throw new HttpsError("invalid-argument","itemId (string) and status (active|pending|complete) are required.");return await db.collection(ISSUE_COLLECTION).doc(e).set({status:a,statusUpdatedAt:FieldValue.serverTimestamp(),statusUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemTag=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=isValidSharedTagKey(t.data?.tag)?t.data.tag:null;return await db.collection(ISSUE_COLLECTION).doc(e).set({tag:a,tagUpdatedAt:FieldValue.serverTimestamp(),tagUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemResolution=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=(t.data?.resolution||"").trim();return await db.collection(ISSUE_COLLECTION).doc(e).set({resolution:a||null,resolutionUpdatedAt:FieldValue.serverTimestamp(),resolutionUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.setIssueItemPendingReason=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");const a=(t.data?.pendingReason||"").trim();return await db.collection(ISSUE_COLLECTION).doc(e).set({pendingReason:a||null,pendingReasonUpdatedAt:FieldValue.serverTimestamp(),pendingReasonUpdatedBy:t.auth.token.email},{merge:!0}),{ok:!0}}),exports.deleteIssueItem=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e}=t.data||{};if(!e)throw new HttpsError("invalid-argument","itemId (string) is required.");return await db.collection(ISSUE_COLLECTION).doc(e).delete(),{ok:!0}});const MAX_ISSUE_ATTACHMENT_BYTES=8*1024*1024;exports.addIssueAttachment=onCall({timeoutSeconds:60},async t=>{await requireRole(t,"edit");const{itemId:e,fileName:a,contentType:n,base64Data:o}=t.data||{};if(!e||!a||!o)throw new HttpsError("invalid-argument","itemId, fileName, and base64Data are required.");const i=Buffer.from(o,"base64");if(i.length>MAX_ISSUE_ATTACHMENT_BYTES)throw new HttpsError("invalid-argument","File is too large (max 8 MB).");const d=a.replace(/[^a-zA-Z0-9._-]/g,"_"),r=`issueAttachments/${e}/${Date.now()}-${d}`;return await bucket.file(r).save(i,{contentType:n||"application/octet-stream",metadata:{cacheControl:"public, max-age=31536000"}}),await db.collection(ISSUE_COLLECTION).doc(e).set({attachments:FieldValue.arrayUnion({path:r,name:a})},{merge:!0}),{ok:!0,path:r}}),exports.removeIssueAttachment=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const{itemId:e,path:a}=t.data||{};if(!e||!a)throw new HttpsError("invalid-argument","itemId and path are required.");if(!a.startsWith(`issueAttachments/${e}/`))throw new HttpsError("invalid-argument","path does not belong to this item.");const n=db.collection(ISSUE_COLLECTION).doc(e),d=((await n.get()).data()?.attachments||[]).filter(r=>r.path!==a);return await n.set({attachments:d},{merge:!0}),bucket.file(a).delete().catch(()=>{}),{ok:!0}}),exports.migrateRoadmapActiveToPlanning=onCall({timeoutSeconds:60},async t=>{await requireRole(t,"full");const e=await db.collection(ROADMAP_COLLECTION).get();let a=db.batch(),n=0,o=0;for(const i of e.docs){const d=i.data();(d.status||(d.completed?"complete":"active"))==="active"&&(a.set(i.ref,{status:"planning"},{merge:!0}),o++,n++,n>=400&&(await a.commit(),a=db.batch(),n=0))}return n>0&&await a.commit(),{updated:o}}),exports.getMyRole=onCall({timeoutSeconds:15},async t=>{if(!t.auth)throw new HttpsError("unauthenticated","Sign in first.");const{role:e,tabs:a,eraModes:m,eraKeycardActions:k,eraHardwareCategories:h,eraPermissions:p,showVideo:n,disableAnimations:s}=await getAccessInfo(t.auth.token.email);
+// Global "animations for everyone" switch (owner-set via setAnimationsForAll
+// below) - the client lets it override both the per-user disableAnimations
+// flag and the non-admin default, without touching either stored value.
+const animationsForAll=(await db.collection(APP_SETTINGS_COLLECTION).doc(APP_SETTINGS_GLOBAL_DOC).get()).data()?.animationsForAll===!0;
+return{role:e,tabs:a,eraModes:m,eraKeycardActions:k,eraHardwareCategories:h,eraPermissions:p,showVideo:n,disableAnimations:s,animationsForAll}});
+const APP_SETTINGS_COLLECTION="appSettings",APP_SETTINGS_GLOBAL_DOC="global";
+exports.setAnimationsForAll=onCall({timeoutSeconds:15},async t=>{requireOwner(t);const e=t.data?.enabled===!0;await db.collection(APP_SETTINGS_COLLECTION).doc(APP_SETTINGS_GLOBAL_DOC).set({animationsForAll:e,animationsForAllUpdatedBy:t.auth.token.email,animationsForAllUpdatedAt:FieldValue.serverTimestamp()},{merge:!0});return{ok:!0,animationsForAll:e}});
+const VALID_ROLES=["view","edit","full"],VALID_POSITIONS=["dev","sale","facilityLead","facilityManager","boss","hr"];function sanitizePosition(t){return VALID_POSITIONS.includes(t)?t:null}exports.addAuthorizedUser=onCall({timeoutSeconds:30},async t=>{
   requireOwner(t);
   const e=normalizeEmail(t.data?.email),a=t.data?.role;
   if(!e||!e.includes("@")||!VALID_ROLES.includes(a))throw new HttpsError("invalid-argument","A valid email and role (view|edit|full) are required.");
@@ -2285,7 +2293,7 @@ exports.migrateAccessControlPermissions=onCall({timeoutSeconds:120},async t=>{
 //    REPLACEMENT/ACTIVATE leaves, or fold them into an existing one) from
 //    Huy - still open.
 //  - printer: HARDWARE.PRINTER.<CUBEWORK|TENANT>.<SETUP_NEW_PRINTER|
-//    NEW_REPLACE_PRINTER|TROUBLESHOOT> from fields.cubework/tenant +
+//    NEW_REPLACE_PRINTER|TROUBLESHOOT> from fields.cubework/licensee +
 //    create/troubleshoot/newreplace (GENERIC_CONFIG.printer's hasServes).
 //  - app: mode:"app" predates the Laptop/Phone split and nothing in the
 //    current UI submits it anymore (buildLaptop/buildPhone route Software's
@@ -2459,3 +2467,181 @@ exports.saveStandupCategoryRules=onCall({timeoutSeconds:30},async t=>{
   }
   return{ok:!0,created:o,updated:i};
 }),exports.deleteStandupCategoryRule=onCall({timeoutSeconds:30},async t=>{await requireRole(t,"edit");const e=normalizeEmail(t.auth.token.email),a=typeof t.data?.ruleId=="string"?t.data.ruleId.trim():"";if(!a)throw new HttpsError("invalid-argument","ruleId (string) is required.");const n=db.collection(STANDUP_CATEGORY_RULES_COLLECTION).doc(a),o=await n.get();if(!o.exists)return{ok:!0};if(o.data().owner!==e)throw new HttpsError("permission-denied","That rule belongs to another user.");return await n.delete(),{ok:!0}});
+
+// Tracking tab (2026-10-03) - incoming-delivery tracker, one doc per package at
+// trackingItems/{itemId}; see functions/tracking.js for the field model.
+// Same write path as issueItems (callables only, rules are write:false), plus
+// an explicit "tracking" tab check: the Firestore read rule already requires
+// that grant, so a user without it can neither see nor change these records
+// (the owner's tabs list is null = unrestricted).
+const{TRACKING_COLLECTION,sanitizeTrackingInput}=require("./tracking");
+async function requireTrackingAccess(t,minRole="edit"){
+  await requireRole(t,minRole);
+  const info=await getAccessInfo(t.auth.token.email);
+  if(info.tabs!==null&&!(Array.isArray(info.tabs)&&info.tabs.includes("tracking")))throw new HttpsError("permission-denied","You don't have access to Tracking.");
+}
+const trackingInput=t=>sanitizeTrackingInput(t.data,m=>new HttpsError("invalid-argument",m));
+exports.addTrackingItem=onCall({timeoutSeconds:30},async t=>{
+  await requireTrackingAccess(t);
+  const f=trackingInput(t);
+  const ref=await db.collection(TRACKING_COLLECTION).add({...f,createdAt:FieldValue.serverTimestamp(),createdBy:t.auth.token.email});
+  return{ok:!0,id:ref.id};
+});
+exports.updateTrackingItem=onCall({timeoutSeconds:30},async t=>{
+  await requireTrackingAccess(t);
+  const id=typeof t.data?.itemId==="string"?t.data.itemId.trim():"";
+  if(!id)throw new HttpsError("invalid-argument","itemId (string) is required.");
+  const f=trackingInput(t),ref=db.collection(TRACKING_COLLECTION).doc(id);
+  if(!(await ref.get()).exists)throw new HttpsError("not-found","That tracking record no longer exists.");
+  await ref.set({...f,updatedAt:FieldValue.serverTimestamp(),updatedBy:t.auth.token.email},{merge:!0});
+  return{ok:!0};
+});
+exports.deleteTrackingItem=onCall({timeoutSeconds:30},async t=>{
+  await requireTrackingAccess(t);
+  const id=typeof t.data?.itemId==="string"?t.data.itemId.trim():"";
+  if(!id)throw new HttpsError("invalid-argument","itemId (string) is required.");
+  await db.collection(TRACKING_COLLECTION).doc(id).delete();
+  // Attachment files go with the record (best effort - an orphaned file is harmless, a failed delete mustn't fail the call).
+  await bucket.deleteFiles({prefix:`${TRACKING_ATTACHMENT_PREFIX}/${id}/`}).catch(e=>console.error("deleteTrackingItem: could not remove attachments:",e.message));
+  return{ok:!0};
+});
+// Tracking attachments (2026-10-26): files in Storage under trackingAttachments/{itemId}/, metadata in
+// trackingItems/{itemId}.attachments [{path,name,contentType,size,uploadedAt,uploadedBy}]. Pure rules live in
+// ./trackingAttachments.js. storage.rules gives clients no direct access at all - reads come back through
+// getTrackingAttachmentData so the "tracking" tab grant is enforced on every download.
+const{TRACKING_ATTACHMENT_PREFIX,MAX_TRACKING_ATTACHMENTS,validateTrackingUpload,trackingAttachmentPath,pathBelongsToItem,attachmentsOf,renamedAttachmentName}=require("./trackingAttachments");
+const trackingItemId=t=>{const id=typeof t.data?.itemId==="string"?t.data.itemId.trim():"";if(!id||id.includes("/"))throw new HttpsError("invalid-argument","itemId (string) is required.");return id};
+const trackingAttachmentPathArg=(path,id)=>{if(!pathBelongsToItem(path,id))throw new HttpsError("invalid-argument","path does not belong to this record.");return path};
+// Runs fn(currentAttachments) -> {next} in a transaction so simultaneous uploads/removals never overwrite each other.
+async function mutateTrackingAttachments(id,fn){
+  const ref=db.collection(TRACKING_COLLECTION).doc(id);
+  return await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists)throw new HttpsError("not-found","That tracking record no longer exists.");
+    const result=fn(attachmentsOf(snap.data()));
+    tx.update(ref,{attachments:result.next});
+    return result;
+  });
+}
+exports.addTrackingAttachment=onCall({timeoutSeconds:60,memory:"512MiB"},async t=>{
+  await requireTrackingAccess(t);
+  const id=trackingItemId(t);
+  const replacePath=typeof t.data?.replacePath==="string"&&t.data.replacePath?trackingAttachmentPathArg(t.data.replacePath,id):null;
+  const up=validateTrackingUpload(t.data,m=>new HttpsError("invalid-argument",m));
+  if(!(await db.collection(TRACKING_COLLECTION).doc(id).get()).exists)throw new HttpsError("not-found","That tracking record no longer exists.");
+  const path=trackingAttachmentPath(id,up.name);
+  await bucket.file(path).save(up.buffer,{contentType:up.contentType,metadata:{cacheControl:"private, max-age=0"}});
+  const entry={path,name:up.name,contentType:up.contentType,size:up.buffer.length,uploadedAt:new Date().toISOString(),uploadedBy:t.auth.token.email};
+  let removedPath=null;
+  try{
+    await mutateTrackingAttachments(id,list=>{
+      if(replacePath){
+        const at=list.findIndex(a=>a.path===replacePath);
+        if(at<0)throw new HttpsError("not-found","The attachment you are replacing no longer exists.");
+        removedPath=replacePath;
+        const next=list.slice();next[at]=entry;return{next};
+      }
+      if(list.length>=MAX_TRACKING_ATTACHMENTS)throw new HttpsError("failed-precondition",`A record can have at most ${MAX_TRACKING_ATTACHMENTS} attachments.`);
+      return{next:[...list,entry]};
+    });
+  }catch(e){
+    await bucket.file(path).delete().catch(()=>{}); // the metadata never landed - don't leave the file behind
+    throw e;
+  }
+  if(removedPath)await bucket.file(removedPath).delete().catch(()=>{});
+  return{ok:!0,attachment:entry};
+});
+exports.renameTrackingAttachment=onCall({timeoutSeconds:30},async t=>{
+  await requireTrackingAccess(t);
+  const id=trackingItemId(t),path=trackingAttachmentPathArg(t.data?.path,id);
+  let name="";
+  await mutateTrackingAttachments(id,list=>{
+    const at=list.findIndex(a=>a.path===path);
+    if(at<0)throw new HttpsError("not-found","That attachment no longer exists.");
+    name=renamedAttachmentName(t.data?.name,list[at].name);
+    if(!name)throw new HttpsError("invalid-argument","A file name is required.");
+    const next=list.slice();next[at]={...list[at],name};return{next};
+  });
+  return{ok:!0,name};
+});
+exports.removeTrackingAttachment=onCall({timeoutSeconds:30},async t=>{
+  await requireTrackingAccess(t);
+  const id=trackingItemId(t),path=trackingAttachmentPathArg(t.data?.path,id);
+  await mutateTrackingAttachments(id,list=>({next:list.filter(a=>a.path!==path)}));
+  await bucket.file(path).delete().catch(()=>{});
+  return{ok:!0};
+});
+exports.getTrackingAttachmentData=onCall({timeoutSeconds:60,memory:"512MiB"},async t=>{
+  await requireTrackingAccess(t,"view");
+  const id=trackingItemId(t),path=trackingAttachmentPathArg(t.data?.path,id);
+  const snap=await db.collection(TRACKING_COLLECTION).doc(id).get();
+  const att=attachmentsOf(snap.data()).find(a=>a.path===path);
+  if(!att)throw new HttpsError("not-found","That attachment no longer exists.");
+  try{
+    const[buf]=await bucket.file(path).download();
+    return{base64Data:buf.toString("base64"),contentType:att.contentType||"application/octet-stream",name:att.name};
+  }catch(e){
+    console.error(`getTrackingAttachmentData: could not read ${path}:`,e.message);
+    throw new HttpsError("not-found","Could not read that attachment.");
+  }
+});
+// Keycard Request tab (2026-10-22) - simple request log at keycardRequests/{id};
+// field model in ./keycardRequests.js. Same write path/gating as Tracking above:
+// callables only, edit role plus an explicit "keycardRequest" tab grant.
+const{KEYCARD_REQUEST_COLLECTION,KEYCARD_REQUEST_STATUSES,sanitizeKeycardRequestInput}=require("./keycardRequests");
+async function requireKeycardRequestAccess(t){
+  await requireRole(t,"edit");
+  const info=await getAccessInfo(t.auth.token.email);
+  if(info.tabs!==null&&!(Array.isArray(info.tabs)&&info.tabs.includes("keycardRequest")))throw new HttpsError("permission-denied","You don't have access to Keycard Request.");
+}
+exports.addKeycardRequest=onCall({timeoutSeconds:30},async t=>{
+  await requireKeycardRequestAccess(t);
+  const f=sanitizeKeycardRequestInput(t.data,m=>new HttpsError("invalid-argument",m));
+  const ref=await db.collection(KEYCARD_REQUEST_COLLECTION).add({...f,createdAt:FieldValue.serverTimestamp(),createdBy:t.auth.token.email});
+  return{ok:!0,id:ref.id};
+});
+exports.setKeycardRequestStatus=onCall({timeoutSeconds:30},async t=>{
+  await requireKeycardRequestAccess(t);
+  const id=typeof t.data?.requestId==="string"?t.data.requestId.trim():"";
+  if(!id)throw new HttpsError("invalid-argument","requestId (string) is required.");
+  const status=typeof t.data?.status==="string"?t.data.status.trim():"";
+  if(!KEYCARD_REQUEST_STATUSES.includes(status))throw new HttpsError("invalid-argument","status must be one of: "+KEYCARD_REQUEST_STATUSES.join(", ")+".");
+  const ref=db.collection(KEYCARD_REQUEST_COLLECTION).doc(id);
+  if(!(await ref.get()).exists)throw new HttpsError("not-found","That keycard request no longer exists.");
+  await ref.set({status,updatedAt:FieldValue.serverTimestamp(),updatedBy:t.auth.token.email},{merge:!0});
+  return{ok:!0};
+});
+exports.deleteKeycardRequest=onCall({timeoutSeconds:30},async t=>{
+  await requireKeycardRequestAccess(t);
+  const id=typeof t.data?.requestId==="string"?t.data.requestId.trim():"";
+  if(!id)throw new HttpsError("invalid-argument","requestId (string) is required.");
+  await db.collection(KEYCARD_REQUEST_COLLECTION).doc(id).delete();
+  return{ok:!0};
+});
+// Refresh (2026-10-07): search the shared mailbox (same getGraphClient()/
+// /me/messages $search as Standup's Pull All - strictly read-only) for emails
+// about this record's NAME / Tracking #, record each new status email into
+// trackingItems/{id}.updates (newest first, deduped), and move the record to
+// In Transit / Delivered / Issue per the newest new email (never to Complete). Pure logic
+// + tests live in ./trackingRefresh.js. A Graph failure throws BEFORE any write,
+// so the record is never touched on error.
+const{buildSearchTerms:trackingSearchTerms,searchTrackingMessages,candidatesFromMessages:trackingCandidates,commitTrackingRefresh}=require("./trackingRefresh");
+exports.refreshTrackingItem=onCall({timeoutSeconds:120},async t=>{
+  await requireTrackingAccess(t);
+  const id=typeof t.data?.itemId==="string"?t.data.itemId.trim():"";
+  if(!id)throw new HttpsError("invalid-argument","itemId (string) is required.");
+  const ref=db.collection(TRACKING_COLLECTION).doc(id),snap=await ref.get();
+  if(!snap.exists)throw new HttpsError("not-found","That tracking record no longer exists.");
+  const terms=trackingSearchTerms(snap.data());
+  if(!terms.length)throw new HttpsError("failed-precondition","Add an order number to this entry's Name so its emails can be found.");
+  let messages;
+  try{messages=await searchTrackingMessages(await getGraphClient(),terms)}
+  catch(e){console.error("refreshTrackingItem: mail search failed:",e);throw new HttpsError("unavailable","Unable to refresh tracking information. Please try again.")}
+  const candidates=trackingCandidates(messages,terms,MAILBOX_USER);
+  return await commitTrackingRefresh(db,ref,candidates,t.auth.token.email,FieldValue,m=>new HttpsError("not-found",m));
+});
+
+// Layout tab "Locations" (2026-10-21) - named layouts shared online; see ./networkMapLocations.js.
+Object.assign(exports,require("./networkMapLocations")({onCall,HttpsError,db,bucket,FieldValue,requireRole,getAccessInfo,ownerEmail:OWNER_EMAIL}));
+// Home Systems purchase list (2026-12-08) - Pending -> Purchased click + Tracking-style fields; see ./homeSystems.js.
+Object.assign(exports,require("./homeSystems")({onCall,HttpsError,db,bucket,FieldValue,requireRole,getAccessInfo,ownerEmail:OWNER_EMAIL,getGraphClient,mailboxUser:MAILBOX_USER}));Object.assign(exports,require("./standupAccessLevels")({onCall,HttpsError,db,FieldValue,requireRole}));
