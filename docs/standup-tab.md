@@ -262,3 +262,13 @@ Ported from the Cubework IT page (`standup-row.tsx`, `standup-learn.ts`). Changi
 ## Stage 9: type-and-Enter task box (Pull step)
 
 Ported from the Cubework IT page. A text box next to **+ Add task** (`#standupAddTaskInput`, max 500 characters): type a task and press Enter (or click **+ Add task**) to add it as an included row with that text, category "Other". The box clears and keeps focus so several tasks can be typed in a row. With the box empty, **+ Add task** still adds a blank row to fill in, as before. Enter during IME composition is ignored.
+
+## Stage 10: the Pull step follows the signed-in user's role
+
+Matches the Cubework IT page, where only users who can write see the pull controls. Keycard roles are view, edit and full; `canEdit()` (edit or full) decides.
+
+- **View-only users** see a one-line note instead of the day/range pickers, Pull, Pull All, the task box, Add task, Sort All, Learned categories and the Transfer bar. Rows already on screen are read-only (fields disabled, no Remove, no "-> Issue" tick box); "View Conversation" still opens. Report, Saved and the downloads are unchanged.
+- **Edit and full users** see everything, as before.
+- Applied when the role is set at login and again on sign-out (`applyStandupRoleGating`), and after every checklist render (`applyStandupRowGating`). The render cache is dropped on a role change so an editor who signs in after a view-only user gets live rows.
+- A hidden control on a stale page does not work either: the Pull, Pull All, Add day, Add range, Add task and Sort All handlers check `canEdit()`, and capture-phase listeners on the row list stop click/input/change/keydown for a view-only user.
+- **Server:** `pullStandupEmailsWithSummary` and `pullStandupMailboxAll` now need the **edit** role (they were view). Both read the one shared Microsoft sign-in, not the signed-in person's own mailbox, so view access was enough to read that mailbox. `lookupStandupIssueLinks` and the AI notes callables (`organizeStandupNotes`, `polishStandupLines`) stay at view: they only work on text already on screen.

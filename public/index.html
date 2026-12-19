@@ -1170,6 +1170,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              same queued date(s), but calls pullStandupMailboxAllFn (a
              full-mailbox Graph $search, not folder-scoped) instead of
              pullStandupEmailsWithSummaryFn - see that handler in app.js. -->
+        <div id="standupViewOnlyNote" class="standup-card" style="display:none; font-size:13px;">You have view access. Pulling email and editing entries need edit access, so those controls are hidden. The report, saved days and downloads still work.</div>
         <div class="standup-card">
           <div class="standup-section-title">Target day(s)</div>
           <div class="standup-toolbar-row" style="margin-bottom:8px;">

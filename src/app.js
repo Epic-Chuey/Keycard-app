@@ -2979,6 +2979,7 @@ standupDateChipsEl?.addEventListener("click", (e) => {
 });
 
 standupAddDateBtn?.addEventListener("click", () => {
+  if (!canEdit()) return;
   if (!standupDateInput?.value) {
     if (standupPullStatusEl) standupPullStatusEl.textContent = "Pick a day first.";
     return;
@@ -3012,6 +3013,7 @@ const STANDUP_ADD_RANGE_MAX_DAYS = 31;
 // inclusive; each one still gets pulled/deduped individually when Pull
 // runs, exactly as if it had been added one at a time.
 standupAddRangeBtn?.addEventListener("click", () => {
+  if (!canEdit()) return;
   const from = standupRangeFromInput?.value;
   const to = standupRangeToInput?.value;
   if (!from || !to) {
@@ -3691,6 +3693,7 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
 // query - Graph has no "give me these N arbitrary days" filter - so this is
 // N sequential pullStandupEmailsWithSummary calls, not one bigger call.
 standupPullBtn?.addEventListener("click", () => {
+  if (!standupRequireEdit(standupPullStatusEl)) return;
   if (standupPullBtn) standupPullBtn.textContent = "Pull";
   standupRunPull(standupPullBtn, pullStandupEmailsWithSummaryFn, null);
 });
@@ -3700,6 +3703,7 @@ standupPullBtn?.addEventListener("click", () => {
 // read-only - see that callable in functions/index.js) instead of
 // pullStandupEmailsWithSummaryFn (Sent Items only).
 standupPullAllBtn?.addEventListener("click", () => {
+  if (!standupRequireEdit(standupPullStatusEl)) return;
   if (standupPullAllBtn) standupPullAllBtn.textContent = "Pull All";
   standupRunPull(standupPullAllBtn, pullStandupMailboxAllFn, "mailboxAll");
 });
@@ -3723,7 +3727,7 @@ function renderStandupChecklist() {
   }
   // Transfer to Issue is available the moment there are rows (2026-09-29) -
   // no need to open 2. Report first. Both branches set explicitly (pitfall #14).
-  if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = standupChecklistItems.length ? "block" : "none";
+  if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = canEdit() && standupChecklistItems.length ? "block" : "none";
   if (!standupChecklistItems.length) {
     standupSetHtml(standupChecklistListEl, `<p style="font-size:13px; color:var(--text); text-align:center;">No tasks yet — pull in step 1, or add one manually.</p>`);
     return;
@@ -3870,6 +3874,7 @@ function renderStandupChecklist() {
       </div>`;
     })
     .join(""));
+  applyStandupRowGating(); // (Stage 10) read-only rows for a view-only user
 }
 
 // Line 4 of the redesigned row (2026-09-11) - chronologically ordered full
@@ -4076,6 +4081,7 @@ standupChecklistListEl?.addEventListener("click", (e) => {
 // (Stage 9) Typing a task in #standupAddTaskInput and pressing Enter (or "+ Add task") adds it with that text, as on the Cubework IT page;
 // with the box empty, "+ Add task" still adds a blank row to fill in, as before.
 function standupAddManualTask() {
+  if (!canEdit()) return;
   const typed = (standupAddTaskInput?.value || "").trim().slice(0, 500);
   standupChecklistItems.push({
     id: `manual-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -4120,10 +4126,65 @@ standupAddTaskInput?.addEventListener("keydown", (e) => {
 // category assigned after this still stays wherever it was until Sort All
 // is pressed again.
 standupSortAllBtn?.addEventListener("click", () => {
+  if (!canEdit()) return;
   standupChecklistItems = standupSortByTagThenLocation(standupChecklistItems, standupAllTags());
   renderStandupChecklist();
   standupRefreshReportIfGenerated();
 });
+
+// ---- View-only gating of the Pull step (2026-12-18, Stage 10) ----
+// Follows the signed-in user's role (canEdit(): edit or full). A view-only user sees the rows already on screen read-only and keeps
+// the Report, Saved and download steps, but cannot pull mail, add or change entries, sort, learn or transfer. The server enforces the
+// same thing (pullStandupEmailsWithSummary / pullStandupMailboxAll need "edit"); this is the matching screen.
+// Called when the role is set at login and when the user signs out, and after every checklist render for the rows.
+function standupPullGatedEls() {
+  return [
+    standupPullBtn?.closest(".standup-card"), // the Target day(s) card: day and range pickers, Pull, Pull All
+    document.getElementById("standupCategoryRulesWrap"), // Learned categories
+    standupAddTaskInput,
+    standupAddTaskBtn,
+    standupSortAllBtn,
+  ].filter(Boolean);
+}
+function applyStandupRoleGating() {
+  // Drop the render cache and redraw, so rows disabled for a view-only user are rebuilt (not carried over) when an editor signs in next.
+  if (standupChecklistListEl) standupLastHtml.delete(standupChecklistListEl);
+  renderStandupChecklist();
+  const edit = canEdit();
+  for (const el of standupPullGatedEls()) el.style.display = edit ? "" : "none";
+  const note = document.getElementById("standupViewOnlyNote");
+  if (note) note.style.display = edit ? "none" : "";
+  if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = edit && standupChecklistItems.length ? "block" : "none";
+  applyStandupRowGating();
+}
+// Rows: every field read-only, no Remove, no "-> Issue" tick box (the "View Conversation" toggle still opens).
+function applyStandupRowGating() {
+  if (!standupChecklistListEl || canEdit()) return;
+  standupChecklistListEl.querySelectorAll("input, textarea, select").forEach((el) => {
+    el.disabled = true;
+  });
+  standupChecklistListEl.querySelectorAll(".standup-task-remove, .standup-task-transfer-select, .standup-task-tag-add, .standup-task-tag-delete").forEach((el) => {
+    const box = el.classList.contains("standup-task-transfer-select") ? el.closest("label") || el : el;
+    box.style.display = "none";
+  });
+}
+// A hidden control on a stale page must not work either: stop every edit event inside the list before its own handlers run.
+for (const type of ["click", "input", "change", "keydown"]) {
+  standupChecklistListEl?.addEventListener(
+    type,
+    (e) => {
+      if (canEdit()) return;
+      if (e.target.closest?.("summary, .standup-conversation, details:not(.standup-task-tag-picker)")) return; // read-only toggles
+      e.stopImmediatePropagation();
+    },
+    true
+  );
+}
+function standupRequireEdit(statusEl) {
+  if (canEdit()) return true;
+  if (statusEl) statusEl.textContent = "You have view access. This needs edit access.";
+  return false;
+}
 
 // ---- Steps 3 & 4: Report + Email (shared date/formatting helpers) ---------
 
@@ -9537,6 +9598,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) {
     closeWelcomePopup();
     currentUserRole = null;
+    applyStandupRoleGating();
     subscribeToKeycardHistory(null, null);
     subscribeToWifiHistory(null, null);
     subscribeToEmployeeHistory(null, null);
@@ -9605,6 +9667,7 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   currentUserRole = role;
+  applyStandupRoleGating();
   currentUserEmail = user.email || null;
   subscribeToKeycardHistory(currentUserEmail, currentUserRole);
   subscribeToWifiHistory(currentUserEmail, currentUserRole);
