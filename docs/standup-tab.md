@@ -497,3 +497,12 @@ Pull step, compared with CWAPP again. Wording, plus the Transfer to Issue button
 - Day and range messages: one range error "Choose a From day that is not after the To day."; a capped range says "Added the first N days. Click again to add more."; a successful add clears the line; Add day with no date does nothing.
 - Transfer to Issue (Pull step and Report Section 2): the button reads "Transfer to Issue → (N)" with the ticked count and "Sending…" while it runs; the browser confirm popup is gone, so it sends straight away; result "N new Issues (x → Cali, y → Outside Cali), N added to existing Issues." plus any failures; nothing ticked says "Tick at least one entry to transfer."
 - Not changed on purpose: the inline region prompt and "Continue transfer", the richer pull status line, the row labels.
+
+## Stage 35 - Daily To-Do follows CWAPP (2026-12-19)
+
+The Daily To-Do tab (Log / Report / Saved), compared with CWAPP's Daily To-Do page.
+
+- **Log:** a "Day" picker (`#dailyTodoDayInput`) sets the day the log, report, file names and Save are for (changing it refreshes a generated report; an emptied field goes back to the current day; Load into Log sets it). Dictation button reads "Dictate" / "Stop"; the unsupported-browser line and the empty-list line use CWAPP's wording; the location box shows "Detected: <place>" while empty and the text names a known place, else "Auto-detect".
+- **Report:** empty message "Nothing to report. Check off or add at least one task in the log first."; after Save the status line says "Saved <date>" (the button still shows Saved ✓).
+- **Saved:** "Export all to Excel" on the right, greyed out until a day is saved; empty line "Nothing saved yet. Build a report, then press Save."; the Saved tab shows the count ("3. Saved (N)"); Load into Log and Delete show only with edit access; Delete uses the styled dialog (title "Delete this saved day?", body "The saved Daily To-Do for <date> will be removed. This cannot be undone.") instead of the browser confirm, then says "Deleted <date>"; Load says "Loaded <date> into the log"; load failure says "Failed to load saved days". `standupConfirmDelete(dateText, { title, body })` takes optional text.
+- Not changed on purpose: no live report (still Generate report), the report stays an iframe, a saved day still opens its stored snapshot, the tag picker, Manage custom tags and Add to Standup checklist stay, the report's "Huy Nguyen" byline.

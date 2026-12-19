@@ -1533,7 +1533,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
       <div id="dailyTodoWorkflowNav" class="tabs">
         <button class="tab active" data-step="log">1. Log</button>
         <button class="tab" data-step="report">2. Report</button>
-        <button class="tab" data-step="saved">3. Saved</button>
+        <button class="tab" data-step="saved" id="dailyTodoSavedTab">3. Saved (0)</button>
       </div>
 
       <!-- Step 1: Log - a mic button (Web Speech API) that appends each
@@ -1544,7 +1544,9 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
            Standup's checklist before its own Save. -->
       <div id="dailyTodoLogPanel" class="standup-panel">
         <div style="display:flex; justify-content:center; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px;">
-          <button id="dailyTodoMicBtn">🎙️ Start recording</button>
+          <label for="dailyTodoDayInput" style="font-weight:600; font-size:13px;">Day</label>
+          <input type="date" id="dailyTodoDayInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
+          <button id="dailyTodoMicBtn">Dictate</button>
           <button id="dailyTodoAddTaskBtn" class="secondary" style="font-size:13px; padding:6px 12px;">+ Add task</button>
           <span id="dailyTodoMicStatus" style="font-size:13px; color:#a6a6ad;"></span>
         </div>
@@ -1586,9 +1588,10 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
            calendar day (dailyTodoSaves/{date}), read live via onSnapshot,
            same as Standup's own Saved step. -->
       <div id="dailyTodoSavedPanel" class="standup-panel" style="display:none;">
-        <div style="display:flex; justify-content:center; margin-bottom:12px;">
-          <button id="dailyTodoExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export All</button>
+        <div style="display:flex; justify-content:flex-end; margin-bottom:12px;">
+          <button id="dailyTodoExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export all to Excel</button>
         </div>
+        <div id="dailyTodoSavedMsg" role="status" style="display:none; font-size:13px; margin-bottom:8px; color:var(--muted);"></div>
         <div id="dailyTodoSavedList"></div>
       </div>
     </div>

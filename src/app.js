@@ -4516,8 +4516,8 @@ function effectiveEntryLocation(item) {
 // as a manual override, matching Email Request's own "manual entry is fine"
 // behavior. datalistId must be unique per row since every row on the page
 // renders its own.
-function locationInputHtml(rowClass, datalistId, selectedValue) {
-  return `<input type="text" class="${rowClass}" list="${datalistId}" value="${escapeHtml(selectedValue || "")}" placeholder="Auto-detect" autocomplete="off" style="flex:1; padding:4px 6px; border:1px solid var(--border);background:var(--input-bg);color:var(--text); border-radius:6px; font-size:11px; color:var(--text); max-width:280px;" /><datalist id="${datalistId}"></datalist>`;
+function locationInputHtml(rowClass, datalistId, selectedValue, placeholder = "Auto-detect") {
+  return `<input type="text" class="${rowClass}" list="${datalistId}" value="${escapeHtml(selectedValue || "")}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" style="flex:1; padding:4px 6px; border:1px solid var(--border);background:var(--input-bg);color:var(--text); border-radius:6px; font-size:11px; color:var(--text); max-width:280px;" /><datalist id="${datalistId}"></datalist>`;
 }
 
 const LOCATION_SUGGESTION_LIMIT = 8;
@@ -9641,13 +9641,15 @@ function standupShowDeleteMsg(text, isError) {
   el.style.color = isError ? "#dc2626" : "var(--muted)";
   if (text && !isError) standupDeleteMsgTimer = setTimeout(() => standupShowDeleteMsg("", false), 6000);
 }
-function standupConfirmDelete(dateText) {
+function standupConfirmDelete(dateText, opts = {}) {
   const modal = document.getElementById("standupDeleteModal");
   const body = document.getElementById("standupDeleteBody");
   const okBtn = document.getElementById("standupDeleteConfirmBtn");
   const cancelBtn = document.getElementById("standupDeleteCancelBtn");
   if (!modal || !okBtn || !cancelBtn) return Promise.resolve(confirm(`Delete the saved standup for ${dateText}? This can't be undone.`));
-  body.textContent = `The standup for ${dateText} will be deleted. This cannot be undone.`;
+  body.textContent = opts.body || `The standup for ${dateText} will be deleted. This cannot be undone.`;
+  const titleEl = document.getElementById("standupDeleteTitle");
+  if (titleEl) titleEl.textContent = opts.title || "Delete this saved standup?";
   modal.style.display = "flex";
   cancelBtn.focus();
   return new Promise((resolve) => {
@@ -9760,7 +9762,10 @@ dailyTodoWorkflowNavEl?.addEventListener("click", (e) => {
   Object.entries(DAILY_TODO_STEP_PANELS).forEach(([step, el]) => {
     if (el) el.style.display = step === currentDailyTodoStep ? "block" : "none";
   });
-  if (currentDailyTodoStep === "log") renderDailyTodoList();
+  if (currentDailyTodoStep === "log") {
+    syncDailyTodoDayInput();
+    renderDailyTodoList();
+  }
   if (currentDailyTodoStep === "saved") renderDailyTodoSavedList();
 });
 
@@ -9785,6 +9790,21 @@ function dailyTodoTargetDate() {
   ensureDailyTodoDateDefault();
   return dailyTodoTargetDateValue;
 }
+
+// (Stage 35) The Log step's "Day" picker, as on the Cubework IT page: the day the log, the report, the file names and Save are for.
+const dailyTodoDayInputEl = document.getElementById("dailyTodoDayInput");
+function syncDailyTodoDayInput() {
+  if (dailyTodoDayInputEl) dailyTodoDayInputEl.value = dailyTodoTargetDate();
+}
+dailyTodoDayInputEl?.addEventListener("change", () => {
+  if (!dailyTodoDayInputEl.value) {
+    syncDailyTodoDayInput(); // an emptied field goes back to the current day
+    return;
+  }
+  dailyTodoTargetDateValue = dailyTodoDayInputEl.value;
+  dailyTodoRefreshReportIfGenerated();
+});
+syncDailyTodoDayInput();
 
 function dailyTodoNowTimeLabel() {
   return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -9879,10 +9899,16 @@ function issueTagOptionsHtml(selectedTag) {
   return `${blank}${known}${legacy}<option value="__new__">+ New tag…</option>`;
 }
 
+// (Stage 35) "Detected: <place>" while the box is empty and the text names a known location, else "Auto-detect", as in CWAPP.
+function dailyTodoLocationPlaceholder(item) {
+  const detected = item.locationOverride ? null : detectEntryLocationLabel(item.text);
+  return detected ? `Detected: ${detected}` : "Auto-detect";
+}
+
 function renderDailyTodoList() {
   if (!dailyTodoListEl) return;
   if (!dailyTodoEntries.length) {
-    dailyTodoListEl.innerHTML = `<p style="font-size:13px; color:var(--text); text-align:center;">Nothing logged yet — hit "Start recording" and talk, or add a task manually.</p>`;
+    dailyTodoListEl.innerHTML = `<p style="font-size:13px; color:var(--text); text-align:center;">Nothing logged yet. Dictate a task or add one by hand.</p>`;
     return;
   }
   dailyTodoListEl.innerHTML = dailyTodoEntries
@@ -9899,7 +9925,7 @@ function renderDailyTodoList() {
         </div>
         <div style="display:flex; gap:6px; align-items:center; margin:6px 0 0 68px;">
           <span style="font-size:11px; color:var(--text);">📍</span>
-          ${locationInputHtml("daily-todo-location", `daily-todo-loc-opts-${item.id}`, item.locationOverride)}
+          ${locationInputHtml("daily-todo-location", `daily-todo-loc-opts-${item.id}`, item.locationOverride, dailyTodoLocationPlaceholder(item))}
         </div>
       </div>`;
     })
@@ -9912,12 +9938,15 @@ dailyTodoListEl?.addEventListener("input", (e) => {
   if (!item) return;
   if (e.target.classList.contains("daily-todo-text")) {
     item.text = e.target.value;
+    const locInput = row.querySelector(".daily-todo-location");
+    if (locInput) locInput.placeholder = dailyTodoLocationPlaceholder(item);
   }
   if (e.target.classList.contains("daily-todo-location")) {
     // "" means "back to Auto-detect" - stored as null so
     // effectiveEntryLocation falls through to detectEntryLocationLabel
     // again. Live on every keystroke, matching the text field above.
     item.locationOverride = e.target.value.trim() || null;
+    e.target.placeholder = dailyTodoLocationPlaceholder(item);
     const datalist = row.querySelector("datalist");
     populateLocationDatalist(datalist, e.target.value.trim());
   }
@@ -10042,9 +10071,9 @@ function updateDailyTodoMicAvailability() {
   if (!dailyTodoMicBtn) return;
   if (!DailyTodoSpeechRecognition) {
     dailyTodoMicBtn.disabled = true;
-    dailyTodoMicBtn.textContent = "🎙️ Voice not supported in this browser";
+    dailyTodoMicBtn.textContent = "Dictate";
     if (dailyTodoMicStatusEl) {
-      dailyTodoMicStatusEl.textContent = "Try Chrome or Edge for voice logging, or use \"+ Add task\" to type instead.";
+      dailyTodoMicStatusEl.textContent = "Voice input is not supported in this browser. Use “Add task” instead.";
     }
   }
 }
@@ -10058,7 +10087,7 @@ function resetDailyTodoRecordingUi() {
   // Ends this recording session's live entry - the next recording starts a
   // brand-new one rather than continuing to append to this one.
   dailyTodoLiveEntryId = null;
-  if (dailyTodoMicBtn) dailyTodoMicBtn.textContent = "🎙️ Start recording";
+  if (dailyTodoMicBtn) dailyTodoMicBtn.textContent = "Dictate";
   if (dailyTodoMicStatusEl) dailyTodoMicStatusEl.textContent = "";
 }
 
@@ -10148,7 +10177,7 @@ dailyTodoMicBtn?.addEventListener("click", () => {
   dailyTodoStopRequested = false;
   try {
     startDailyTodoRecognitionSession();
-    if (dailyTodoMicBtn) dailyTodoMicBtn.textContent = "⏹️ Stop recording";
+    if (dailyTodoMicBtn) dailyTodoMicBtn.textContent = "Stop";
     if (dailyTodoMicStatusEl) dailyTodoMicStatusEl.textContent = "Listening…";
   } catch (err) {
     console.error(err);
@@ -10238,7 +10267,7 @@ function dailyTodoRefreshReportIfGenerated() {
 dailyTodoGenerateReportBtn?.addEventListener("click", () => {
   if (!dailyTodoHasIncludedEntries()) {
     if (dailyTodoReportStatusEl) {
-      dailyTodoReportStatusEl.textContent = "Nothing to report — check off or add at least one item in step 1's log first.";
+      dailyTodoReportStatusEl.textContent = "Nothing to report. Check off or add at least one task in the log first.";
     }
     return;
   }
@@ -10487,6 +10516,7 @@ dailyTodoSaveBtn?.addEventListener("click", async () => {
   try {
     await saveCurrentDailyTodoSnapshot();
     dailyTodoSaveBtn.textContent = "Saved ✓";
+    if (dailyTodoReportStatusEl) dailyTodoReportStatusEl.textContent = `Saved ${standupDateToMMDDYYYY(dailyTodoTargetDate())}`;
   } catch (err) {
     dailyTodoSaveBtn.textContent = err?.message || "Save failed";
     console.error(err);
@@ -10537,10 +10567,17 @@ dailyTodoAddToStandupBtn?.addEventListener("click", () => {
 // above), not in-memory state like steps 1-2.
 
 function renderDailyTodoSavedList() {
+  // (Stage 35) The saved-days count on the nav tab, and Export all is greyed out until a day is saved.
+  const savedTab = document.getElementById("dailyTodoSavedTab");
+  if (savedTab) savedTab.textContent = `3. Saved (${allDailyTodoSaves.length})`;
+  if (dailyTodoExportAllBtn) {
+    dailyTodoExportAllBtn.disabled = !allDailyTodoSaves.length;
+    dailyTodoExportAllBtn.title = allDailyTodoSaves.length ? "Export every saved day to one Excel workbook" : "Nothing saved yet";
+  }
   if (!dailyTodoSavedListEl) return;
   if (!allDailyTodoSaves.length) {
     dailyTodoSavedListEl.innerHTML =
-      '<p style="font-size:13px; color:var(--text);">Nothing saved yet — generate a report in step 2, then hit Save.</p>';
+      '<p style="font-size:13px; color:var(--text);">Nothing saved yet. Build a report, then press Save.</p>';
     return;
   }
   dailyTodoSavedListEl.innerHTML = allDailyTodoSaves
@@ -10559,9 +10596,9 @@ function renderDailyTodoSavedList() {
           </div>
           <div style="display:flex; gap:8px;">
             <button type="button" class="daily-todo-save-view secondary" style="font-size:12px; padding:5px 10px;">View report</button>
-            <button type="button" class="daily-todo-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Log</button>
+            ${canEdit() ? '<button type="button" class="daily-todo-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Log</button>' : ""}
             <button type="button" class="daily-todo-save-export secondary" style="font-size:12px; padding:5px 10px;">Export to Excel</button>
-            <button type="button" class="daily-todo-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>
+            ${canEdit() ? '<button type="button" class="daily-todo-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>' : ""}
           </div>
         </div>
         <div class="daily-todo-save-preview" style="display:none; margin-top:10px;"></div>
@@ -10607,6 +10644,7 @@ dailyTodoSavedListEl?.addEventListener("click", async (e) => {
     }));
     dailyTodoTargetDateValue = save.date;
     dailyTodoWorkflowNavEl?.querySelector('[data-step="log"]')?.click();
+    if (dailyTodoMicStatusEl) dailyTodoMicStatusEl.textContent = `Loaded ${standupDateToMMDDYYYY(save.date)} into the log`;
     return;
   }
 
@@ -10625,11 +10663,20 @@ dailyTodoSavedListEl?.addEventListener("click", async (e) => {
   }
 
   if (e.target.closest(".daily-todo-save-delete")) {
-    if (!confirm(`Delete the saved Daily To-Do for ${standupDateToMMDDYYYY(save.date)}? This can't be undone.`)) return;
+    if (!canEdit()) return;
+    const dayText = standupDateToMMDDYYYY(save.date);
+    if (!(await standupConfirmDelete(dayText, { title: "Delete this saved day?", body: `The saved Daily To-Do for ${dayText} will be removed. This cannot be undone.` }))) return;
     const deleteBtn = e.target.closest(".daily-todo-save-delete");
     deleteBtn.disabled = true;
     deleteBtn.textContent = "Deleting…";
-    deleteDailyTodoSaveFn({ date: save.date }).catch((err) => {
+    deleteDailyTodoSaveFn({ date: save.date }).then(() => {
+      const msgEl = document.getElementById("dailyTodoSavedMsg");
+      if (msgEl) {
+        msgEl.textContent = `Deleted ${dayText}`;
+        msgEl.style.display = "";
+        setTimeout(() => { msgEl.style.display = "none"; }, 6000);
+      }
+    }).catch((err) => {
       console.error(err);
       alert("Could not delete: " + (err?.message || "Something went wrong."));
       deleteBtn.disabled = false;
@@ -11287,7 +11334,7 @@ function subscribeToDailyTodoSaves() {
       console.error(err);
       if (dailyTodoSavedListEl) {
         dailyTodoSavedListEl.innerHTML =
-          '<div style="text-align:center; color:var(--text); padding:20px 0;">Could not load saved Daily To-Do reports.</div>';
+          '<div style="text-align:center; color:var(--text); padding:20px 0;">Failed to load saved days</div>';
       }
     }
   );
