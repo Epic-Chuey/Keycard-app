@@ -7002,6 +7002,7 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   // action buttons above, hidden until Generate has run once.
   if (standupReportEntriesEditEl) standupSetHtml(standupReportEntriesEditEl, buildStandupReportEntriesEditorHtml());
   if (standupReportSection2WrapEl) standupReportSection2WrapEl.style.display = "block";
+  { const bar = document.getElementById("standupIncludeBar"); if (bar) bar.style.display = "block"; }
   // (2026-08-15, sixth pass) No more href to prime here - the button below
   // now sends via Graph directly instead of opening a deeplink, so just
   // reveal it; see standupEmailOpenBtn's click handler for why.
@@ -8942,7 +8943,7 @@ function standupStartOver(message) {
   standupReportHtml = null;
   if (standupReportPreviewEl) standupReportPreviewEl.innerHTML = "";
   if (standupSummaryInputEl) standupSummaryInputEl.value = "";
-  for (const el of [standupSummaryEditWrapEl, standupReportSection2WrapEl, standupLocationCandidatesEl]) if (el) el.style.display = "none";
+  for (const el of [standupSummaryEditWrapEl, standupReportSection2WrapEl, standupLocationCandidatesEl, document.getElementById("standupIncludeBar")]) if (el) el.style.display = "none";
   for (const el of [standupDownloadHtmlBtn, standupDownloadPdfBtn, standupExportExcelBtn, standupSaveBtn, standupEmailOpenLinkEl]) if (el) el.style.display = "none";
   renderStandupChecklist();
   standupUpdateReportHint();

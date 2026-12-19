@@ -459,3 +459,10 @@ On the Report step the HikCentral Access Level, Open issues, Current Roadmap and
 - Markup move only (`public/index.html`): the four `<details>` are now inside `#standupBottomCards`, placed between Section 2 and the sticky action bar. No ids changed, so no JavaScript changed.
 - The include switches stay where they were, under the notes box. A separate include bar below the report (CWAPP) was not added.
 - Before Generate there is no report yet, so the cards follow the (empty) report area and Section 2 stays hidden.
+
+## Stage 31 - Include bar below the report (2026-12-19)
+
+The four include switches (HikCentral Access Level, Open issues, Current Roadmap, Current Tracking) moved from under the notes box to their own bar directly below the report, labelled "Include in the email report:" with the hint "Unticked cards (and the updates pasted with them) are left out of the email, the HTML and the Excel.", as in CWAPP.
+
+- Same checkbox ids, so `standupEmailInclude()` and the remembered choice are unchanged. The bar (`#standupIncludeBar`) shows with Section 2 after Generate and hides again on start over.
+- The notes box keeps only the "Use AI on Generate" switch.
