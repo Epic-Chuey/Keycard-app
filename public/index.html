@@ -1338,31 +1338,6 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeTracking" checked /> Current Tracking</label>
           </div>
         </div>
-        <details id="standupAccessLevelsWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">HikCentral Access Level Project <span id="standupAccessLevelsCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;">Every site recorded from the pasted updates, across all days. A site already on the list is never added again; it goes into every report and email.</div>
-          <div id="standupAccessLevelsList" style="margin-top:6px;"></div>
-        </details>
-        <!-- Open issues + Current Roadmap cards (2026-12-18, Stage 3, ported from the Cubework IT Next.js Standup). Read-only views of the
-             Issue tab's Active/Pending items and the Roadmap's Active/Pending/Planning items, read fresh on Generate and when opened;
-             the Roadmap also goes into the report and the email as tables. See renderStandupOpenIssuesCard / renderStandupRoadmapCard. -->
-        <details id="standupOpenIssuesWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Open issues (Cali / Outside Cali) <span id="standupOpenIssuesCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Issue tab's Active and Pending items by location. The report's own Cali Issues text above is unchanged.</div>
-          <div id="standupOpenIssuesList" style="margin-top:6px;"></div>
-        </details>
-        <details id="standupRoadmapWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Roadmap <span id="standupRoadmapCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Roadmap's Active, Pending and Planning items with deployment dates and cost. It goes into every report and email.</div>
-          <div id="standupRoadmapList" style="margin-top:6px;"></div>
-        </details>
-        <!-- Current Tracking card (2026-12-18, Stage 4) - the Tracking tab's open records (Issue, Pending, In Transit, Delivered), read
-             fresh on Generate and when opened; goes into the report and the email as tables. See renderStandupTrackingCard. -->
-        <details id="standupTrackingWrap" class="standup-card" style="margin-bottom:14px;">
-          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Tracking <span id="standupTrackingCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
-          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Tracking tab's Issue, Pending, In Transit and Delivered records by status. It goes into every report and email.</div>
-          <div id="standupTrackingList" style="margin-top:6px;"></div>
-        </details>
         <!-- Editable intro line only - the colored per-tag breakdown that
              follows it in the Summary block stays auto-generated from the
              Pull step's checklist (see buildStandupSummaryDetailSectionsHtml
@@ -1456,6 +1431,34 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
                inferred (renderStandupTransferLocationPrompt in app.js). -->
           <div id="standupTransferLocationPrompt" style="display:none; margin-bottom:14px; padding:12px; border:1px solid #fbbf24; border-radius:8px; background:#fffbeb;"></div>
           <div id="standupReportEntriesEdit"></div>
+        </div>
+        <!-- (Stage 30) The four cards sit below the report, in the order of the email (Access Level, Issues, Roadmap, Tracking), as on the Cubework IT page. -->
+        <div id="standupBottomCards" style="margin-top:14px;">
+        <details id="standupAccessLevelsWrap" class="standup-card" style="margin-bottom:14px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">HikCentral Access Level Project <span id="standupAccessLevelsCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">Every site recorded from the pasted updates, across all days. A site already on the list is never added again; it goes into every report and email.</div>
+          <div id="standupAccessLevelsList" style="margin-top:6px;"></div>
+        </details>
+        <!-- Open issues + Current Roadmap cards (2026-12-18, Stage 3, ported from the Cubework IT Next.js Standup). Read-only views of the
+             Issue tab's Active/Pending items and the Roadmap's Active/Pending/Planning items, read fresh on Generate and when opened;
+             the Roadmap also goes into the report and the email as tables. See renderStandupOpenIssuesCard / renderStandupRoadmapCard. -->
+        <details id="standupOpenIssuesWrap" class="standup-card" style="margin-bottom:14px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Open issues (Cali / Outside Cali) <span id="standupOpenIssuesCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Issue tab's Active and Pending items by location. The report's own Cali Issues text above is unchanged.</div>
+          <div id="standupOpenIssuesList" style="margin-top:6px;"></div>
+        </details>
+        <details id="standupRoadmapWrap" class="standup-card" style="margin-bottom:14px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Roadmap <span id="standupRoadmapCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Roadmap's Active, Pending and Planning items with deployment dates and cost. It goes into every report and email.</div>
+          <div id="standupRoadmapList" style="margin-top:6px;"></div>
+        </details>
+        <!-- Current Tracking card (2026-12-18, Stage 4) - the Tracking tab's open records (Issue, Pending, In Transit, Delivered), read
+             fresh on Generate and when opened; goes into the report and the email as tables. See renderStandupTrackingCard. -->
+        <details id="standupTrackingWrap" class="standup-card" style="margin-bottom:14px;">
+          <summary style="cursor:pointer; font-weight:700; font-size:14px;">Current Tracking <span id="standupTrackingCount" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></summary>
+          <div style="font-size:12px; color:var(--muted); margin-top:6px;">The Tracking tab's Issue, Pending, In Transit and Delivered records by status. It goes into every report and email.</div>
+          <div id="standupTrackingList" style="margin-top:6px;"></div>
+        </details>
         </div>
         <!-- (Stage 15) The action bar stays in reach at the bottom of the window while a long report scrolls, as on the Cubework IT page. -->
         <div id="standupReportActionBar" class="standup-card standup-toolbar-row">

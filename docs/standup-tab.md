@@ -451,3 +451,11 @@ After the email is sent and the day is saved, the page now starts over on the Pu
 - It happens only after the save succeeds (`standupStartOver` is called from the Submit handler right after `saveCurrentStandupSnapshot()`). If the send works but the save fails, or the send fails, nothing is cleared: the Report step stays with the message, as before.
 - The Download HTML / PDF / Excel / Save buttons are not affected for a day that is only previewed; only a completed send clears.
 - Page-only. Code: `standupStartOver` in `src/app.js`.
+
+## Stage 30 - The four cards move below the report (2026-12-19)
+
+On the Report step the HikCentral Access Level, Open issues, Current Roadmap and Current Tracking cards now sit below the report (after "Section 2 - Pull entries") instead of above the summary editor, in the same order as the email, as on the Cubework IT page. Each is still a collapsed card with its count, and nothing about what they show or how they refresh changed.
+
+- Markup move only (`public/index.html`): the four `<details>` are now inside `#standupBottomCards`, placed between Section 2 and the sticky action bar. No ids changed, so no JavaScript changed.
+- The include switches stay where they were, under the notes box. A separate include bar below the report (CWAPP) was not added.
+- Before Generate there is no report yet, so the cards follow the (empty) report area and Section 2 stays hidden.
