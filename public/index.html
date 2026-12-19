@@ -1484,7 +1484,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <label style="font-size:12px; color:var(--muted);">From <input type="date" id="standupSavedFromInput" style="font-size:13px; padding:4px 6px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;"></label>
           <label style="font-size:12px; color:var(--muted);">To <input type="date" id="standupSavedToInput" style="font-size:13px; padding:4px 6px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;"></label>
           <!-- Saved search (2026-12-18, Stage 3) - fuzzy search over every saved day's entries; see standupSearchSaves in app.js. -->
-          <input type="search" id="standupSavedSearchInput" placeholder="Search saved entries…" aria-label="Search saved entries" style="font-size:13px; padding:5px 8px; min-width:200px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;">
+          <span style="position:relative; display:inline-flex; align-items:center;">
+            <input type="search" id="standupSavedSearchInput" placeholder="Search saved entries…" aria-label="Search saved entries" style="font-size:13px; padding:5px 26px 5px 8px; min-width:200px; background:var(--input-bg); color:var(--text); border:1px solid var(--border); border-radius:6px;">
+            <!-- (Stage 21) Clear button: empties the search and shows the normal list straight away (the browser's own clear mark is hidden so there is only one). -->
+            <button type="button" id="standupSavedSearchClearBtn" title="Clear search" aria-label="Clear search" style="display:none; position:absolute; right:3px; top:50%; transform:translateY(-50%); width:20px; height:20px; padding:0; border:0; border-radius:50%; background:transparent; color:var(--muted); font-size:13px; line-height:1; cursor:pointer;">✕</button>
+          </span>
+          <style>#standupSavedSearchInput::-webkit-search-cancel-button { display: none; }</style>
           <button id="standupSavedViewBtn" class="secondary" style="font-size:13px; padding:6px 12px;">View</button>
           <button id="standupSavedCollapseAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Collapse all</button>
           <button id="standupExportAllBtn" class="secondary" style="font-size:13px; padding:6px 12px;">Export All</button>

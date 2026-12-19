@@ -5937,9 +5937,31 @@ function standupSearchSaves(saves, query) {
 }
 
 let standupSavedSearchTimer = null;
-document.getElementById("standupSavedSearchInput")?.addEventListener("input", () => {
+const standupSavedSearchInputEl = document.getElementById("standupSavedSearchInput");
+const standupSavedSearchClearBtn = document.getElementById("standupSavedSearchClearBtn");
+function standupSavedSearchSyncClear() {
+  if (standupSavedSearchClearBtn) standupSavedSearchClearBtn.style.display = standupSavedSearchInputEl?.value ? "" : "none";
+}
+standupSavedSearchInputEl?.addEventListener("input", () => {
+  standupSavedSearchSyncClear();
   clearTimeout(standupSavedSearchTimer);
   standupSavedSearchTimer = setTimeout(() => renderStandupSavedList(), 200);
+});
+// (Stage 21) The clear button empties the box and shows the normal list at once, without waiting for the typing delay; Escape in the box does the same.
+function standupSavedSearchClear() {
+  if (!standupSavedSearchInputEl) return;
+  standupSavedSearchInputEl.value = "";
+  clearTimeout(standupSavedSearchTimer);
+  standupSavedSearchSyncClear();
+  renderStandupSavedList();
+  standupSavedSearchInputEl.focus();
+}
+standupSavedSearchClearBtn?.addEventListener("click", standupSavedSearchClear);
+standupSavedSearchInputEl?.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && standupSavedSearchInputEl.value) {
+    e.preventDefault();
+    standupSavedSearchClear();
+  }
 });
 
 // ---- Pull restore (2026-12-18, Stage 3) ----
@@ -7586,6 +7608,7 @@ async function exportAllStandupSavesToExcel() {
 }
 
 standupExportAllBtn?.addEventListener("click", async () => {
+  if (!allStandupSaves.length) return;
   try {
     await exportAllStandupSavesToExcel();
   } catch (err) {
@@ -8873,7 +8896,16 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
 // since every row is expanded by default now and would otherwise each pay
 // their own Firestore read. See buildStandupSaveSummaryEditorHtml/
 // standupFetchIssueRegions below.
+// (Stage 21) Export All has nothing to export until a day is saved, so it is greyed out until then (and says why).
+function standupUpdateExportAllState() {
+  if (!standupExportAllBtn) return;
+  const none = !allStandupSaves.length;
+  standupExportAllBtn.disabled = none;
+  standupExportAllBtn.title = none ? "Nothing saved yet" : "Export every saved day to one Excel workbook";
+}
+
 async function renderStandupSavedList() {
+  standupUpdateExportAllState();
   if (!standupSavedListEl) return;
   if (!allStandupSaves.length) {
     standupSetHtml(
@@ -11030,6 +11062,7 @@ function subscribeToStandupSaves() {
   }
 
   allStandupSaves = [];
+  standupUpdateExportAllState();
   if (standupSavedListEl) {
     standupSetHtml(standupSavedListEl, '<div style="text-align:center; color:var(--text); padding:20px 0;">Loading…</div>');
   }

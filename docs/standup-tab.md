@@ -374,3 +374,12 @@ Completes the ribbon port. The Insert group has a 🖼 button that picks a png, 
 - **Sending:** Outlook does not show `data:` pictures, so Submit swaps each one for a `cid:` reference and sends it as an **inline attachment** (`standupExtractInlineImages`). The same picture used twice is attached once. Inline pictures count toward the same 10-file / 3 MB limits as attachments and the reports, with the same clear message when over. Pictures from the web (http/https) are left as they are.
 - **Cannot be sent:** a picture that is not png / jpeg / gif / webp (for example an svg or a pasted blob) stops Submit with a message to delete it, rather than sending a broken image.
 - **Server (`sendStandupCaliIssuesEmail`):** an attachment may carry `contentId` (letters, digits, `_ . -`, up to 80). It is sent to Graph as `isInline` with that `contentId` only when the file is really a png, jpeg, gif or webp (checked by its first bytes, not just the claimed type); anything else with a `contentId` is refused. Normal attachments are unchanged. **This needs the function deployed together with the page.** With the old function the picture would arrive as an ordinary attachment and the body would show a broken image.
+
+## Stage 21: Saved step - search clear button, Export All state
+
+Two small items from the second Saved-step comparison with the Cubework IT page.
+
+- **Search clear button:** a ✕ inside the right end of `#standupSavedSearchInput` (`#standupSavedSearchClearBtn`), shown only while something is typed. It empties the box, shows the normal list (10 newest / From-To) at once without waiting for the 200 ms typing delay (a pending delayed search is cancelled), and puts the cursor back in the box. **Escape** in a non-empty box does the same. The browser's own clear mark is hidden so there is only one.
+- **Export All state:** `standupUpdateExportAllState()` greys out **Export All** (tooltip "Nothing saved yet") while no day is saved, and enables it when one exists. It runs every time the list renders and when the saves listener restarts; the click handler also does nothing when there is nothing to export, so there is no failing click.
+
+Not done (left as optional): the "N entries in M days" count line, a styled delete dialog with a success message, the timeline / weekday-badge day header, and a per-day chevron. Search still shows whole days (each row is an editor), unlike the Cubework IT page, which trims each day to the matching entries.
