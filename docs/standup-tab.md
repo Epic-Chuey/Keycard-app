@@ -443,3 +443,11 @@ With "Open issues" unticked in the Report step, the live report's Excel no longe
 - Same test as the button's own click check (`standupHasIncludedItems()` or non-blank notes). That click check stays as a backstop.
 - `standupUpdateGenerateState()` runs when the Report step opens, when the notes change, after every checklist render and on any change inside the checklist. While Generate is running it leaves the button alone (`standupGenerateBusy`), and re-checks when it finishes.
 - Not gated by role: a view-only user's Generate follows the same rule as before (server enforces what it writes).
+
+## Stage 29 - Return to the Pull step after a send (2026-12-19)
+
+After the email is sent and the day is saved, the page now starts over on the Pull step, as in CWAPP's `startOver`: the checklist, queued days and date range, pasted notes, generated report, intro and the Report step's buttons are cleared, the date goes back to its default, and the Pull status line says "Sent ✓ — saved to step 3 (Saved). Ready for the next day." The day itself stays in the Saved step.
+
+- It happens only after the save succeeds (`standupStartOver` is called from the Submit handler right after `saveCurrentStandupSnapshot()`). If the send works but the save fails, or the send fails, nothing is cleared: the Report step stays with the message, as before.
+- The Download HTML / PDF / Excel / Save buttons are not affected for a day that is only previewed; only a completed send clears.
+- Page-only. Code: `standupStartOver` in `src/app.js`.

@@ -8900,6 +8900,8 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
     try {
       await saveCurrentStandupSnapshot();
       if (standupReportStatusEl) standupReportStatusEl.textContent = "Sent ✓ — saved to step 3.";
+      // (Stage 29) Only once it is saved, so nothing is lost by starting over: a clean Pull step (the day stays in Saved).
+      standupStartOver("Sent ✓ — saved to step 3 (Saved). Ready for the next day.");
     } catch (err) {
       console.error(err);
       if (standupReportStatusEl) standupReportStatusEl.textContent = `Sent ✓. ${err?.message || "Save failed — try the Save button."}`;
@@ -8917,6 +8919,37 @@ standupEmailPreviewSendBtn?.addEventListener("click", async () => {
     standupEmailPreviewSendBtn.textContent = originalSendText;
   }
 });
+
+// ---- Start over after a send (2026-12-19, Stage 29; ported from standup-page.tsx startOver) ----
+// Clears the checklist, the queued days, the report and the pasted notes, and returns to the Pull step. The day itself stays in Saved.
+function standupStartOver(message) {
+  standupChecklistItems = [];
+  standupLastPulledDate = null;
+  standupLastPulledDates = [];
+  standupSelectedDates = [];
+  standupRangeDates = [];
+  if (standupDateInput) standupDateInput.value = "";
+  ensureStandupDateDefault();
+  renderStandupDateChips();
+  if (standupNotesInputEl) standupNotesInputEl.value = "";
+  renderStandupNotesPreview();
+  standupSummaryIntroText = "";
+  standupRestoredIntro = null;
+  standupOrganized = null;
+  standupOrganizedSource = "";
+  standupRephrased = {};
+  standupSyncPlan = null;
+  standupReportHtml = null;
+  if (standupReportPreviewEl) standupReportPreviewEl.innerHTML = "";
+  if (standupSummaryInputEl) standupSummaryInputEl.value = "";
+  for (const el of [standupSummaryEditWrapEl, standupReportSection2WrapEl, standupLocationCandidatesEl]) if (el) el.style.display = "none";
+  for (const el of [standupDownloadHtmlBtn, standupDownloadPdfBtn, standupExportExcelBtn, standupSaveBtn, standupEmailOpenLinkEl]) if (el) el.style.display = "none";
+  renderStandupChecklist();
+  standupUpdateReportHint();
+  standupUpdateGenerateState();
+  if (standupPullStatusEl && message) standupPullStatusEl.textContent = message;
+  standupWorkflowNavEl?.querySelector('[data-step="pull"]')?.click();
+}
 
 // ---- Step 3: Saved -----------------------------------------------------------
 // Backed by the standupSaves onSnapshot listener (subscribeToStandupSaves
