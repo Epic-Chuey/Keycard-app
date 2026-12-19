@@ -466,3 +466,12 @@ The four include switches (HikCentral Access Level, Open issues, Current Roadmap
 
 - Same checkbox ids, so `standupEmailInclude()` and the remembered choice are unchanged. The bar (`#standupIncludeBar`) shows with Section 2 after Generate and hides again on start over.
 - The notes box keeps only the "Use AI on Generate" switch.
+
+## Stage 32 - Include bar placement, switch labels, Section 2 count (2026-12-19)
+
+Report step, compared with CWAPP again.
+
+- The include bar moves to where CWAPP has it: after "Section 2 - Pull entries" and just above the four cards, and it is always visible (before, Stage 31 put it above Section 2 and showed it only after Generate). `#standupIncludeBar` no longer has JavaScript show/hide.
+- Switch labels follow CWAPP: "HikCentral Access Level", "Open Issues", "Roadmap", "Tracking" (were "Open issues", "Current Roadmap", "Current Tracking"). The card titles keep "Current Roadmap" / "Current Tracking".
+- Section 2's heading shows the entry count (`#standupReportSection2Count`), refreshed whenever the entries list is rebuilt (`buildStandupReportEntriesEditorHtml`).
+- Already covered, no change: the address warning (Stage 17) and the empty-state line (the Report hint reads "No entries yet. Pull some mail in step 1, or type notes below…", Generate is greyed out per Stage 28).

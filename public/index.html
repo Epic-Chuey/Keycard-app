@@ -1393,18 +1393,6 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
           <div id="standupTagCatalogList" style="margin-top:8px;"></div>
         </details>
         <div id="standupReportPreview"></div>
-        <!-- (Stage 31) Include bar below the report, as in CWAPP's "Include in the email report:". Same four checkbox ids as before (moved, not renamed),
-             so standupEmailInclude() and the saved choice work unchanged. Shown and hidden together with Section 2 (after Generate). -->
-        <div id="standupIncludeBar" style="display:none; margin-top:14px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:12px; color:var(--muted);">
-          <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center;">
-            <span style="font-weight:600; color:var(--text);">Include in the email report:</span>
-            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeAccess" checked /> HikCentral Access Level</label>
-            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeIssues" checked /> Open issues</label>
-            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeRoadmap" checked /> Current Roadmap</label>
-            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeTracking" checked /> Current Tracking</label>
-          </div>
-          <div style="margin-top:6px;">Unticked cards (and the updates pasted with them) are left out of the email, the HTML and the Excel.</div>
-        </div>
         <!-- Section 2 (2026-08-08): step 1's checklist entries, exactly as
              pulled/edited - editable/addable right here too, so a detail
              found while reviewing the report doesn't require flipping back
@@ -1418,7 +1406,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              handler in app.js) so an edit made back in step 1 never looks
              stale here. -->
         <div id="standupReportSection2Wrap" style="display:none; margin-top:24px;">
-          <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:4px;">Section 2 — Pull entries (edit, add)</div>
+          <div style="font-weight:700; font-size:14px; color:var(--text); margin-bottom:4px;">Section 2 — Pull entries (edit, add) <span id="standupReportSection2Count" style="margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--green-100); color:var(--success-text); font-size:11px; font-weight:600;">0</span></div>
           <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">Exactly what step 1 pulled — check/edit/add here or in step 1; either place reflects in Summary for Kuan Goh above right away.</div>
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
             <button type="button" id="standupReportAddEntryBtn" class="secondary" style="font-size:13px; padding:6px 12px;">+ Add entry</button>
@@ -1438,6 +1426,18 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
                inferred (renderStandupTransferLocationPrompt in app.js). -->
           <div id="standupTransferLocationPrompt" style="display:none; margin-bottom:14px; padding:12px; border:1px solid #fbbf24; border-radius:8px; background:#fffbeb;"></div>
           <div id="standupReportEntriesEdit"></div>
+        </div>
+        <!-- (Stage 32) Include bar after Section 2 and above the four cards, always visible, as in CWAPP's "Include in the email report:". Same four checkbox ids as before (moved, not renamed),
+             so standupEmailInclude() and the saved choice work unchanged. -->
+        <div id="standupIncludeBar" style="margin-top:14px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-size:12px; color:var(--muted);">
+          <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center;">
+            <span style="font-weight:600; color:var(--text);">Include in the email report:</span>
+            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeAccess" checked /> HikCentral Access Level</label>
+            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeIssues" checked /> Open Issues</label>
+            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeRoadmap" checked /> Roadmap</label>
+            <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeTracking" checked /> Tracking</label>
+          </div>
+          <div style="margin-top:6px;">Unticked cards (and the updates pasted with them) are left out of the email, the HTML and the Excel.</div>
         </div>
         <!-- (Stage 30) The four cards sit below the report, in the order of the email (Access Level, Issues, Roadmap, Tracking), as on the Cubework IT page. -->
         <div id="standupBottomCards" style="margin-top:14px;">
