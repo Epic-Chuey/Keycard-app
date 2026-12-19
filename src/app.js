@@ -4913,6 +4913,7 @@ standupSummaryAttachmentsListEl?.addEventListener("click", (e) => {
 // Save. The colored per-tag breakdown underneath is separate and always
 // live (see buildStandupSummaryDetailSectionsHtml above).
 let standupSummaryIntroText = "";
+let standupRestoredIntro = null; // { date, text } set by Load into Checklist; consumed by the next Generate
 
 // (2026-08-08) Static (non-interactive) rendering of Section 2 - "1. Pull"
 // entries, exactly as pulled/edited - for the exported/stored document
@@ -6596,6 +6597,8 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   // each time" for everything else in this report, even though the intro
   // becomes freely editable immediately afterward via #standupSummaryInput.
   standupSummaryIntroText = buildIssueCaliIssuesIntroText(caliActiveIssues, outsideCaliActiveIssues);
+  if (standupRestoredIntro && standupRestoredIntro.date === standupTargetDate()) standupSummaryIntroText = standupRestoredIntro.text;
+  standupRestoredIntro = null; // used once
   renderStandupLocationCandidates();
   // (2026-12-18) Record the pasted Cubework/Unis/Decommissioned sites on the Access Level list; a failure never blocks
   // the report. The list's own onSnapshot rebuilds the report once the new rows arrive.
@@ -7629,9 +7632,9 @@ async function renderStandupSavedList() {
           <div style="display:flex; gap:8px;">
             <button type="button" class="standup-save-view secondary" style="font-size:12px; padding:5px 10px;">Hide report</button>
             <button type="button" class="standup-save-export-summary secondary" style="font-size:12px; padding:5px 10px;">Export Summary for Kuan Goh</button>
-            <button type="button" class="standup-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Checklist</button>
+            ${canEdit() ? '<button type="button" class="standup-save-load secondary" style="font-size:12px; padding:5px 10px;">Load into Checklist</button>' : ""}
             <button type="button" class="standup-save-export secondary" style="font-size:12px; padding:5px 10px;">Export to Excel</button>
-            <button type="button" class="standup-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>
+            ${canEdit() ? `<button type="button" class="standup-save-delete secondary" style="font-size:12px; padding:5px 10px; color:var(--danger-light); border-color:var(--danger-border);">Delete</button>` : ""}
           </div>
         </div>
         <div class="standup-save-preview" style="display:block; margin-top:10px;">${previewHtml}</div>
@@ -8126,6 +8129,9 @@ standupSavedListEl?.addEventListener("click", async (e) => {
       // back to [] for a day saved before this field existed.
       conversationMessages: Array.isArray(i.conversationMessages) ? i.conversationMessages : [],
     }));
+    // (2026-12-18) Remember this day's saved (possibly hand-edited) intro: the next Generate for the same day uses it instead of
+    // reseeding a fresh one, like the Cubework IT page restoring the intro on Load.
+    standupRestoredIntro = save.summaryIntroText ? { date: save.date, text: save.summaryIntroText } : null;
     standupLastPulledDate = save.date;
     // A loaded-from-Saved day is always exactly one day - reset the
     // multi-day queue (2026-08-10) to just that day so the date chips/badges
