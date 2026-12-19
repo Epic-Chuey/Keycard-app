@@ -57,6 +57,23 @@ const ORGANIZE_SYSTEM_PROMPT =
   "Keep every name, number and any text in quotes exactly as written. Do not invent outcomes, statuses, results, dates, people or numbers that are not in the notes. " +
   "Finish with one sentence that summarises the day. " +
   'Return only JSON: {"sections":[{"heading":"...","items":["..."]}],"summary":"..."}';
+// ---- AI polish of one typed line (ported from StandupRules.PolishSystemPrompt / CleanPolished): wording only, never new facts ----
+const POLISH_SYSTEM_PROMPT =
+  "You polish one line of a person's own daily work log for a standup report. " +
+  "Fix grammar and spelling and write it as a short past-tense line (the person is the doer; do not start with 'I'). " +
+  "Keep every name, number, product name and any text in quotes exactly as written, and keep the same meaning. " +
+  "Do not add reasons, requests, statuses, results or any detail that is not in the line. " +
+  "If the line is already fine, return it unchanged. Return only the one line, no bullet, no extra quotes.";
+const MAX_POLISH_LINES = 40;
+
+// The AI's answer as one line: whitespace collapsed, one pair of wrapping quotes removed, cut to 1000 characters; null when empty.
+function cleanPolished(answer) {
+  let s = String(answer == null ? "" : answer).replace(/\s+/g, " ").trim();
+  if (s.length >= 2 && '"\u201c'.includes(s[0]) && '"\u201d'.includes(s[s.length - 1]) && s.indexOf('"', 1) === s.length - 1) s = s.slice(1, -1).trim();
+  if (!s) return null;
+  return s.length <= 1000 ? s : s.slice(0, 1000).trimEnd();
+}
+
 const MAX_ORGANIZE_LINES = 80;
 const MAX_ORGANIZE_LINE_CHARS = 1000;
 
@@ -164,7 +181,42 @@ function register({ onCall, HttpsError, db, FieldValue, requireRole }) {
     }
   });
 
-  return { addStandupAccessLevels, deleteStandupAccessLevel, organizeStandupNotes };
+  // { lines: [{ id, text }] } -> { data: [{ id, text|null }] }. null = nothing usable (the page keeps the typed wording); an AI
+  // failure on one line is not an error for the caller.
+  const polishStandupLines = onCall({ timeoutSeconds: 120 }, async (t) => {
+    await requireRole(t, "view");
+    const lines = (Array.isArray(t.data && t.data.lines) ? t.data.lines : [])
+      .map((l) => ({ id: str(l && l.id, 60), text: str(l && l.text, MAX_ORGANIZE_LINE_CHARS) }))
+      .filter((l) => l.id && l.text);
+    if (!lines.length) return { data: [] };
+    if (lines.length > MAX_POLISH_LINES) throw new HttpsError("invalid-argument", "At most " + MAX_POLISH_LINES + " lines at a time.");
+    let ai = null;
+    try {
+      const { GoogleGenAI } = require("@google/genai");
+      ai = new GoogleGenAI({ vertexai: true, project: process.env.GCLOUD_PROJECT || "keycard-helpdesk", location: ORGANIZE_LOCATION });
+    } catch (err) {
+      console.warn("polishStandupLines: no AI client:", err && err.message);
+    }
+    const data = await Promise.all(
+      lines.map(async (l) => {
+        if (!ai) return { id: l.id, text: null };
+        try {
+          const res = await ai.models.generateContent({
+            model: ORGANIZE_MODEL,
+            contents: "Line:\n" + l.text + "\n",
+            config: { systemInstruction: POLISH_SYSTEM_PROMPT, maxOutputTokens: 1000, temperature: 0.2 },
+          });
+          return { id: l.id, text: cleanPolished(res.text) };
+        } catch (err) {
+          console.warn("polishStandupLines line failed:", err && err.message);
+          return { id: l.id, text: null };
+        }
+      })
+    );
+    return { data };
+  });
+
+  return { addStandupAccessLevels, deleteStandupAccessLevel, organizeStandupNotes, polishStandupLines };
 }
 
 module.exports = register;
@@ -173,3 +225,4 @@ module.exports.SECTIONS = SECTIONS;
 module.exports.siteKey = siteKey;
 module.exports.sanitizeSections = sanitizeSections;
 module.exports.parseOrganized = parseOrganized;
+module.exports.cleanPolished = cleanPolished;

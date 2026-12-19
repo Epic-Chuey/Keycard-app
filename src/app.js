@@ -2419,6 +2419,7 @@ const saveStandupReportFn = httpsCallable(functions, "saveStandupReport");
 const deleteStandupSaveFn = httpsCallable(functions, "deleteStandupSave");
 const addStandupLocationFn = httpsCallable(functions, "addStandupLocation");
 const deleteStandupLocationFn = httpsCallable(functions, "deleteStandupLocation");
+const polishStandupLinesFn = httpsCallable(functions, "polishStandupLines");
 // Standup > HikCentral Access Level Project list (2026-12-18) - see functions/standupAccessLevels.js.
 const addStandupAccessLevelsFn = httpsCallable(functions, "addStandupAccessLevels");
 const deleteStandupAccessLevelFn = httpsCallable(functions, "deleteStandupAccessLevel");
@@ -5188,8 +5189,90 @@ function standupOrganizedSection(o) {
 }
 
 // The sections as shown: all plain notes merged into one Notes card (the AI's organized version when there is a current one).
+// ---- Located note lines + AI reword (2026-12-18, ported from the Cubework IT Next.js Standup: standup-note-lines.ts) ----
+// A plain line that names a location (a known property, else an address-like phrase) leaves the Notes card and joins the report's
+// location list like a pulled entry, reworded by the AI (wording only). Report-only items: they are never added to step 1's checklist.
+const STANDUP_ADDRESS_STOP = new Set(["with", "for", "on", "at", "to", "and", "in", "due", "by", "from", "after", "before", "while", "when", "that", "which", "as", "is", "was", "were", "has", "have", "had", "about", "regarding"]);
+
+// An address-like phrase typed in a line: a street number (2+ digits) followed by capitalised words, up to a stop word or
+// punctuation (at most 4 words). "I assist 218 Machlin Walnut with painting" -> "218 Machlin Walnut"; "20 laptops" is not one.
+function standupAddressPhrase(text) {
+  const tokens = String(text || "").trim().split(/\s+/);
+  const start = tokens.findIndex((t) => /^\d{2,6}$/.test(t));
+  if (start < 0 || !/^[A-Z]/.test(tokens[start + 1] ?? "")) return null;
+  const words = [tokens[start]];
+  for (const raw of tokens.slice(start + 1)) {
+    const word = raw.replace(/[,.;:)]+$/, "");
+    if (!/^[A-Za-z][A-Za-z'.-]*$/.test(word) || STANDUP_ADDRESS_STOP.has(word.toLowerCase()) || words.length > 4) break;
+    words.push(word);
+    if (word !== raw) break; // punctuation ended the phrase
+  }
+  return words.length > 1 ? words.join(" ") : null;
+}
+
+let standupRephrased = {}; // typed line -> the AI's wording (set on Generate; a missing or null entry keeps what was typed)
+
+// The rows of the plain notes (the sections shown on top) - what can name a location.
+const standupPlainRows = (sections) => sections.filter(standupIsPlainNote).flatMap((n) => n.rows);
+
+// Real sentences (4+ words), not list items typed as bullets or headings - the lines worth sending to the AI.
+const standupIsPolishable = (r) => !r.listItem && !r.heading && r.site.trim().split(/\s+/).length >= 4;
+
+// Each plain line with its wording and the location it names (null when none): [{ source, text, location }].
+function standupNoteLines(sections = standupParseNotes(standupNotesText())) {
+  return standupPlainRows(sections).map((r) => {
+    const source = r.site;
+    const text = String(standupRephrased[source] || "").trim() || source;
+    const location = detectEntryLocationLabel(`${text} ${source}`) || standupAddressPhrase(source) || standupAddressPhrase(text) || null;
+    return { source, text, location };
+  });
+}
+
+// The located lines as report entries, so they sit under their location (and category) like pulled entries.
+function standupNoteItems() {
+  return standupNoteLines()
+    .filter((l) => l.location)
+    .map((l, i) => {
+      const guessed = standupGuessSubjectCategories(l.source);
+      const tags = guessed.length ? guessed : ["other"];
+      return { id: `note-${i}`, text: l.text, subject: l.source, tag: tags[0], tags, included: true, locationOverride: l.location, threadSummary: null, conversationMessages: [] };
+    });
+}
+
+// What the report, the email and Save list: step 1's checklist plus the located note lines.
+const standupReportItems = () => [...standupChecklistItems, ...standupNoteItems()];
+
+// The sections shown on top: lines that name a location are left out (they sit in the location list), then all the plain notes merge.
+function standupTopSections(sections) {
+  const located = new Set(standupNoteLines(sections).filter((l) => l.location).map((l) => l.source));
+  const kept = sections
+    .map((n) => (standupIsPlainNote(n) ? { ...n, rows: n.rows.filter((r) => !located.has(r.site)) } : n))
+    .filter((n) => n.rows.length > 0);
+  return standupMergeTopNotes(kept);
+}
+
+// AI reword of the located, polishable lines (one callable round trip). Returns how many were reworded; a failure keeps the typed wording.
+async function standupPolishLocatedLines() {
+  standupRephrased = {};
+  if (!document.getElementById("standupOrganizeToggle")?.checked) return 0;
+  const sections = standupParseNotes(standupNotesText());
+  const located = new Set(standupNoteLines(sections).filter((l) => l.location).map((l) => l.source));
+  const typed = [...new Set(standupPlainRows(sections).filter((r) => standupIsPolishable(r) && located.has(r.site)).map((r) => r.site))].slice(0, 40);
+  if (!typed.length) return 0;
+  try {
+    const res = await polishStandupLinesFn({ lines: typed.map((text, i) => ({ id: `line-${i}`, text })) });
+    const byId = Object.fromEntries((res.data?.data || []).map((d) => [d.id, d.text]));
+    typed.forEach((line, i) => {
+      if (byId[`line-${i}`]) standupRephrased[line] = byId[`line-${i}`];
+    });
+  } catch (err) {
+    console.error(err);
+  }
+  return Object.keys(standupRephrased).length;
+}
+
 function standupDisplayNotes(sections) {
-  const merged = standupMergeTopNotes(sections);
+  const merged = standupTopSections(sections);
   const useAi = standupOrganized && standupOrganized.sections.length > 0 && standupOrganizedSource === standupNotesText();
   return useAi ? merged.map((n) => (standupIsPlainNote(n) ? standupOrganizedSection(standupOrganized) : n)) : merged;
 }
@@ -5200,7 +5283,7 @@ async function standupOrganizeNotesIfWanted() {
   standupOrganized = null;
   standupOrganizedSource = "";
   if (!document.getElementById("standupOrganizeToggle")?.checked) return null;
-  const note = standupMergeTopNotes(standupParseNotes(text)).find(standupIsPlainNote);
+  const note = standupTopSections(standupParseNotes(text)).find(standupIsPlainNote); // lines naming a location are not organized: they sit in the location list
   if (!note) return null;
   const lines = note.rows.map((r) => (r.heading ? `${r.site}:` : r.listItem ? `- ${r.site}` : r.site));
   try {
@@ -5727,7 +5810,7 @@ function subscribeToStandupAccessLevels() {
 
 // additionalHtml (2026-12-18): the live "Additional updates" tables + HikCentral Access Level list. The Saved step's
 // two rebuilds of a past day pass "" so today's pasted notes never leak into an old save.
-function buildStandupReportHtml(items = standupChecklistItems, introText = standupSummaryIntroText, dateStr = standupTargetDate(), additionalHtml = standupAdditionalUpdatesHtml()) {
+function buildStandupReportHtml(items = standupReportItems(), introText = standupSummaryIntroText, dateStr = standupTargetDate(), additionalHtml = standupAdditionalUpdatesHtml()) {
   const mmddyyyy = standupDateOrRangeLabel(dateStr);
 
   // The per-tag cards used to render here, below the summary block - removed
@@ -6516,6 +6599,8 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   // the report. The list's own onSnapshot rebuilds the report once the new rows arrive.
   const accessResult = await standupRecordAccessLevels();
   // (2026-12-18, Stage 2) AI-organize the plain notes into topics + a summary (unless the checkbox is off).
+  // (Stage 5) Plain lines that name a location join the location list, reworded by the AI; done before organizing the rest.
+  const polishedCount = await standupPolishLocatedLines();
   const organizeResult = await standupOrganizeNotesIfWanted();
   // (Stage 3) Read the Roadmap and Issue lists fresh for the Current Roadmap / Open issues cards; a failure never blocks the report.
   await standupRefreshOpenCards().catch((err) => console.error(err));
@@ -6546,6 +6631,7 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
     let status = `Ready: ${standupReportFilename()}.html`;
     if (accessResult?.error) status += ` · Access Level list not updated: ${accessResult.error}`;
     else if (accessResult) status += ` · Access Level list: ${accessResult.added} added, ${accessResult.skipped} already listed`;
+    if (polishedCount) status += ` · ${polishedCount} location line${polishedCount === 1 ? "" : "s"} reworded by AI`;
     if (organizeResult === "organized") status += " · Notes organized by AI";
     else if (organizeResult === "empty" || organizeResult === "failed") status += " · AI could not organize the notes (typed notes shown)";
     standupReportStatusEl.textContent = status;
@@ -7006,7 +7092,7 @@ async function saveCurrentStandupSnapshot() {
   standupRefreshReportIfGenerated();
   await saveStandupReportFn({
     date: dateStr,
-    items: standupChecklistItems.map((i) => ({
+    items: standupReportItems().map((i) => ({
       text: i.text,
       tag: i.tag,
       // Persists the full multi-select tags array (2026-08-18) alongside the
@@ -14985,7 +15071,7 @@ function buildTodaysStandupSectionHtml(items = standupChecklistItems) {
 // half can independently be empty (no Active issues right now, or nothing
 // included in today's checklist); the whole thing is "" only when BOTH are
 // empty, which the caller uses as its "nothing to send" signal.
-function buildStandupReportEmailHtml(caliItems, outsideItems, standupItems = standupChecklistItems) {
+function buildStandupReportEmailHtml(caliItems, outsideItems, standupItems = standupReportItems()) {
   // (2026-12-18) + the pasted "Additional updates" tables and the HikCentral Access Level list.
   // (Stage 3) The Cali/Outside Cali Issues sections follow the "Open issues" include checkbox (ticked by default).
   const html = [standupEmailInclude().issues ? buildCaliIssuesSectionsHtml(caliItems, outsideItems) : "", buildTodaysStandupSectionHtml(standupItems), standupAdditionalUpdatesHtml(true)]
