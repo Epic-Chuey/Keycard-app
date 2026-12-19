@@ -419,3 +419,11 @@ The Saved list now looks like CWAPP's timeline: a vertical line runs down the le
 - Page-only, cosmetic. Code: `renderStandupSavedList` in `src/app.js` wraps the rows in `.standup-saved-timeline`; each row gets a `.standup-save-dot`. Search results use the same layout, with the count line above the timeline.
 - The dot position is tuned for the 2px line and the row's 1px border (left -31px); change it together with them.
 - Saved-step comparison with CWAPP: all items from the 2026-12-19 comparison are now done.
+
+## Stage 26 - Notes box follows the user's role (2026-12-19)
+
+A view-only user can read the Report step's "Additional updates" box and its live preview but not change them, as in CWAPP. For an edit or full user nothing changes.
+
+- The notes textarea is disabled (its text stays visible, with a tooltip saying it needs edit access), the Quick-add row is hidden, and the "Use AI on Generate" tick box is disabled. A Quick-add click that still reaches a stale page does nothing.
+- It is applied by `applyStandupNotesGating()`, which `applyStandupRoleGating()` (Stage 10) calls at login and sign-out, so it follows the signed-in role.
+- Not changed: Generate, Save and Send. The server already needs the edit role for what they write; only the typing is blocked here.

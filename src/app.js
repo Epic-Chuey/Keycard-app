@@ -4233,6 +4233,20 @@ function applyStandupRoleGating() {
   if (note) note.style.display = edit ? "none" : "";
   if (standupPullTransferBarEl) standupPullTransferBarEl.style.display = edit && standupChecklistItems.length ? "block" : "none";
   applyStandupRowGating();
+  applyStandupNotesGating();
+}
+// (Stage 26) The Report step's "Additional updates" box and its Quick-add buttons follow the same rule: a view-only user can read what
+// is typed (and the live preview) but cannot change it. The text stays visible; the Quick-add row is hidden, as in CWAPP.
+function applyStandupNotesGating() {
+  const edit = canEdit();
+  if (standupNotesInputEl) {
+    standupNotesInputEl.disabled = !edit;
+    standupNotesInputEl.title = edit ? "" : "You have view access. Changing the notes needs edit access.";
+  }
+  const quickAdd = document.getElementById("standupNotesTemplates");
+  if (quickAdd) quickAdd.style.display = edit ? "" : "none";
+  const organize = document.getElementById("standupOrganizeToggle");
+  if (organize) organize.disabled = !edit;
 }
 // Rows: every field read-only, no Remove, no "-> Issue" tick box (the "View Conversation" toggle still opens).
 function applyStandupRowGating() {
@@ -7024,7 +7038,7 @@ standupNotesInputEl?.addEventListener("input", () => standupUpdateReportHint());
 document.getElementById("standupNotesTemplates")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-template]");
   const template = btn && STANDUP_NOTE_TEMPLATES[btn.dataset.template];
-  if (!template || !standupNotesInputEl) return;
+  if (!template || !standupNotesInputEl || !canEdit()) return;
   const current = standupNotesInputEl.value.replace(/\s+$/, "");
   standupNotesInputEl.value = (current ? current + "\n\n" : "") + template;
   standupNotesInputEl.dispatchEvent(new Event("input", { bubbles: true })); // refreshes the preview and a generated report
