@@ -1122,8 +1122,24 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
         background: #ffffff; color: var(--text); border: 1px solid var(--border); border-radius: 8px;
       }
       #standupView textarea { box-sizing: border-box; max-width: 100%; }
+      #standupView .standup-notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+      #standupView .standup-notes-preview-box { border: 1px dashed var(--border-strong); border-radius: 16px; background: #fafafa; padding: 12px 14px; min-height: 120px; }
+      #standupView .standup-notes-preview-box table { font-size: 12px; }
       #standupView input:focus, #standupView textarea:focus, #standupView select:focus { outline: 2px solid rgba(52, 172, 56, 0.35); border-color: #34ac38; }
     </style>
+    <!-- Stage 7 (2026-12-18): "Update Issues and Roadmap?" confirmation shown after Generate when pasted Issue / Roadmap lines would
+         change those tabs. Nothing is written until Apply. See standupPlanPastedUpdates in app.js. -->
+    <div id="standupSyncModal" style="display:none; position:fixed; inset:0; z-index:1500; align-items:center; justify-content:center; background:rgba(15,23,42,.55);">
+      <div style="background:#ffffff; color:#18181b; border-radius:16px; padding:20px 22px; width:560px; max-width:92vw; box-shadow:0 20px 50px rgba(0,0,0,.35);">
+        <h3 style="margin:0 0 6px; font-size:17px;">Update Issues and Roadmap?</h3>
+        <p style="margin:0 0 12px; font-size:13px; color:#666;">These pasted updates match the Issue and Roadmap pages. An Issue that already exists gets the update added to its entry; a Roadmap item changes only when the information is new.</p>
+        <ul id="standupSyncList" style="list-style:none; margin:0 0 14px; padding:0; max-height:288px; overflow-y:auto; font-size:13px;"></ul>
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" class="secondary" id="standupSyncSkipBtn" style="padding:7px 16px; border-radius:8px; border:1px solid #e0e0e0; background:#fff; color:#18181b;">Skip</button>
+          <button type="button" id="standupSyncApplyBtn" style="padding:8px 18px; border-radius:8px; border:1px solid #34ac38; background:#34ac38; color:#fff; font-weight:600;">Apply</button>
+        </div>
+      </div>
+    </div>
     <div id="standupView" style="display:none;">
       <div id="standupWorkflowNav" class="tabs">
         <button class="tab active" data-step="pull"><span class="standup-step-num">1</span>Pull</button>
@@ -1268,14 +1284,32 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
              when Generate is pressed. See standupParseNotes and
              standupRecordAccessLevels in app.js. -->
         <div class="standup-card" style="margin-bottom:14px;">
+          <!-- Stage 6 (2026-12-18): like the Cubework IT page - quick-add templates above the box and a live preview of how the
+               text will be grouped and where each part goes, before Generate. See renderStandupNotesPreview in app.js. -->
+          <div class="standup-notes-grid">
+          <div>
+          <div id="standupNotesTemplates" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; font-size:12px; color:var(--muted);">
+            <span>Quick add:</span>
+            <button type="button" class="secondary" data-template="hikcentral" style="font-size:12px; padding:3px 10px;">HikCentral</button>
+            <button type="button" class="secondary" data-template="issue" style="font-size:12px; padding:3px 10px;">Issue</button>
+            <button type="button" class="secondary" data-template="roadmap" style="font-size:12px; padding:3px 10px;">Roadmap</button>
+            <button type="button" class="secondary" data-template="tracking" style="font-size:12px; padding:3px 10px;">Tracking</button>
+            <button type="button" class="secondary" data-template="links" style="font-size:12px; padding:3px 10px;">Links</button>
+          </div>
           <label for="standupNotesInput" style="display:block; font-size:12px; color:var(--muted); margin-bottom:4px;">Additional updates (optional) — paste a title line, then one site per line ending in its systems in parentheses, e.g. <em>101 Cottontail Ln (HikCentral)</em>. A blank line starts a new group.</label>
           <textarea id="standupNotesInput" placeholder="Cubework - Site Access Level Completed:&#10;101 Cottontail Ln (HikCentral)&#10;218 Machlin Walnut (HikCentral/Unifi)&#10;&#10;Decommissioned:&#10;55 Old Rd (HikCentral)" style="width:100%; min-height:110px; padding:10px 12px; border:1px solid var(--border); border-radius:8px; font-family:inherit; font-size:13px; color:var(--text); background:var(--input-bg); resize:vertical;"></textarea>
+          </div>
+          <div class="standup-notes-preview-box">
+            <div style="font-size:13px; font-weight:600; margin-bottom:6px;">Live preview</div>
+            <div id="standupNotesPreview"></div>
+          </div>
+          </div>
           <!-- Stage 2 (2026-12-18): links and "- " bullets under a title are kept exactly as typed; plain sentences are merged into
                one Notes card, which "Organize" rewrites as topic headings + a summary on Generate. Lines titled Issue / Roadmap /
                Tracking / HikCentral go to the bottom of the report. See standupParseNotes / standupOrganizeNotesIfWanted in app.js. -->
           <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px; font-size:12px; color:var(--muted);">
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupOrganizeToggle" checked /> Use AI on Generate (organize plain notes, reword lines that name a location)</label>
-            <span>Include in the email:</span>
+            <span>Include in the report and email:</span>
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeAccess" checked /> HikCentral Access Level</label>
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeIssues" checked /> Open issues</label>
             <label style="display:inline-flex; gap:6px; align-items:center; cursor:pointer;"><input type="checkbox" id="standupIncludeRoadmap" checked /> Current Roadmap</label>

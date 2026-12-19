@@ -5064,7 +5064,7 @@ function standupParseNotes(text) {
       continue;
     }
     const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(line);
-    const freeText = current !== null && (standupPlacementOf(current.title) === "issues" || standupPlacementOf(current.title) === "roadmap");
+    const freeText = current !== null && ["issues", "roadmap", "tracking"].includes(standupPlacementOf(current.title)); // (Stage 6) tracking too
     if (freeText) {
       current.rows.push({ site: line, systems: [] });
     } else if (m || /^\d/.test(line)) {
@@ -5086,7 +5086,7 @@ function standupParseNotes(text) {
       const p = standupPlacementOf(sec.title);
       const plainRows = sec.rows.every((r) => r.systems.length === 0);
       const links = loose.has(sec) && sec.rows.every((r) => standupHasUrl(r.site));
-      if (p === "issues" || p === "roadmap" || (loose.has(sec) && plainRows)) result.push({ ...sec, freeText: true, placement: p, ...(links ? { links: true } : {}) });
+      if (p === "issues" || p === "roadmap" || p === "tracking" || (loose.has(sec) && plainRows)) result.push({ ...sec, freeText: true, placement: p, ...(links ? { links: true } : {}) });
       else result.push(sec);
       continue;
     }
@@ -5325,6 +5325,7 @@ function standupEmailInclude() {
       try {
         const now = Object.fromEntries(Object.entries(STANDUP_INCLUDE_IDS).map(([k, i]) => [k, document.getElementById(i)?.checked !== false]));
         window.localStorage.setItem(STANDUP_EMAIL_INCLUDE_KEY, JSON.stringify(now));
+        standupRefreshReportIfGenerated();
       } catch {
         /* private mode etc. - the choice just is not remembered */
       }
@@ -5599,7 +5600,8 @@ for (const id of ["standupOpenIssuesWrap", "standupRoadmapWrap", "standupTrackin
 // forEmail drops the cards that are unticked.
 function standupAdditionalUpdatesHtml(forEmail = false) {
   const shown = standupDisplayNotes(standupParseNotes(standupNotesText()));
-  const include = forEmail ? standupEmailInclude() : { access: true, issues: true, roadmap: true, tracking: true };
+  // (Stage 6) The Include checkboxes apply to the report, the HTML/PDF/Save and the email alike (forEmail is kept for the callers).
+  const include = standupEmailInclude();
   const notesAt = (kind) => shown.filter((n) => standupSectionPlacement(n) === kind).map(standupNotesSectionHtml).join("");
   const cards = { access: standupAccessLevelsTablesHtml(), issues: "", roadmap: standupRoadmapTablesHtml(), tracking: standupTrackingTablesHtml() };
   return (
@@ -6636,10 +6638,200 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
     else if (organizeResult === "empty" || organizeResult === "failed") status += " · AI could not organize the notes (typed notes shown)";
     standupReportStatusEl.textContent = status;
   }
+  // (Stage 7) Offer to write the pasted Issue / Roadmap lines to those tabs (nothing is saved until Apply).
+  await standupPlanPastedUpdates();
 });
 
 // (2026-12-18) Typing in "Additional updates" rebuilds the generated report live, like the intro textarea below.
 standupNotesInputEl?.addEventListener("input", () => standupRefreshReportIfGenerated());
+
+// ---- Quick-add templates + live preview of the pasted updates (2026-12-18, Stage 6; ported from standup-report-step.tsx) ----
+const STANDUP_NOTE_TEMPLATES = {
+  hikcentral: "Cubework - Site Access Level Completed:\n101 Cottontail Ln (HikCentral)",
+  issue: "Issue updates:\nITS-12345 - what changed",
+  roadmap: "Roadmap updates:\nProject title - what changed",
+  tracking: "Tracking updates:\nPackage name - what changed",
+  links: "Create PR and Assigned to Meet\n- https://github.com/org/repo/pull/1234",
+};
+const STANDUP_NOTE_WHERE_LABELS = { top: "On top", access: "Bottom - HikCentral", issues: "Bottom - Issues", roadmap: "Bottom - Roadmap", tracking: "Bottom - Tracking" };
+
+// How the typed text will be grouped and where each part goes - one small card per section, before Generate is pressed.
+function renderStandupNotesPreview() {
+  const el = document.getElementById("standupNotesPreview");
+  if (!el) return;
+  const sections = standupMergeTopNotes(standupParseNotes(standupNotesText()));
+  if (!sections.length) {
+    standupSetHtml(el, '<p style="font-size:12px; color:var(--muted); margin:0;">Type or paste an update to see how it will be grouped and where it will go.</p>');
+    return;
+  }
+  const pill = (text, bg, fg) => `<span style="display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; background:${bg}; color:${fg}; margin-right:6px;">${escapeHtml(text)}</span>`;
+  standupSetHtml(
+    el,
+    sections
+      .map((n) => {
+        const placement = standupSectionPlacement(n);
+        const kind = n.links ? "Links" : STANDUP_NOTE_KIND_LABELS[placement] || "Notes";
+        return `<div style="margin-bottom:10px;">${pill(kind, "var(--green-100)", "var(--success-text)")}${pill(STANDUP_NOTE_WHERE_LABELS[placement] || "On top", "#ffffff", "var(--muted)")}${pill(String(n.rows.length), "#e6e6e8", "var(--muted)")}${standupNotesSectionHtml(n)}</div>`;
+      })
+      .join("")
+  );
+}
+standupNotesInputEl?.addEventListener("input", renderStandupNotesPreview);
+document.getElementById("standupNotesTemplates")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-template]");
+  const template = btn && STANDUP_NOTE_TEMPLATES[btn.dataset.template];
+  if (!template || !standupNotesInputEl) return;
+  const current = standupNotesInputEl.value.replace(/\s+$/, "");
+  standupNotesInputEl.value = (current ? current + "\n\n" : "") + template;
+  standupNotesInputEl.dispatchEvent(new Event("input", { bubbles: true })); // refreshes the preview and a generated report
+  standupNotesInputEl.focus();
+});
+renderStandupNotesPreview();
+
+// ---- Sync pasted Issue / Roadmap updates (2026-12-18, Stage 7; ported from standup-sync.ts + the report step) ----
+// A pasted line under an Issue or Roadmap title can update the real Issue / Roadmap records. After Generate, what each line would
+// do is listed in a dialog and nothing is written until Apply is pressed:
+//  - Issue: a line with a ticket (ITS-123) or a title that matches an existing Issue adds the text to that Issue's notes (never a
+//    second copy); otherwise a new Issue is created.
+//  - Roadmap: a title that matches an existing item adds the text to its notes only when it is new; otherwise a new item is created.
+// Writes go through the same callables the Issue and Roadmap tabs use (addIssueItem / updateIssueItem / addRoadmapItem /
+// updateRoadmapItem), so the server's edit role and tab grants still apply. Re-running is safe: a line already saved reads "No change".
+const STANDUP_SYNC_TICKET = /\b[A-Za-z]{2,8}-\d+\b/;
+const STANDUP_SYNC_SEPARATOR = /\s+[-–—:]\s+|:\s+/;
+const standupSyncNorm = (s) => (String(s || "").toLowerCase().match(/[a-z0-9]+/g) || []).join(" ");
+const standupSyncAlreadySaid = (notes, text) => !!standupSyncNorm(text) && ` ${standupSyncNorm(notes)} `.includes(` ${standupSyncNorm(text)} `);
+const standupSyncWithNote = (notes, text) => (String(notes || "").trim() ? `${String(notes).trim()}\n${text}` : text);
+
+// "ITS-28669 - waiting on the vendor" -> ticket + the rest; "Plano gate - done" -> no ticket, head + the rest. `leftover` is the line
+// without the ticket and its leading separator (the CWAPP version left that "- " on, so a ticket-first line never carried its text).
+function standupSyncSplitLine(line) {
+  const ticket = STANDUP_SYNC_TICKET.exec(line)?.[0] || null;
+  const body = (ticket ? line.replace(ticket, " ") : line).trim().replace(/^[\s\-–—:]+/, "");
+  const parts = body.split(STANDUP_SYNC_SEPARATOR);
+  return { ticket, head: (parts[0] || "").trim(), rest: parts.slice(1).join(" - ").trim(), leftover: body };
+}
+
+// The pasted Issue and Roadmap sections -> the writes they need, against the current records:
+// [{ kind: "issue-create"|"issue-update"|"roadmap-create"|"roadmap-update"|"unchanged", line, ... }]
+function standupPlanSync(sections, issues, roadmap) {
+  const actions = [];
+  const linesAt = (kind) => sections.filter((n) => standupSectionPlacement(n) === kind).flatMap((n) => n.rows.map((r) => r.site));
+  for (const line of linesAt("issues")) {
+    const { ticket, head, rest, leftover } = standupSyncSplitLine(line);
+    const byTicket = (ticket && issues.find((i) => i.ticket && String(i.ticket).toLowerCase() === ticket.toLowerCase())) || null;
+    const found = byTicket || (head && issues.find((i) => standupSyncNorm(i.title) === standupSyncNorm(head))) || null;
+    // Found by ticket: everything after the ticket is the update, unless it starts with that Issue's own title ("ITS-1 Gate - done").
+    const text = byTicket ? (standupSyncNorm(head) === standupSyncNorm(found.title) ? rest : leftover) : rest || (found ? "" : head);
+    if (found) {
+      if (!text || standupSyncAlreadySaid(found.notes, text)) actions.push({ kind: "unchanged", line, target: found.title });
+      else actions.push({ kind: "issue-update", line, issue: found, notes: standupSyncWithNote(found.notes, text) });
+    } else {
+      actions.push({ kind: "issue-create", line, title: head || line, ticket, notes: rest });
+    }
+  }
+  for (const line of linesAt("roadmap")) {
+    const { head, rest } = standupSyncSplitLine(line);
+    const found = (head && roadmap.find((i) => standupSyncNorm(i.title) === standupSyncNorm(head))) || null;
+    if (found) {
+      if (!rest || standupSyncAlreadySaid(found.notes, rest)) actions.push({ kind: "unchanged", line, target: found.title });
+      else actions.push({ kind: "roadmap-update", line, item: found, notes: standupSyncWithNote(found.notes, rest) });
+    } else {
+      actions.push({ kind: "roadmap-create", line, title: head || line, notes: rest });
+    }
+  }
+  return actions;
+}
+
+const standupSyncWrites = (actions) => actions.filter((a) => a.kind !== "unchanged");
+const STANDUP_SYNC_KIND_LABELS = {
+  "issue-create": "New issue",
+  "issue-update": "Update issue",
+  "roadmap-create": "New roadmap item",
+  "roadmap-update": "Update roadmap item",
+  unchanged: "No change",
+};
+let standupSyncPlan = null;
+
+// One write per action (a failure is named and the rest still go). Returns { created, updated, unchanged, failed: [line] }.
+async function standupApplySyncActions(actions) {
+  const out = { created: 0, updated: 0, unchanged: actions.filter((a) => a.kind === "unchanged").length, failed: [] };
+  for (const a of actions) {
+    try {
+      if (a.kind === "issue-create") {
+        const state = "CA"; // the Issue tab's own default for a new Issue
+        await addIssueItemFn({ title: a.title, ticket: a.ticket || "", location: "", region: issueRegionForState(state), state, tag: null, notes: a.notes || "" });
+        out.created++;
+      } else if (a.kind === "issue-update") {
+        const i = a.issue;
+        await updateIssueItemFn({ itemId: i.id, title: i.title, ticket: i.ticket || "", location: i.location || "", notes: a.notes, tag: i.tag || null });
+        out.updated++;
+      } else if (a.kind === "roadmap-create") {
+        const label = (Array.isArray(window.CUBEWORK_LOCATIONS) ? window.CUBEWORK_LOCATIONS : []).find((loc) => loc.label.toLowerCase() === a.title.toLowerCase());
+        await addRoadmapItemFn({ title: label ? roadmapTitleFromLocationLabel(label.label) : a.title, notes: a.notes || "", state: "" });
+        out.created++;
+      } else if (a.kind === "roadmap-update") {
+        const r = a.item;
+        await updateRoadmapItemFn({ itemId: r.id, title: r.title, notes: a.notes, state: r.state || "", lineItems: r.lineItems || [], deploymentStart: r.deploymentStart || "", deploymentEnd: r.deploymentEnd || "" });
+        out.updated++;
+      }
+    } catch (err) {
+      console.error(err);
+      out.failed.push(a.line);
+    }
+  }
+  return out;
+}
+
+function standupCloseSyncModal() {
+  const el = document.getElementById("standupSyncModal");
+  if (el) el.style.display = "none";
+  standupSyncPlan = null;
+}
+
+function standupShowSyncModal(actions) {
+  const el = document.getElementById("standupSyncModal");
+  const list = document.getElementById("standupSyncList");
+  if (!el || !list) return;
+  standupSyncPlan = actions;
+  const badge = (kind) => {
+    const [bg, fg] = kind === "unchanged" ? ["#ececee", "#555"] : kind.endsWith("create") ? ["#d9f0dd", "#1d7a3b"] : ["#eaf1fd", "#1d4ed8"];
+    return `<span style="flex:0 0 auto; padding:1px 9px; border-radius:999px; font-size:11px; font-weight:600; background:${bg}; color:${fg};">${STANDUP_SYNC_KIND_LABELS[kind]}</span>`;
+  };
+  standupSetHtml(list, actions.map((a) => `<li style="display:flex; gap:8px; align-items:flex-start; margin-bottom:8px;">${badge(a.kind)}<span style="min-width:0; flex:1 1 auto; word-break:break-word;">${escapeHtml(a.line)}</span></li>`).join(""));
+  el.style.display = "flex";
+}
+
+// After Generate: what would the pasted Issue/Roadmap lines change? Only writes this account may make are offered.
+async function standupPlanPastedUpdates() {
+  try {
+    const sections = standupParseNotes(standupNotesText());
+    if (!sections.some((n) => ["issues", "roadmap"].includes(standupSectionPlacement(n)))) return;
+    const [issues] = await Promise.all([fetchActiveIssueItemsFresh(), standupRoadmapItems === null ? standupFetchRoadmapItems() : Promise.resolve()]);
+    const canIssue = canEdit() && canSeeTab(ISSUE_APP_KEY);
+    const canRoadmap = canEdit() && canSeeTab(ROADMAP_APP_KEY);
+    const actions = standupPlanSync(sections, issues, standupRoadmapItems || []).filter((a) => (a.kind.startsWith("issue") ? canIssue : a.kind.startsWith("roadmap") ? canRoadmap : true));
+    if (standupSyncWrites(actions).length) standupShowSyncModal(actions);
+    else if (actions.length && standupReportStatusEl) standupReportStatusEl.textContent += " · The pasted Issue and Roadmap updates are already there; nothing to change.";
+  } catch (err) {
+    console.error("Could not plan the pasted Issue/Roadmap updates:", err);
+  }
+}
+
+document.getElementById("standupSyncSkipBtn")?.addEventListener("click", standupCloseSyncModal);
+document.getElementById("standupSyncModal")?.addEventListener("click", (e) => {
+  if (e.target.id === "standupSyncModal") standupCloseSyncModal();
+});
+document.getElementById("standupSyncApplyBtn")?.addEventListener("click", async () => {
+  const actions = standupSyncPlan;
+  if (!actions) return;
+  standupCloseSyncModal();
+  const r = await standupApplySyncActions(actions);
+  let msg = `Issue/Roadmap updates: ${r.created} created, ${r.updated} updated, ${r.unchanged} unchanged.`;
+  if (r.failed.length) msg += ` Could not save: ${r.failed.join(", ")}`;
+  if (standupReportStatusEl) standupReportStatusEl.textContent = msg;
+  standupRefreshOpenCards().catch((err) => console.error(err)); // the Open issues / Roadmap cards show the new records
+});
+
 
 // Every edit rebuilds standupReportHtml and refreshes the live iframe
 // preview immediately, so Download/Print/Save always reflect whatever's
@@ -6953,7 +7145,7 @@ standupExportExcelBtn?.addEventListener("click", async () => {
   standupRefreshReportIfGenerated(); // same "always reflect latest edits" convention as Download HTML/PDF/Save
   if (!standupReportHtml) return;
   try {
-    await exportStandupToExcel(standupTargetDate(), standupChecklistItems, standupSummaryIntroText);
+    await exportStandupToExcel(standupTargetDate(), standupReportItems(), standupSummaryIntroText);
   } catch (err) {
     console.error(err);
     if (standupReportStatusEl) standupReportStatusEl.textContent = "Could not export to Excel: " + (err?.message || "Something went wrong.");
