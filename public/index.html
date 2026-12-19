@@ -1058,6 +1058,15 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
       #standupPullAllBtn {
         background: #7c3aed;
       }
+      #standupView #standupReportActionBar {
+        position: sticky;
+        bottom: 12px;
+        z-index: 20;
+        margin: 16px 0 0;
+        padding: 10px 14px;
+        gap: 8px;
+        box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.18);
+      }
       #standupPullAllBtn:hover {
         background: #6d28d9;
       }
@@ -1281,15 +1290,7 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
            the AADSTS90015 URL-length limit (docs/pitfalls.md) - moot now
            that this sends via a normal POST body, not a URL. -->
       <div id="standupReportPanel" class="standup-panel" style="display:none;">
-        <div class="standup-card standup-toolbar-row">
-          <button id="standupGenerateReportBtn">Generate report</button>
-          <a id="standupEmailOpenLink" href="#" style="display:none;"><button type="button" id="standupEmailOpenBtn" class="secondary">Preview &amp; Send Email</button></a>
-          <button id="standupDownloadHtmlBtn" class="secondary" style="display:none;">Download HTML</button>
-          <button id="standupDownloadPdfBtn" class="secondary" style="display:none;">Download PDF</button>
-          <button id="standupExportExcelBtn" class="secondary" style="display:none;">Export to Excel</button>
-          <button id="standupSaveBtn" class="secondary" style="display:none;">Save</button>
-          <span id="standupReportStatus" style="font-size:13px; color:var(--muted);"></span>
-        </div>
+        <p id="standupReportHint" class="standup-subtle" style="margin:0 0 12px; font-size:13px;">Press Generate report to write the one-line summaries and build the report.</p>
         <!-- Additional updates (2026-12-18, ported from the Cubework IT Next.js
              Standup) - pasted text such as "Cubework - Site Access Level
              Completed:" / "101 Cottontail Ln (HikCentral)". Each titled group
@@ -1449,6 +1450,16 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
                inferred (renderStandupTransferLocationPrompt in app.js). -->
           <div id="standupTransferLocationPrompt" style="display:none; margin-bottom:14px; padding:12px; border:1px solid #fbbf24; border-radius:8px; background:#fffbeb;"></div>
           <div id="standupReportEntriesEdit"></div>
+        </div>
+        <!-- (Stage 15) The action bar stays in reach at the bottom of the window while a long report scrolls, as on the Cubework IT page. -->
+        <div id="standupReportActionBar" class="standup-card standup-toolbar-row">
+          <button id="standupGenerateReportBtn">Generate report</button>
+          <a id="standupEmailOpenLink" href="#" style="display:none;"><button type="button" id="standupEmailOpenBtn" class="secondary">Preview &amp; Send Email</button></a>
+          <button id="standupDownloadHtmlBtn" class="secondary" style="display:none;">Download HTML</button>
+          <button id="standupDownloadPdfBtn" class="secondary" style="display:none;">Download PDF</button>
+          <button id="standupExportExcelBtn" class="secondary" style="display:none;">Export to Excel</button>
+          <button id="standupSaveBtn" class="secondary" style="display:none;">Save</button>
+          <span id="standupReportStatus" style="font-size:13px; color:var(--muted);"></span>
         </div>
       </div>
 

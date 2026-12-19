@@ -316,3 +316,9 @@ Ported from the Cubework IT page's Preview Email popup. A new strip between the 
 - **Limits: 10 files and 3 MB in all** (CWAPP allows 20 MB). The send is one Graph `sendMail` request from the shared Microsoft sign-in, which only has Mail.Send; larger files would need draft/upload-session permission (Mail.ReadWrite) and a new consent. Program and script types (.exe, .bat, .cmd, .com, .scr, .msi, .js, .jse, .vbs, .vbe, .wsf, .ps1, .jar, .dll, .lnk, .reg) are refused. Images are attached, not embedded in the body (CWAPP embeds them).
 - The page checks the limits while picking and again after the reports are built; the server repeats every check (count, total size, file name, type) and replaces unsafe characters in the name and an odd content type. A page that sends no `attachments` works as before.
 - An Excel export made for the email uses the next `V1.n` file tag, like a normal export.
+
+## Stage 15: sticky action bar and hint (Report step)
+
+Ported from the Cubework IT page. The row of buttons moved from the top of the Report panel to the **bottom** of it (`#standupReportActionBar`) and is `position: sticky; bottom: 12px`, so **Generate report**, **Preview & Send Email**, Download HTML / PDF, Export to Excel, Save and the status text stay in reach while a long report scrolls. At the end of the panel the bar settles in place. No ids changed. (CWAPP's bar holds only Generate and Open in Outlook; Excel, Download and Save are inside its preview popup, so keycard keeps them in the bar.)
+
+A line at the top of the panel (`#standupReportHint`) says what to do next until a report has been generated: "Press Generate report to write the one-line summaries and build the report." when there are entries or notes, otherwise "No entries yet. Pull some mail in step 1, or type notes below, then press Generate report." It updates when the step is opened and while notes are typed, and disappears once a report exists.

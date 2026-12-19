@@ -2924,6 +2924,7 @@ standupWorkflowNavEl?.addEventListener("click", (e) => {
   // 2026-09-14: attachments already uploaded for the current target day -
   // re-render on every visit, same reasoning as Section 2 just above.
   if (currentStandupStep === "report") renderStandupSummaryAttachmentsList();
+  if (currentStandupStep === "report") standupUpdateReportHint();
 });
 
 // Defaults the date picker to today (local browser date, which for this
@@ -6827,6 +6828,21 @@ async function standupSummarizeIncludedItemsForReport() {
   }
 }
 
+// (Stage 15) The line above the report: what to do next. Gone once a report has been generated.
+function standupUpdateReportHint() {
+  const el = document.getElementById("standupReportHint");
+  if (!el) return;
+  if (standupReportHtml) {
+    el.style.display = "none";
+    return;
+  }
+  const hasWork = standupReportItems().length > 0 || (standupNotesInputEl?.value || "").trim();
+  el.textContent = hasWork
+    ? "Press Generate report to write the one-line summaries and build the report."
+    : "No entries yet. Pull some mail in step 1, or type notes below, then press Generate report.";
+  el.style.display = "";
+}
+
 standupGenerateReportBtn?.addEventListener("click", async () => {
   // (2026-12-18) Pasted "Additional updates" alone are enough to generate a report.
   if (!standupHasIncludedItems() && !standupNotesText().trim()) {
@@ -6873,6 +6889,7 @@ standupGenerateReportBtn?.addEventListener("click", async () => {
   // (Stage 3) Read the Roadmap and Issue lists fresh for the Current Roadmap / Open issues cards; a failure never blocks the report.
   await standupRefreshOpenCards().catch((err) => console.error(err));
   standupReportHtml = buildStandupReportHtml();
+  standupUpdateReportHint();
   if (standupReportPreviewEl) {
     // srcdoc'd iframe so the report's own <style> block can't leak into (or
     // get overridden by) the dashboard's own page styles.
@@ -6943,6 +6960,7 @@ function renderStandupNotesPreview() {
   );
 }
 standupNotesInputEl?.addEventListener("input", renderStandupNotesPreview);
+standupNotesInputEl?.addEventListener("input", () => standupUpdateReportHint());
 document.getElementById("standupNotesTemplates")?.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-template]");
   const template = btn && STANDUP_NOTE_TEMPLATES[btn.dataset.template];
