@@ -332,3 +332,7 @@ Ported from the Cubework IT page. A **Report day** date box (`#standupReportDayI
 - If a saved report already exists for the picked day, a note says **Save replaces it** (saving the same day again always did).
 - Clearing the box or typing something that is not a date keeps the current day. The box shows the current report day each time the Report step opens; the Pull step's own day picker is separate and unchanged.
 - Not limited by role: view-only users can still change the day for what they see and download.
+
+## Stage 17: address count line (Report step)
+
+The Cubework IT page shows "N entries look like addresses but match no property" after Generate. Keycard already had a fuller version of that: the "ask before adding" prompt under the report (`renderStandupLocationCandidates`) lists every included entry that has a 2+ digit number but no matching location, with + California / + Outside CA / Not a location buttons. What it lacked was the count, so its first line now starts with it ("3 entries look like they mention a location that's not in the catalog yet", or "1 entry looks like it mentions…"). The prompt is still hidden when nothing needs asking, and it is rebuilt every time Generate runs.

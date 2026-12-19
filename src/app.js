@@ -6641,7 +6641,7 @@ function renderStandupLocationCandidates() {
   }
   standupLocationCandidatesEl.style.display = "block";
   standupLocationCandidatesEl.innerHTML = `
-    <div style="font-size:12px; color:var(--warning); margin-bottom:6px;">These look like they mention a location that's not in the catalog yet - edit the box down to just the clean address (not the whole ticket subject - see the field below), then add it so future reports catch it automatically, or mark it as not a location:</div>
+    <div style="font-size:12px; color:var(--warning); margin-bottom:6px;">${candidates.length} ${candidates.length === 1 ? "entry looks" : "entries look"} like ${candidates.length === 1 ? "it mentions" : "they mention"} a location that's not in the catalog yet - edit the box down to just the clean address (not the whole ticket subject - see the field below), then add it so future reports catch it automatically, or mark it as not a location:</div>
     ${candidates
       .map(
         (item) => `<div class="standup-location-candidate-row" data-item-id="${item.id}" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:6px 8px; border:1px solid var(--warning-border); border-radius:6px; margin-bottom:6px; background:var(--warning-bg);">
