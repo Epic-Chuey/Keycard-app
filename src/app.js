@@ -2408,6 +2408,7 @@ const pullStandupEmailsWithSummaryFn = httpsCallable(functions, "pullStandupEmai
 // 2026-09-11: "Pull All" - full-mailbox Graph $search (not folder-scoped),
 // strictly read-only (GET/$search only, never a Graph PATCH/DELETE/move/send
 // call) - see pullStandupMailboxAll in functions/index.js.
+const summarizeStandupThreadFn = httpsCallable(functions, "summarizeStandupThread", { timeout: 120000 });
 const pullStandupMailboxAllFn = httpsCallable(functions, "pullStandupMailboxAll", { timeout: 300000 });
 const summarizeStandupReportEntriesFn = httpsCallable(functions, "summarizeStandupReportEntries", { timeout: 60000 });
 const summarizeStandupReportForKuanFn = httpsCallable(functions, "summarizeStandupReportForKuan", { timeout: 60000 });
@@ -3558,7 +3559,57 @@ function dedupeStandupMessagesBySubject(messages) {
 // either button) replaces standupChecklistItems entirely, matching "a fresh
 // pull for a day is meant to be the new starting point" documented on the
 // original standupChecklistItems declaration above.
+// (Stage 11) Thread summaries after a pull, ported from the Cubework IT page: the pull returns the rows at once, then each thread is
+// summarized by summarizeStandupThread, six at a time, with "Summarizing threads... 3 of 12" in the status line. Each summary appears in its
+// row as it arrives (that row's box only, so typing in other rows is not disturbed); a box that already has text is never overwritten.
+const STANDUP_SUMMARY_CONCURRENCY = 6;
+let standupPullRunId = 0;
+function standupShowSummaryInRow(item) {
+  const row = standupChecklistListEl?.querySelector(`.standup-task-row[data-id="${CSS.escape(item.id)}"]`);
+  const box = row?.querySelector(".standup-task-summary");
+  if (box) box.value = item.threadSummary || "";
+}
+async function standupFillThreadSummaries(items, runId, headline) {
+  const byConv = new Map();
+  for (const i of items) {
+    if (!i.conversationId || i.threadSummary) continue;
+    if (!byConv.has(i.conversationId)) byConv.set(i.conversationId, []);
+    byConv.get(i.conversationId).push(i);
+  }
+  const convIds = [...byConv.keys()];
+  if (!convIds.length) return;
+  let next = 0;
+  let done = 0;
+  const showProgress = () => {
+    if (standupPullStatusEl && runId === standupPullRunId) standupPullStatusEl.textContent = `${headline} Summarizing threads… ${done} of ${convIds.length}`;
+  };
+  showProgress();
+  const worker = async () => {
+    while (runId === standupPullRunId) {
+      const id = convIds[next++];
+      if (id === undefined) return;
+      try {
+        const res = await summarizeStandupThreadFn({ conversationId: id });
+        const summary = res.data?.summary;
+        if (summary && runId === standupPullRunId) {
+          for (const item of byConv.get(id)) {
+            if (item.threadSummary) continue; // typed by hand meanwhile
+            item.threadSummary = summary;
+            standupShowSummaryInRow(item);
+          }
+        }
+      } catch (err) {
+        console.error("summarizeStandupThread failed", err); // a thread that cannot be summarized just has no summary
+      }
+      done++;
+      showProgress();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(STANDUP_SUMMARY_CONCURRENCY, convIds.length) }, worker));
+}
+
 async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
+  const runId = ++standupPullRunId;
   if (!standupSelectedDates.length) {
     if (standupPullStatusEl) standupPullStatusEl.textContent = "Add a target day first.";
     return;
@@ -3571,9 +3622,10 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
     const pulledByDate = [];
     let earliestStart = null;
     let latestEnd = null;
+    let pullHeadline = "";
     for (const date of datesToPull) {
       buttonEl.textContent = datesToPull.length > 1 ? `Pulling ${standupDateToMMDDYYYY(date)}…` : "Pulling…";
-      const result = await pullFn({ date });
+      const result = await pullFn({ date, skipSummaries: true }); // (Stage 11) rows first; the summaries follow, six at a time
       const { primary, supplemental, dateRangeUtc } = result.data;
       // Same subject pulled twice on the SAME day almost always means "two
       // emails about the same task" (e.g. a reply, then a follow-up later
@@ -3592,9 +3644,9 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
     if (standupPullStatusEl) {
       const rawCount = pulledByDate.reduce((sum, p) => sum + p.rawCount, 0);
       const dupeNote = allDeduped.length < rawCount ? ` (${rawCount - allDeduped.length} duplicate subject(s) merged)` : "";
-      const withSummary = allDeduped.filter((m) => m.threadSummary).length;
       const dayNote = datesToPull.length > 1 ? ` across ${datesToPull.length} days` : "";
-      standupPullStatusEl.textContent = `${allDeduped.length} task(s)${dayNote}${dupeNote}, ${withSummary} with summaries — ${earliestStart} → ${latestEnd}`;
+      pullHeadline = `${allDeduped.length} task(s)${dayNote}${dupeNote} — ${earliestStart} → ${latestEnd}.`;
+      standupPullStatusEl.textContent = pullHeadline;
     }
     const allTags = standupAllTags();
     standupChecklistItems = allDeduped.map((m, i) => {
@@ -3668,6 +3720,12 @@ async function standupRunPull(buttonEl, pullFn, pullSourceTag) {
     // shows the Pull-step toolbar) - this just adds the existing-Issue badges
     // in the background, it never gates the button.
     standupRefreshIssueLinks();
+    // (Stage 11) rows that came back without a summary get one now, six threads at a time.
+    await standupFillThreadSummaries(standupChecklistItems.slice(), runId, pullHeadline);
+    if (standupPullStatusEl && runId === standupPullRunId) {
+      const withSummary = standupChecklistItems.filter((i) => i.threadSummary).length;
+      standupPullStatusEl.textContent = `${pullHeadline.replace(/\.$/, "")}, ${withSummary} with summaries`;
+    }
     buttonEl.textContent = originalText;
   } catch (err) {
     buttonEl.textContent = "Pull failed";

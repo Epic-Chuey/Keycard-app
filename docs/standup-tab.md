@@ -272,3 +272,14 @@ Matches the Cubework IT page, where only users who can write see the pull contro
 - Applied when the role is set at login and again on sign-out (`applyStandupRoleGating`), and after every checklist render (`applyStandupRowGating`). The render cache is dropped on a role change so an editor who signs in after a view-only user gets live rows.
 - A hidden control on a stale page does not work either: the Pull, Pull All, Add day, Add range, Add task and Sort All handlers check `canEdit()`, and capture-phase listeners on the row list stop click/input/change/keydown for a view-only user.
 - **Server:** `pullStandupEmailsWithSummary` and `pullStandupMailboxAll` now need the **edit** role (they were view). Both read the one shared Microsoft sign-in, not the signed-in person's own mailbox, so view access was enough to read that mailbox. `lookupStandupIssueLinks` and the AI notes callables (`organizeStandupNotes`, `polishStandupLines`) stay at view: they only work on text already on screen.
+
+## Stage 11: thread summaries in parallel, with progress (Pull step)
+
+Ported from the Cubework IT page (`standup-pull.tsx`). Pull and Pull All used to wait until every thread was summarized before showing anything. Now:
+
+- The page asks the pull for the rows only (`skipSummaries: true`), so they appear right away with the conversation still attached for "View Conversation".
+- Then each thread is summarized by the new `summarizeStandupThread({conversationId})` callable (edit role, same Gemini summary as before), **six at a time**. The status line shows "Summarizing threads… 3 of 12"; each summary appears in its own row's Summary box as it arrives, without redrawing the list.
+- Rows that share a thread cost one call. A box that already has text (saved, or typed meanwhile) is never overwritten. A thread that fails just has no summary and still counts as done.
+- Starting a new pull stops the old summarizing run. The final status reads "N task(s) ... , M with summaries".
+- Backward compatible: an old server ignores `skipSummaries` and returns summaries inline, in which case no per-thread calls are made.
+- Server: `pullStandupEmailsWithSummary` and `pullStandupMailboxAll` skip the summary step when `skipSummaries` is set; `summarizeStandupThread` is new in `functions/index.js`. Deploy the functions before (or with) the page.
