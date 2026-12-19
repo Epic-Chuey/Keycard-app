@@ -2925,6 +2925,7 @@ standupWorkflowNavEl?.addEventListener("click", (e) => {
   // re-render on every visit, same reasoning as Section 2 just above.
   if (currentStandupStep === "report") renderStandupSummaryAttachmentsList();
   if (currentStandupStep === "report") standupUpdateReportHint();
+  if (currentStandupStep === "report") standupSyncReportDayPicker();
 });
 
 // Defaults the date picker to today (local browser date, which for this
@@ -6827,6 +6828,42 @@ async function standupSummarizeIncludedItemsForReport() {
     // note above.
   }
 }
+
+// ---- Report day (2026-12-18, Stage 16, ported from the Cubework IT page's day picker on the Report step) ----
+// The day the report is for. It sets the same day everything else already follows (standupTargetDate(): the report heading, file names,
+// email subject, Excel, Save's saved day, attachments), so changing it re-keys all of those at once; the entries themselves stay as pulled.
+// Picking a day makes it a single-day report (a multi-day pull's range label goes away). Shown with the day on entering the step.
+const standupReportDayInputEl = document.getElementById("standupReportDayInput");
+const standupReportDayNoteEl = document.getElementById("standupReportDayNote");
+function standupTodayIso() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`;
+}
+function standupSyncReportDayPicker() {
+  if (!standupReportDayInputEl) return;
+  const d = standupTargetDate() || standupTodayIso();
+  standupReportDayInputEl.value = d;
+  const notes = [];
+  if (standupLastPulledDates.length > 1 && d === standupLastPulledDate) notes.push(`This report covers ${standupDateOrRangeLabel(d)}. Picking a day makes it a single-day report.`);
+  if (Array.isArray(allStandupSaves) && allStandupSaves.some((x) => x.date === d)) notes.push("A saved report for this day exists; Save replaces it.");
+  if (standupReportDayNoteEl) standupReportDayNoteEl.textContent = notes.join(" ");
+}
+standupReportDayInputEl?.addEventListener("change", () => {
+  const d = standupReportDayInputEl.value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    standupSyncReportDayPicker(); // cleared: keep the current day
+    return;
+  }
+  if (d !== standupTargetDate() || standupLastPulledDates.length > 1) {
+    standupLastPulledDate = d;
+    standupLastPulledDates = [d];
+  }
+  standupRefreshReportIfGenerated();
+  renderStandupSummaryAttachmentsList();
+  renderStandupChecklist(); // the pulled-day badges follow the days in play
+  standupSyncReportDayPicker();
+  if (standupReportStatusEl) standupReportStatusEl.textContent = standupReportHtml ? `Report day set to ${standupDateToMMDDYYYY(d)} · Ready: ${standupReportFilename()}.html` : `Report day set to ${standupDateToMMDDYYYY(d)}.`;
+});
 
 // (Stage 15) The line above the report: what to do next. Gone once a report has been generated.
 function standupUpdateReportHint() {

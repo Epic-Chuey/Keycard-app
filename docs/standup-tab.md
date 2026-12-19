@@ -322,3 +322,13 @@ Ported from the Cubework IT page's Preview Email popup. A new strip between the 
 Ported from the Cubework IT page. The row of buttons moved from the top of the Report panel to the **bottom** of it (`#standupReportActionBar`) and is `position: sticky; bottom: 12px`, so **Generate report**, **Preview & Send Email**, Download HTML / PDF, Export to Excel, Save and the status text stay in reach while a long report scrolls. At the end of the panel the bar settles in place. No ids changed. (CWAPP's bar holds only Generate and Open in Outlook; Excel, Download and Save are inside its preview popup, so keycard keeps them in the bar.)
 
 A line at the top of the panel (`#standupReportHint`) says what to do next until a report has been generated: "Press Generate report to write the one-line summaries and build the report." when there are entries or notes, otherwise "No entries yet. Pull some mail in step 1, or type notes below, then press Generate report." It updates when the step is opened and while notes are typed, and disappears once a report exists.
+
+## Stage 16: Report day picker (Report step)
+
+Ported from the Cubework IT page. A **Report day** date box (`#standupReportDayInput`) sits at the top of the Report panel. Until now the report's day was whatever the last Pull covered; now it can be set by hand, as on the Cubework IT page.
+
+- It sets the day everything already follows (`standupTargetDate()`): the report heading, the file names, the email subject, the Excel file, the day Save stores it under, and the attachments list. Changing it refreshes a generated report and re-keys all of those at once; the entries themselves stay as pulled.
+- Picking a day makes it a **single-day** report: a multi-day pull's range label goes away (the note beside the box says so while a range is in play).
+- If a saved report already exists for the picked day, a note says **Save replaces it** (saving the same day again always did).
+- Clearing the box or typing something that is not a date keeps the current day. The box shows the current report day each time the Report step opens; the Pull step's own day picker is separate and unchanged.
+- Not limited by role: view-only users can still change the day for what they see and download.

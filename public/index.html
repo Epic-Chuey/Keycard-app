@@ -1290,6 +1290,12 @@ main { padding-right: calc(24px + env(safe-area-inset-right, 0px)); }
            the AADSTS90015 URL-length limit (docs/pitfalls.md) - moot now
            that this sends via a normal POST body, not a URL. -->
       <div id="standupReportPanel" class="standup-panel" style="display:none;">
+        <!-- (Stage 16) The report day, as on the Cubework IT page: the day the report, its file names, the email subject, Excel and Save are for. -->
+        <div class="standup-card standup-toolbar-row" style="justify-content:flex-start; margin-bottom:12px;">
+          <label for="standupReportDayInput" style="font-weight:600; font-size:13px;">Report day:</label>
+          <input type="date" id="standupReportDayInput" style="padding:8px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;" />
+          <span id="standupReportDayNote" class="standup-subtle"></span>
+        </div>
         <p id="standupReportHint" class="standup-subtle" style="margin:0 0 12px; font-size:13px;">Press Generate report to write the one-line summaries and build the report.</p>
         <!-- Additional updates (2026-12-18, ported from the Cubework IT Next.js
              Standup) - pasted text such as "Cubework - Site Access Level
