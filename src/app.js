@@ -723,12 +723,6 @@ const standupEmailPreviewSendBtn = document.getElementById("standupEmailPreviewS
 // Email Request tool's own preview modal.
 const standupEmailPreviewFormatBtn = document.getElementById("standupEmailPreviewFormatBtn");
 const standupEmailPreviewToolbarEl = document.getElementById("standupEmailPreviewToolbar");
-const standupEmailFmtBoldBtn = document.getElementById("standupEmailFmtBold");
-const standupEmailFmtItalicBtn = document.getElementById("standupEmailFmtItalic");
-const standupEmailFmtUnderlineBtn = document.getElementById("standupEmailFmtUnderline");
-const standupEmailFmtFontSelect = document.getElementById("standupEmailFmtFont");
-const standupEmailFmtSizeSelect = document.getElementById("standupEmailFmtSize");
-const standupEmailFmtColorInput = document.getElementById("standupEmailFmtColor");
 const standupDownloadHtmlBtn = document.getElementById("standupDownloadHtmlBtn");
 const standupDownloadPdfBtn = document.getElementById("standupDownloadPdfBtn");
 const standupExportExcelBtn = document.getElementById("standupExportExcelBtn");
@@ -8140,6 +8134,7 @@ function standupResetEmailFormatMode() {
   if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.contentEditable = "false";
   if (standupEmailPreviewToolbarEl) standupEmailPreviewToolbarEl.style.display = "none";
   if (standupEmailPreviewFormatBtn) standupEmailPreviewFormatBtn.textContent = "Format";
+  standupRibbonReset();
 }
 
 standupEmailPreviewFormatBtn?.addEventListener("click", () => {
@@ -8147,26 +8142,427 @@ standupEmailPreviewFormatBtn?.addEventListener("click", () => {
   if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.contentEditable = standupEmailFormatModeOn ? "true" : "false";
   if (standupEmailPreviewToolbarEl) standupEmailPreviewToolbarEl.style.display = standupEmailFormatModeOn ? "flex" : "none";
   standupEmailPreviewFormatBtn.textContent = standupEmailFormatModeOn ? "Done Formatting" : "Format";
-  if (standupEmailFormatModeOn) standupEmailPreviewBodyEl?.focus();
+  if (standupEmailFormatModeOn) {
+    standupRibbonBuild();
+    standupRibbonRefreshState();
+    standupEmailPreviewBodyEl?.focus();
+  }
 });
 
-function standupEmailExecCmd(cmd, val) {
-  standupEmailPreviewBodyEl?.focus();
-  document.execCommand(cmd, false, val);
+// ---- Email ribbon (2026-12-19, Stage 19, ported from the Cubework IT page's StandupRibbon) -------------------------------
+// Replaces the old one-row Format toolbar. A drop-down picks the group: Basic text (the default: undo/redo, font, size, bold /
+// italic / underline / strike, colors, lists, alignment, clear), Paragraph (style, justify, indent, line spacing), Font
+// (grow / shrink, sub / superscript, case), Insert (link, rule, date, symbols), Table (insert, add / delete rows and columns,
+// shade, delete), Find (find next, replace all) and View (zoom, word count). It edits the preview body (a contentEditable div)
+// with the browser's editing commands. Buttons keep the text selection (mousedown is cancelled) and the other controls restore
+// the last selection that was inside the body before acting. Not ported: inserting a picture, because an image pasted into the
+// body becomes a data: URL that Outlook does not show, and sending it as an inline attachment is a separate piece of work.
+const STANDUP_RIBBON_FONTS = [
+  ["Arial", "Arial, Helvetica, sans-serif"],
+  ["Calibri", "Calibri, sans-serif"],
+  ["Cambria", "Cambria, serif"],
+  ["Courier New", "'Courier New', Courier, monospace"],
+  ["Georgia", "Georgia, serif"],
+  ["Tahoma", "Tahoma, sans-serif"],
+  ["Times New Roman", "'Times New Roman', Times, serif"],
+  ["Trebuchet MS", "'Trebuchet MS', sans-serif"],
+  ["Verdana", "Verdana, sans-serif"],
+];
+const STANDUP_RIBBON_SYMBOLS = ["✓", "✔", "✗", "★", "→", "←", "↑", "↓", "•", "–", "—", "…", "⚠", "✅", "❌", "📌", "🔒", "🔑", "📶", "💻", "🖨", "📞", "📅", "⏰"];
+const STANDUP_RIBBON_TABLE_CELL = "border:1px solid #d1d5db;padding:6px 10px";
+const STANDUP_RIBBON_BLOCKS = "p,div,li,td,th,h1,h2,h3,blockquote";
+
+// Only web and mail links; anything else is treated as a web address.
+function standupRibbonNormalizeUrl(raw) {
+  const url = String(raw || "").trim();
+  if (/^(https?:\/\/|mailto:)/i.test(url)) return url;
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(url)) return `mailto:${url}`;
+  return `https://${url.replace(/^[a-z][a-z0-9+.-]*:\/*/i, "")}`;
 }
 
-standupEmailFmtBoldBtn?.addEventListener("click", () => standupEmailExecCmd("bold"));
-standupEmailFmtItalicBtn?.addEventListener("click", () => standupEmailExecCmd("italic"));
-standupEmailFmtUnderlineBtn?.addEventListener("click", () => standupEmailExecCmd("underline"));
-standupEmailFmtFontSelect?.addEventListener("change", (e) => {
-  if (e.target.value) standupEmailExecCmd("fontName", e.target.value);
-  e.target.value = "";
+function standupRibbonHtml() {
+  const b = (attr, label, title, style = "", needsTable = false) =>
+    `<button type="button" class="sbr-btn" ${attr} title="${title}" aria-label="${title}"${needsTable ? " data-rb-needs-table disabled" : ""}${style ? ` style="${style}"` : ""}>${label}</button>`;
+  const cmd = (c, label, title, style) => b(`data-rb-cmd="${c}"`, label, title, style);
+  const act = (a, label, title, style, needsTable) => b(`data-rb-act="${a}"`, label, title, style, needsTable);
+  const sep = '<span class="sbr-sep"></span>';
+  const fonts = STANDUP_RIBBON_FONTS.map(([n, v]) => `<option value="${v.replace(/"/g, "&quot;")}">${n}</option>`).join("");
+  const symbols = STANDUP_RIBBON_SYMBOLS.map((s) => `<option value="${s}">${s}</option>`).join("");
+  return `
+    <style>
+      #standupEmailPreviewToolbar .sbr-btn { min-width:26px; height:26px; padding:0 6px; font-size:12px; line-height:1; }
+      #standupEmailPreviewToolbar .sbr-btn:disabled { opacity:0.4; }
+      #standupEmailPreviewToolbar .sbr-sep { width:1px; height:18px; background:#38383c; margin:0 2px; }
+      #standupEmailPreviewToolbar select, #standupEmailPreviewToolbar input[type=text], #standupEmailPreviewToolbar input[type=number] { height:26px; font-size:12px; padding:0 6px; }
+      #standupEmailPreviewToolbar input[type=color] { width:28px; height:26px; padding:0; border:1px solid #38383c; border-radius:4px; background:transparent; }
+      #standupEmailPreviewToolbar .sbr-panel { display:none; flex-wrap:wrap; gap:4px; align-items:center; }
+      #standupEmailPreviewToolbar .sbr-panel.sbr-on { display:flex; }
+    </style>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+      <select id="standupRibbonTabs" aria-label="Ribbon group" title="Ribbon group" style="font-weight:600; text-transform:uppercase; font-size:11px;">
+        <option value="basic">Basic text</option><option value="paragraph">Paragraph</option><option value="font">Font</option>
+        <option value="insert">Insert</option><option value="table">Table</option><option value="find">Find</option><option value="view">View</option>
+      </select>
+      ${sep}
+      <div class="sbr-panel sbr-on" data-rb-panel="basic">
+        ${cmd("undo", "↶", "Undo")}${cmd("redo", "↷", "Redo")}${sep}
+        <select id="standupEmailFmtFont" data-rb-select="fontName" aria-label="Font" title="Font"><option value="">Font</option>${fonts}</select>
+        <select id="standupEmailFmtSize" data-rb-select="fontSize" aria-label="Size" title="Size"><option value="">Size</option>${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}">${n}</option>`).join("")}</select>
+        ${sep}${cmd("bold", "B", "Bold", "font-weight:700")}${cmd("italic", "I", "Italic", "font-style:italic")}${cmd("underline", "U", "Underline", "text-decoration:underline")}${cmd("strikeThrough", "S", "Strikethrough", "text-decoration:line-through")}
+        ${sep}<label title="Text color" style="display:inline-flex; align-items:center; gap:3px; font-size:12px;"><b>A</b><input type="color" id="standupEmailFmtColor" data-rb-color="foreColor" value="#000000" aria-label="Text color"></label>
+        <label title="Highlight" style="display:inline-flex; align-items:center; gap:3px; font-size:12px;">▮<input type="color" data-rb-color="hiliteColor" value="#ffff00" aria-label="Highlight"></label>
+        ${sep}${cmd("insertUnorderedList", "•≡", "Bullets")}${cmd("insertOrderedList", "1.", "Numbering")}
+        ${cmd("justifyLeft", "⇤", "Align left")}${cmd("justifyCenter", "↔", "Align center")}${cmd("justifyRight", "⇥", "Align right")}${cmd("removeFormat", "✕", "Clear formatting")}
+      </div>
+      <div class="sbr-panel" data-rb-panel="paragraph">
+        <select data-rb-select="formatBlock" aria-label="Style" title="Style"><option value="">Style</option><option value="p">Normal</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="blockquote">Quote</option></select>
+        ${cmd("justifyFull", "☰", "Justify")}${cmd("outdent", "⇠", "Decrease indent")}${cmd("indent", "⇢", "Increase indent")}
+        <select data-rb-select="lineSpacing" aria-label="Line spacing" title="Line spacing"><option value="">Line spacing</option><option value="1">1</option><option value="1.15">1.15</option><option value="1.5">1.5</option><option value="2">2</option></select>
+      </div>
+      <div class="sbr-panel" data-rb-panel="font">
+        ${act("grow", "A+", "Bigger text")}${act("shrink", "A−", "Smaller text")}${cmd("subscript", "x₂", "Subscript")}${cmd("superscript", "x²", "Superscript")}
+        ${act("upper", "ABC", "UPPERCASE")}${act("lower", "abc", "lowercase")}${act("title", "Abc", "Title Case")}
+      </div>
+      <div class="sbr-panel" data-rb-panel="insert">
+        <input type="text" id="standupRibbonLink" placeholder="Link address" aria-label="Link address" style="width:150px;">
+        ${act("link", "🔗", "Add link")}${act("unlink", "⛓", "Remove link")}${cmd("insertHorizontalRule", "―", "Horizontal line")}${act("date", "📅", "Insert today's date")}
+        <select data-rb-select="symbol" aria-label="Symbols" title="Symbols"><option value="">Symbols</option>${symbols}</select>
+      </div>
+      <div class="sbr-panel" data-rb-panel="table">
+        <input type="number" id="standupRibbonRows" min="1" max="20" value="3" aria-label="Rows" title="Rows" style="width:52px;"><span style="font-size:12px;">×</span>
+        <input type="number" id="standupRibbonCols" min="1" max="10" value="3" aria-label="Columns" title="Columns" style="width:52px;">
+        ${act("insertTable", "▦ Table", "Insert table", "padding:0 8px")}
+        ${act("addRow", "+ Row", "Add row", "", true)}${act("addCol", "+ Col", "Add column", "", true)}${act("delRow", "− Row", "Delete row", "", true)}${act("delCol", "− Col", "Delete column", "", true)}
+        <label title="Shade cell" style="display:inline-flex; align-items:center; gap:3px; font-size:12px;">▨<input type="color" id="standupRibbonShade" value="#f3f6f9" aria-label="Shade cell" data-rb-needs-table disabled></label>
+        ${act("delTable", "🗑", "Delete table", "", true)}
+      </div>
+      <div class="sbr-panel" data-rb-panel="find">
+        <input type="text" id="standupRibbonFind" placeholder="Find" aria-label="Find" style="width:110px;">
+        ${act("findNext", "🔍", "Find next")}
+        <input type="text" id="standupRibbonReplace" placeholder="Replace with" aria-label="Replace with" style="width:110px;">
+        ${act("replaceAll", "Replace all", "Replace all", "padding:0 8px")}
+        <span id="standupRibbonFindMsg" style="font-size:11px; color:#a6a6ad;"></span>
+      </div>
+      <div class="sbr-panel" data-rb-panel="view">
+        <select id="standupRibbonZoom" data-rb-select="zoom" aria-label="Zoom" title="Zoom"><option>75</option><option selected>100</option><option>125</option><option>150</option></select><span style="font-size:12px;">%</span>
+        <span id="standupRibbonWords" style="font-size:11px; color:#a6a6ad;"></span>
+      </div>
+    </div>
+    <div style="font-size:11px; color:#a6a6ad;">Select text, then apply a style.</div>`;
+}
+
+let standupRibbonRange = null;
+let standupRibbonBuilt = false;
+
+function standupRibbonBuild() {
+  if (standupRibbonBuilt || !standupEmailPreviewToolbarEl) return;
+  standupEmailPreviewToolbarEl.innerHTML = standupRibbonHtml();
+  standupEmailPreviewToolbarEl.style.flexDirection = "column";
+  standupEmailPreviewToolbarEl.style.alignItems = "stretch";
+  standupRibbonBuilt = true;
+}
+
+function standupRibbonBodyContains(node) {
+  return !!(standupEmailPreviewBodyEl && node && standupEmailPreviewBodyEl.contains(node));
+}
+
+// Puts the cursor / selection back where it was in the body (clicking a drop-down or typing in a box moves focus out of it).
+function standupRibbonRestore() {
+  if (!standupEmailPreviewBodyEl) return;
+  standupEmailPreviewBodyEl.focus();
+  if (standupRibbonRange && standupRibbonBodyContains(standupRibbonRange.commonAncestorContainer)) {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(standupRibbonRange);
+  }
+}
+
+function standupRibbonExec(command, value) {
+  standupRibbonRestore();
+  document.execCommand("styleWithCSS", false, true);
+  document.execCommand(command, false, value);
+  standupRibbonRemember();
+}
+
+function standupRibbonRemember() {
+  const sel = window.getSelection();
+  if (sel && sel.rangeCount && standupRibbonBodyContains(sel.getRangeAt(0).commonAncestorContainer)) {
+    standupRibbonRange = sel.getRangeAt(0).cloneRange();
+  }
+}
+
+function standupRibbonElement(node) {
+  return node ? (node.nodeType === 1 ? node : node.parentElement) : null;
+}
+
+function standupRibbonCell() {
+  const el = standupRibbonElement(standupRibbonRange && standupRibbonRange.startContainer);
+  const cell = el && el.closest ? el.closest("td,th") : null;
+  return cell && standupRibbonBodyContains(cell) ? cell : null;
+}
+
+function standupRibbonBlock() {
+  const el = standupRibbonElement(standupRibbonRange && standupRibbonRange.startContainer);
+  const block = el && el.closest ? el.closest(STANDUP_RIBBON_BLOCKS) : null;
+  return block && block !== standupEmailPreviewBodyEl && standupRibbonBodyContains(block) ? block : standupEmailPreviewBodyEl;
+}
+
+function standupRibbonRefreshState() {
+  if (!standupEmailPreviewToolbarEl || !standupRibbonBuilt) return;
+  const inTable = !!standupRibbonCell();
+  standupEmailPreviewToolbarEl.querySelectorAll("[data-rb-needs-table]").forEach((el) => (el.disabled = !inTable));
+  const words = document.getElementById("standupRibbonWords");
+  if (words) {
+    const n = ((standupEmailPreviewBodyEl && standupEmailPreviewBodyEl.innerText) || "").trim().split(/\s+/).filter(Boolean).length;
+    words.textContent = `${n} word${n === 1 ? "" : "s"}`;
+  }
+}
+
+function standupRibbonReset() {
+  standupRibbonRange = null;
+  if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.style.zoom = "";
+  const zoom = document.getElementById("standupRibbonZoom");
+  if (zoom) zoom.value = "100";
+  const tabs = document.getElementById("standupRibbonTabs");
+  if (tabs) {
+    tabs.value = "basic";
+    standupRibbonShowTab("basic");
+  }
+  const msg = document.getElementById("standupRibbonFindMsg");
+  if (msg) msg.textContent = "";
+}
+
+function standupRibbonShowTab(tab) {
+  standupEmailPreviewToolbarEl?.querySelectorAll(".sbr-panel").forEach((p) => p.classList.toggle("sbr-on", p.dataset.rbPanel === tab));
+  if (tab === "view") standupRibbonRefreshState();
+}
+
+document.addEventListener("selectionchange", () => {
+  if (!standupEmailFormatModeOn) return;
+  standupRibbonRemember();
+  standupRibbonRefreshState();
 });
-standupEmailFmtSizeSelect?.addEventListener("change", (e) => {
-  if (e.target.value) standupEmailExecCmd("fontSize", e.target.value);
-  e.target.value = "";
+
+standupEmailPreviewBodyEl?.addEventListener("input", () => {
+  if (standupEmailFormatModeOn) standupRibbonRefreshState();
 });
-standupEmailFmtColorInput?.addEventListener("input", (e) => standupEmailExecCmd("foreColor", e.target.value));
+
+function standupRibbonChangeCase(mode) {
+  standupRibbonRestore();
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed) return;
+  const text = sel.toString();
+  const next =
+    mode === "upper"
+      ? text.toUpperCase()
+      : mode === "lower"
+        ? text.toLowerCase()
+        : text.toLowerCase().replace(/(^|[\s\-(])(\p{L})/gu, (_m, a, c) => a + c.toUpperCase());
+  standupRibbonExec("insertText", next);
+}
+
+function standupRibbonStep(delta) {
+  standupRibbonRestore();
+  const current = parseInt(document.queryCommandValue("fontSize") || "3", 10) || 3;
+  standupRibbonExec("fontSize", String(Math.min(7, Math.max(1, current + delta))));
+}
+
+function standupRibbonApplyLink() {
+  const input = document.getElementById("standupRibbonLink");
+  if (!input || !input.value.trim()) return;
+  const url = standupRibbonNormalizeUrl(input.value);
+  standupRibbonRestore();
+  if (window.getSelection().isCollapsed) {
+    standupRibbonExec("insertHTML", `<a href="${escapeHtml(url)}">${escapeHtml(url.replace(/^mailto:/i, ""))}</a>`);
+  } else {
+    standupRibbonExec("createLink", url);
+  }
+  input.value = "";
+}
+
+function standupRibbonInsertTable() {
+  const rows = Math.min(20, Math.max(1, parseInt(document.getElementById("standupRibbonRows")?.value, 10) || 3));
+  const cols = Math.min(10, Math.max(1, parseInt(document.getElementById("standupRibbonCols")?.value, 10) || 3));
+  const head = `<tr>${Array.from({ length: cols }, () => `<th style="${STANDUP_RIBBON_TABLE_CELL};background:#f3f6f9;text-align:left">&nbsp;</th>`).join("")}</tr>`;
+  const body = Array.from({ length: rows - 1 }, () => `<tr>${Array.from({ length: cols }, () => `<td style="${STANDUP_RIBBON_TABLE_CELL}">&nbsp;</td>`).join("")}</tr>`).join("");
+  standupRibbonExec("insertHTML", `<table style="border-collapse:collapse;width:100%"><tbody>${head}${body}</tbody></table><p><br></p>`);
+}
+
+function standupRibbonTableAction(action) {
+  const cell = standupRibbonCell();
+  const table = cell && cell.closest("table");
+  if (!cell || !table) return;
+  const tr = cell.parentElement;
+  if (action === "addRow") {
+    const copy = tr.cloneNode(true);
+    for (const td of Array.from(copy.cells)) {
+      td.innerHTML = "&nbsp;";
+      if (td.tagName !== "TH") td.style.background = "";
+    }
+    tr.after(copy);
+  } else if (action === "addCol") {
+    const index = cell.cellIndex;
+    for (const row of Array.from(table.rows)) {
+      const source = row.cells[index];
+      // A new cell in the header row must be a header cell too (insertCell would make a plain td with the header's look).
+      const made = document.createElement(source ? source.tagName : "td");
+      if (source) {
+        made.style.cssText = source.style.cssText;
+        made.style.background = source.tagName === "TH" ? source.style.background : "";
+        source.after(made);
+      } else {
+        row.appendChild(made);
+      }
+      made.innerHTML = "&nbsp;";
+    }
+  } else if (action === "delRow") {
+    if (table.rows.length <= 1) table.remove();
+    else tr.remove();
+  } else if (action === "delCol") {
+    const index = cell.cellIndex;
+    for (const row of Array.from(table.rows)) if (row.cells[index]) row.deleteCell(index);
+    if (Array.from(table.rows).every((row) => row.cells.length === 0)) table.remove();
+  } else if (action === "delTable") {
+    table.remove();
+  }
+  standupRibbonRefreshState();
+}
+
+// Text nodes of the body, in order, for Find / Replace (matches that span two formatting runs are not found).
+function standupRibbonTextNodes() {
+  const out = [];
+  if (!standupEmailPreviewBodyEl) return out;
+  const walker = document.createTreeWalker(standupEmailPreviewBodyEl, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
+  return out;
+}
+
+function standupRibbonFindNext() {
+  const needle = (document.getElementById("standupRibbonFind")?.value || "").toLowerCase();
+  const msg = document.getElementById("standupRibbonFindMsg");
+  if (!needle) return;
+  const nodes = standupRibbonTextNodes();
+  let startNode = 0;
+  let startOffset = 0;
+  if (standupRibbonRange && standupRibbonBodyContains(standupRibbonRange.endContainer)) {
+    const i = nodes.indexOf(standupRibbonRange.endContainer);
+    if (i >= 0) {
+      startNode = i;
+      startOffset = standupRibbonRange.endOffset;
+    }
+  }
+  const search = (from, offset) => {
+    for (let i = from; i < nodes.length; i++) {
+      const at = nodes[i].nodeValue.toLowerCase().indexOf(needle, i === from ? offset : 0);
+      if (at >= 0) return { i, at };
+    }
+    return null;
+  };
+  const hit = search(startNode, startOffset) || search(0, 0);
+  if (!hit) {
+    if (msg) msg.textContent = "Not found.";
+    return;
+  }
+  if (msg) msg.textContent = "";
+  standupEmailPreviewBodyEl.focus();
+  const range = document.createRange();
+  range.setStart(nodes[hit.i], hit.at);
+  range.setEnd(nodes[hit.i], hit.at + needle.length);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  standupRibbonRange = range.cloneRange();
+  const el = standupRibbonElement(nodes[hit.i]);
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+}
+
+function standupRibbonReplaceAll() {
+  const needle = document.getElementById("standupRibbonFind")?.value || "";
+  const replacement = document.getElementById("standupRibbonReplace")?.value || "";
+  const msg = document.getElementById("standupRibbonFindMsg");
+  if (!needle) return;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = new RegExp(escaped, "gi");
+  let count = 0;
+  for (const node of standupRibbonTextNodes()) {
+    const text = node.nodeValue || "";
+    const next = text.replace(pattern, () => {
+      count++;
+      return replacement;
+    });
+    if (next !== text) node.nodeValue = next;
+  }
+  if (msg) msg.textContent = `Replaced ${count}.`;
+  standupRibbonRefreshState();
+}
+
+function standupRibbonAction(action) {
+  if (action === "grow") standupRibbonStep(1);
+  else if (action === "shrink") standupRibbonStep(-1);
+  else if (action === "upper" || action === "lower" || action === "title") standupRibbonChangeCase(action);
+  else if (action === "link") standupRibbonApplyLink();
+  else if (action === "unlink") standupRibbonExec("unlink");
+  else if (action === "date") standupRibbonExec("insertText", new Date().toLocaleDateString());
+  else if (action === "insertTable") standupRibbonInsertTable();
+  else if (["addRow", "addCol", "delRow", "delCol", "delTable"].includes(action)) standupRibbonTableAction(action);
+  else if (action === "findNext") standupRibbonFindNext();
+  else if (action === "replaceAll") standupRibbonReplaceAll();
+}
+
+function standupRibbonSelect(kind, value) {
+  if (!value) return;
+  if (kind === "fontName" || kind === "fontSize") standupRibbonExec(kind, value);
+  else if (kind === "formatBlock") standupRibbonExec("formatBlock", `<${value}>`);
+  else if (kind === "lineSpacing") {
+    const block = standupRibbonBlock();
+    if (block) block.style.lineHeight = value;
+  } else if (kind === "symbol") standupRibbonExec("insertText", value);
+}
+
+standupEmailPreviewToolbarEl?.addEventListener("mousedown", (e) => {
+  // Buttons must not take focus, or the text selection in the body is lost before the command runs.
+  if (e.target.closest("button")) e.preventDefault();
+});
+standupEmailPreviewToolbarEl?.addEventListener("click", (e) => {
+  const btn = e.target.closest("button");
+  if (!btn || btn.disabled) return;
+  if (btn.dataset.rbCmd) standupRibbonExec(btn.dataset.rbCmd);
+  else if (btn.dataset.rbAct) standupRibbonAction(btn.dataset.rbAct);
+});
+standupEmailPreviewToolbarEl?.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.id === "standupRibbonTabs") {
+    standupRibbonShowTab(el.value);
+    return;
+  }
+  if (el.dataset && el.dataset.rbSelect === "zoom") {
+    if (standupEmailPreviewBodyEl) standupEmailPreviewBodyEl.style.zoom = String(Number(el.value) / 100);
+    return;
+  }
+  if (el.dataset && el.dataset.rbSelect) {
+    standupRibbonSelect(el.dataset.rbSelect, el.value);
+    el.value = "";
+    return;
+  }
+  if (el.id === "standupRibbonShade") {
+    const cell = standupRibbonCell();
+    if (cell) cell.style.background = el.value;
+  }
+});
+standupEmailPreviewToolbarEl?.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset && el.dataset.rbColor) standupRibbonExec(el.dataset.rbColor, el.value);
+});
+standupEmailPreviewToolbarEl?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  if (e.target.id === "standupRibbonLink") {
+    e.preventDefault();
+    standupRibbonApplyLink();
+  } else if (e.target.id === "standupRibbonFind") {
+    e.preventDefault();
+    standupRibbonFindNext();
+  }
+});
 
 standupEmailOpenBtn?.addEventListener("click", async (e) => {
   e.preventDefault();

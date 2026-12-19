@@ -343,3 +343,19 @@ Ported from the Cubework IT page, whose preview popup carries these actions. A r
 
 - The row is disabled while one action runs (Save/PDF wait for the page button to finish), then shows "Downloaded.", "Excel file downloaded.", "Saved ✓", or the error text ("Could not export to Excel: …", "Save failed", "Generate the report first.").
 - The message clears when the popup closes. The popup itself, recipients, attachments and Submit are unchanged. View-only users cannot open the popup, so the row follows the same role rule as the existing buttons.
+
+## Stage 19: full email editor ribbon
+
+Ported from the Cubework IT page's email preview ribbon. Turning **Format** on in the email preview used to show one row (bold, italic, underline, font, size, color). It now shows a ribbon with a group drop-down:
+
+- **Basic text** (default): undo / redo, font, size, bold, italic, underline, strikethrough, text color, highlight, bullets, numbering, align left / center / right, clear formatting.
+- **Paragraph**: style (Normal, Heading 1-3, Quote), justify, indent / outdent, line spacing.
+- **Font**: bigger / smaller text, subscript, superscript, UPPERCASE, lowercase, Title Case.
+- **Insert**: link (web or mail addresses only; a selection becomes the link text, otherwise the address is inserted), remove link, horizontal line, today's date, symbols.
+- **Table**: insert rows × columns, add / delete row and column, shade a cell, delete table (these are enabled only while the cursor is in a table).
+- **Find**: find next (wraps, ignores case), replace all, with a "Replaced N" / "Not found" note.
+- **View**: zoom 75-150% (the zoom is display-only and is not part of the sent HTML) and a word count.
+
+Buttons keep the text selection (mousedown is cancelled); drop-downs and boxes put the cursor back where it was before acting. The ribbon is built by `standupRibbonBuild()` the first time Format is turned on; it resets (group, zoom, notes) when the popup closes. The old element ids for font, size and color are kept. Submit still sends the edited body when Format was used.
+
+Differences from CWAPP: **no Insert picture** (a pasted picture becomes a data: URL that Outlook does not display; sending it properly would need inline attachments), a find match that spans two formatting runs is not found, and keycard's ribbon uses text/emoji icons rather than an icon set. Fixed while porting: adding a column to a table now creates a header cell in the header row (CWAPP's version made a plain cell that kept the header look).
