@@ -1,0 +1,66 @@
+# Hero standard
+
+Every hero, existing or new, class or skin, meets this before it is called done.
+
+## 1. Required motions
+
+| Motion | When it plays | Pack key | Own-face hero (code) |
+|---|---|---|---|
+| Idle | Menus, portraits, rest | `idle` | breathing |
+| Fight stance | In battle, waiting for a turn | `stance` | `stancePose` |
+| Movement | Walking and running between fights | `walk`, `run`, `charge` | `R_gait` |
+| Attack | Normal attack | `attack`, `attack2`, `attack3` | `pose`: wind-up, strike, hold, recover |
+| Skill and super moves | Skill, super combo | `skill`, `leap`, `dash`, `spin`, `ult` | `pose` and code movement |
+| Hit | Taking damage | `hit` | `HURT_POSE` |
+| Fall | Losing | `down` | `KNEEL_POSE`, then down |
+| Victory | Winning | `win` | `WIN_POSE` |
+
+- A fight stance must look different from idle where the art allows.
+- If the art has no hit or victory frame, code covers it with a flinch and a hop. Say so when delivering.
+- The Knight also has `beam` and `claw`. These are its own extras, not required.
+
+## 2. Classes and skins
+
+A skin belongs to one class. Never show it on another.
+
+| Class | Looks (number) |
+|---|---|
+| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3) |
+| Warrior | Your own face (0), Red Warrior (3) |
+| Knight | Its own painted art, no look choice |
+| Guard | Not playable yet. Meets this standard before it opens |
+
+Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a Warrior.
+
+## 3. Where each existing look stands
+
+| Look | Stance art | Notes |
+|---|---|---|
+| Your own face | code | One drawing moved by code, so motions are subtle |
+| Greencloak | its idle loop | No painted hit, fall or victory |
+| Roadblade | frame 10 | Has hit, fall and victory |
+| Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
+| Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
+| Knight | first Basic Attacks figure (user's pick) | Full set |
+
+## 4. Adding a new hero or skin
+
+1. **Art.** Transparent sheets showing every motion above. Ask the user which frames are the fight stance.
+2. **Cut.** Add an entry to `Sprite Sheets/cut-hero.js` (6 x 4 sheets, feet positions read by hand). Check the edges on a dark background.
+3. **Pack.** Add `PACKS.<name>` to the game with `w, h, cols, ax, ay, hgt, smooth, img, bust, anim`. Copy the shape of `PACKS.blue`.
+4. **Register.** In `The Last Footman.html`:
+   - the image loader (`pimg`), `REST_FRAME`, `packKey`, `bust`
+   - for a skin: `CLASS_LOOKS`, `LOOKS`, `ROLL`, `lookName`, `lookBio`
+   - for a new look number: the save check `o.look===1||o.look===2||o.look===3`, or the choice resets on reload
+   - for a new class: `OPEN_CLASSES`
+5. **Never read the huge base64 lines.** Search by line. The `wire-*.js` scripts have already run; do not rerun them on the current file.
+
+## 5. Done checklist
+
+- [ ] Every motion in section 1 seen in a real battle: waiting, attack, skill, super, hit, loss, win
+- [ ] Look picker shows it only for its own class
+- [ ] The choice survives a reload
+- [ ] Portrait and campfire look right
+- [ ] Phone upright and sideways, tablet, desktop
+- [ ] No console errors
+- [ ] Tested locally first. Commit and deploy only when the user asks
