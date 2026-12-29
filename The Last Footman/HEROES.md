@@ -46,6 +46,15 @@ A skin belongs to one class. Never show it on another.
 
 Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a Warrior.
 
+### Earning a skin (V1.2)
+
+Every skin is locked until earned. Own face is the only free look. Once earned it stays, for every hero on the account.
+
+- Each skin in `SKINS` has a secret three-piece quest and a price in Pell's wardrobe.
+- A new skin needs a `SKINS` entry: name, price, quest name, hint and three items with where they drop (`mini:<stage>` or a monster key).
+- Quest items live in the Bag under Quest Items and cannot be sold.
+- Unlocking plays the change (`morph`).
+
 ## 3. Where each existing look stands
 
 | Look | Stance art | Notes |
@@ -73,6 +82,7 @@ Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a W
 
 - [ ] Every motion in section 1 seen in a real battle: waiting, attack, skill, super, hit, loss, win
 - [ ] Look picker shows it only for its own class
+- [ ] Locked until earned, by quest and by shop
 - [ ] The choice survives a reload
 - [ ] Portrait and campfire look right
 - [ ] Phone upright and sideways, tablet, desktop
