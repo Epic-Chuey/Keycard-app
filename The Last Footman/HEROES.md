@@ -19,6 +19,20 @@ Every hero, existing or new, class or skin, meets this before it is called done.
 - If the art has no hit or victory frame, code covers it with a flinch and a hop. Say so when delivering.
 - The Knight also has `beam` and `claw`. These are its own extras, not required.
 
+### Extra Footman motions (V1.1)
+
+Drawn by `footMoves` in the game. Not required of other classes.
+
+| Motion | When | Pack key |
+|---|---|---|
+| Flourish | Every few seconds while waiting | `fidget` |
+| Badly hurt | Under 30% HP | `tired` |
+| Brace | A very light blow | `block` |
+| Gather | Before a Super | `rage` |
+| Potion | After drinking | `drink` |
+
+`hit`, `down` and `win` may be frame lists. `snap` holds the wind-up and contact frames; `tumble` tips over a look with no lying frame.
+
 ## 2. Classes and skins
 
 A skin belongs to one class. Never show it on another.
@@ -37,7 +51,7 @@ Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a W
 | Look | Stance art | Notes |
 |---|---|---|
 | Your own face | code | One drawing moved by code, so motions are subtle |
-| Greencloak | its idle loop | No painted hit, fall or victory |
+| Greencloak | its idle loop | Hit, fall and victory reuse other painted poses; the fall is tipped over in code |
 | Roadblade | frame 10 | Has hit, fall and victory |
 | Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
 | Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
