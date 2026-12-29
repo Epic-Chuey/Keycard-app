@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>The Last Footman: Accounts</title>
+<style>
+  body { margin: 0 auto; max-width: 720px; padding: 16px; background: #0d0a10; color: #ece3f0; font: 16px/1.4 system-ui, sans-serif; }
+  h1 { color: #e8c877; font-size: 22px; }
+  input, button { font: inherit; border-radius: 8px; border: 1px solid #4a3f57; padding: 8px 12px; background: #17121d; color: inherit; }
+  input { box-sizing: border-box; width: 100%; margin-bottom: 8px; }
+  button { cursor: pointer; }
+  button.main { background: #d9b45f; color: #1b1206; font-weight: 600; }
+  button.danger { border-color: #a4434f; color: #ff9aa5; }
+  .card { border: 1px solid #3a3145; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #1c1624; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .dim { color: #a99db3; font-size: 14px; }
+  .tag { margin-left: 8px; font-size: 12px; color: #ffcf7a; }
+  #msg { min-height: 1.4em; color: #ffcf7a; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>The Last Footman: Accounts</h1>
+<p id="msg" role="status"></p>
+
+<form id="signin" class="card">
+  <input id="name" placeholder="Admin account name" autocomplete="username" required>
+  <input id="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password" required>
+  <button class="main">Sign in</button>
+</form>
+
+<div id="panel" hidden>
+  <input id="search" type="search" placeholder="Search accounts or heroes">
+  <div class="row" style="margin: 0 0 10px">
+    <button id="refresh">Refresh</button>
+    <button id="signout">Sign out</button>
+    <span id="count" class="dim"></span>
+  </div>
+  <div id="list"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const KEY = 'lastfootman.admin'; // kept for this tab only
+let players = [];
+
+// Text always goes in through textContent: account and hero names are typed by players.
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+const say = (text) => { $('msg').textContent = text; };
+const when = (t) => (t ? new Date(t).toLocaleString() : 'never');
+
+async function api(action, body) {
+  try {
+    const res = await fetch('/api/footman', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, token: sessionStorage.getItem(KEY) || undefined, ...body }),
+    });
+    const data = await res.json();
+    return { ok: res.ok, status: res.status, ...data };
+  } catch (e) {
+    return { ok: false, message: 'Could not reach the server.' };
+  }
+}
+
+function show(signedIn) {
+  $('signin').hidden = signedIn;
+  $('panel').hidden = !signedIn;
+}
+
+async function signOut(message) {
+  await api('logout');
+  sessionStorage.removeItem(KEY);
+  players = [];
+  $('list').replaceChildren();
+  show(false);
+  say(message || '');
+}
+
+async function refresh() {
+  const r = await api('adminList');
+  if (r.status === 401 || r.status === 403) return signOut(r.message);
+  if (!r.ok) return say(r.message);
+  players = r.players;
+  show(true);
+  render();
+}
+
+async function act(action, p, extra) {
+  const r = await api(action, { player: p.name, ...extra });
+  if (r.status === 401) return signOut(r.message);
+  if (!r.ok) return say(r.message);
+  await refresh();
+  return r;
+}
+
+function button(label, onClick, cls) {
+  const b = el('button', label, cls);
+  b.onclick = onClick;
+  return b;
+}
+
+function card(p) {
+  const c = el('div', undefined, 'card');
+  const title = el('strong', p.name);
+  for (const [on, label] of [[p.admin, 'ADMIN'], [p.blocked, 'BLOCKED'], [p.locked, 'LOCKED']]) {
+    if (on) title.append(el('span', label, 'tag'));
+  }
+  c.append(title, el('div', `Created ${when(p.createdAt)} · last saved ${when(p.savedAt)}`, 'dim'));
+  for (const h of p.heroes) c.append(el('div', `${h.name}: level ${h.level}, ${h.gold.toLocaleString()} gold`));
+  if (!p.heroes.length) c.append(el('div', 'No heroes saved', 'dim'));
+  if (p.admin) return c;
+
+  const row = el('div', undefined, 'row');
+  row.append(button('New PIN', async () => {
+    if (!confirm(`Give ${p.name} a new PIN? Their old PIN stops working and they are signed out.`)) return;
+    const r = await act('adminResetPin', p);
+    if (r) say(`New PIN for ${p.name}: ${r.pin}. Send it to them now; it is not shown again.`);
+  }));
+  if (p.locked) row.append(button('Unlock', async () => { if (await act('adminUnlock', p)) say(`${p.name} is unlocked.`); }));
+  row.append(button(p.blocked ? 'Unblock' : 'Block', async () => {
+    if (!p.blocked && !confirm(`Block ${p.name}? They are signed out and cannot sign in until you unblock them.`)) return;
+    if (await act('adminBlock', p, { blocked: !p.blocked })) say(`${p.name} is ${p.blocked ? 'unblocked' : 'blocked'}.`);
+  }));
+  row.append(button('Delete', async () => {
+    if (prompt(`This permanently deletes ${p.name} and their cloud save. Type the account name to confirm.`) !== p.name) return;
+    if (await act('adminDelete', p)) say(`${p.name} was deleted.`);
+  }, 'danger'));
+  c.append(row);
+  return c;
+}
+
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const shown = players.filter((p) => [p.name, ...p.heroes.map((h) => h.name)].some((n) => n.toLowerCase().includes(q)));
+  $('count').textContent = `${shown.length} of ${players.length} accounts`;
+  $('list').replaceChildren(...shown.map(card));
+}
+
+$('signin').onsubmit = async (e) => {
+  e.preventDefault();
+  say('Signing in…');
+  const r = await api('login', { name: $('name').value.trim(), pin: $('pin').value });
+  $('pin').value = '';
+  if (!r.ok) return say(r.message);
+  sessionStorage.setItem(KEY, r.token);
+  say('');
+  await refresh();
+};
+$('search').oninput = render;
+$('refresh').onclick = () => { say(''); refresh(); };
+$('signout').onclick = () => signOut();
+if (sessionStorage.getItem(KEY)) refresh();
+</script>
+</body>
+</html>

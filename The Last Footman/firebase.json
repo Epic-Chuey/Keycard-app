@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "predeploy": ["node \"$PROJECT_DIR/copy-to-public.js\""],
+    "rewrites": [{ "source": "/api/footman", "function": "footman" }],
+    "headers": [{ "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+  },
+  "firestore": { "rules": "firestore.rules" },
+  "functions": [{ "source": "server", "codebase": "default", "runtime": "nodejs22" }]
+}
