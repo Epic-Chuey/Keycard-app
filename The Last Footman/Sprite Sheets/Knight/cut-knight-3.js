@@ -13,7 +13,9 @@ function cut([x0, y0, x1, y1], cx, gy, erase = []) {
   const w = x1 - x0, h = y1 - y0, n = w * h;
   const px = i => { const k = ((y0 + (i / w | 0)) * W + x0 + i % w) * 3; return [rgb[k], rgb[k + 1], rgb[k + 2]]; };
   // paper, soft shadows and label-grey: light and nearly colourless
-  const paper = i => { const [r, g, b] = px(i), l = .3 * r + .59 * g + .11 * b, s = Math.max(r, g, b) - Math.min(r, g, b); return (l > 236 && s < 22) || (l > 165 && l < 236 && s < 17 && y0 + (i / w | 0) > floor); };
+  const paper = i => { const [r, g, b] = px(i), l = .3 * r + .59 * g + .11 * b, s = Math.max(r, g, b) - Math.min(r, g, b); return (l > 236 && s < 22) || (l > 165 && l < 236 && s < 17 && y0 + (i / w | 0) > floor)
+    // the painted floor shadows are bluish, so the test above lets them through
+    || (l > 150 && l <= 236 && s < 32 && b >= r && y0 + (i / w | 0) > floor); };
   const bg = new Uint8Array(n), stack = [];
   const push = i => { if (!bg[i] && paper(i)) { bg[i] = 1; stack.push(i); } };
   for (let x = 0; x < w; x++) { push(x); push(n - w + x); }
@@ -39,6 +41,8 @@ function cut([x0, y0, x1, y1], cx, gy, erase = []) {
     const l = .3 * r + .59 * g + .11 * b;
     a.set([r, g, b, rim && l > 165 ? 110 : 255], i * 4);
     const y = i / w | 0; bottom = Math.max(bottom, y); top = Math.min(top, y);
+    const d = Math.min(i % w, w - 1 - i % w, y);
+    if (l > 170 && d < 9) a[i * 4 + 3] = a[i * 4 + 3] * (d + 1) / 10;
   }
   return { a, w, h, ox: cx - x0, oy: gy === null ? bottom + 1 : gy - y0, top };
 }
@@ -60,40 +64,40 @@ function scale(f, s) {
 const F = (box, cx, gy, s = 1, erase) => scale(cut(box, cx, gy, erase), s);
 const frames = [
   F([395, 975, 496, 1132], 446, 1126, .9),  // 0 idle, sword on shoulder
-  F([25, 55, 132, 192], 75, 186),            // 1-3 walk
-  F([131, 55, 233, 192], 175, 186),
-  F([231, 55, 319, 192], 277, 186),
-  F([346, 70, 473, 192], 420, 186),          // 4-5 sprint
-  F([488, 70, 599, 192], 543, 186),
-  F([31, 247, 132, 360], 82, 352),           // 6 wind-up
-  F([148, 247, 283, 360], 205, 352),         // 7 smear slash
-  F([396, 260, 531, 360], 452, 352),         // 8 follow-through, low
-  F([606, 50, 710, 184], 672, 178),          // 9 jump
+  F([21, 55, 134, 192], 75, 186),            // 1-3 walk
+  F([128, 55, 233, 192], 175, 186, 1, [[229, 140, 234, 158]]),
+  F([230, 55, 328, 192], 277, 186),
+  F([343, 70, 476, 192], 420, 186),          // 4-5 sprint
+  F([478, 70, 599, 192], 543, 186),
+  F([31, 244, 132, 360], 82, 352),           // 6 wind-up
+  F([145, 247, 283, 360], 205, 352),         // 7 smear slash
+  F([396, 255, 531, 360], 452, 352),         // 8 follow-through, low
+  F([602, 44, 710, 184], 672, 178),          // 9 jump
   F([720, 50, 842, 188], 782, 180),          // 10 flip
   F([281, 247, 381, 362], 345, 355),         // 11 leap strike
-  F([102, 384, 197, 514], 165, 509),         // 12 raised
-  F([204, 380, 301, 514], 255, 509),         // 13 holy circle
-  F([300, 383, 421, 514], 360, 509),         // 14 slam
-  F([419, 380, 548, 516], 478, 509),         // 15 lion impact
-  F([428, 590, 526, 716], 475, 710, 1),    // 16 charging fire
-  F([31, 776, 146, 912], 85, 906),           // 17 hit
-  F([296, 776, 424, 906], 362, 900),         // 18 knocked back
-  F([406, 810, 571, 912], 500, 906),         // 19 sliding
-  F([695, 830, 816, 912], 755, 906),         // 20 collapsed
-  F([252, 962, 349, 1132], 300, 1126, .9),  // 21 victory, sword raised
-  F([42, 615, 109, 716], 72, 710, 1),      // 22 kneel
+  F([100, 384, 197, 514], 165, 509),         // 12 raised
+  F([204, 366, 304, 514], 255, 509),         // 13 holy circle
+  F([298, 383, 425, 514], 360, 509, 1, [[298, 405, 303, 445]]),         // 14 slam
+  F([416, 366, 556, 516], 478, 509, 1, [[416, 420, 420, 516]]),         // 15 lion impact
+  F([420, 540, 532, 720], 475, 710, 1),    // 16 charging fire
+  F([31, 776, 146, 912], 85, 908),           // 17 hit
+  F([292, 776, 424, 906], 362, 900),         // 18 knocked back
+  F([406, 810, 571, 918], 500, 906),         // 19 sliding
+  F([692, 805, 848, 920], 755, 906),         // 20 collapsed
+  F([252, 944, 352, 1132], 300, 1126, .9, [[24, 930, 308, 956]]),  // 21 victory, sword raised
+  F([18, 615, 122, 716], 72, 710, 1),      // 22 kneel
 ];
 
 // ---- attack sheet ("Knight Attacks.jpg"), frames 23 onward ----
 rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', require('path').join(require('path').dirname(src), 'Knight Attacks.jpg'), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 });
 const row = (y0, y1, gy) => (x0, x1, cx, erase) => frames.push(F([x0, y0, x1, y1], cx, gy, 1, erase));
 const I = row(45, 185, 179), II = row(233, 375, 367), III = row(418, 568, 555), IV = row(610, 766, 750), V = row(800, 945, 937), VI = row(990, 1150, 1126);
-I(30, 192, 138); I(232, 418, 308); I(432, 602, 508); I(610, 836, 688);            // 23-26 basic
-II(25, 188, 98); II(172, 380, 248); II(520, 686, 595); II(691, 848, 760);           // 27-30 light
-III(22, 128, 85); III(160, 343, 238); III(342, 558, 412); III(554, 686, 615);       // 31-34 medium
-IV(22, 138, 85); IV(142, 267, 220); IV(404, 560, 472); IV(570, 700, 632);           // 35-38 heavy
-V(117, 240, 175); V(295, 402, 345); V(390, 522, 460); V(612, 737, 665); V(737, 836, 788); // 39-43 beam, kneel, dash, claw, claw end
-VI(20, 132, 75); VI(215, 317, 270); VI(325, 426, 375); VI(425, 532, 482); VI(750, 836, 800); // 44-48 ultimate
+I(30, 192, 138); I(226, 418, 308); I(432, 602, 508); I(604, 836, 688);            // 23-26 basic
+II(22, 188, 98); II(169, 380, 248); II(516, 686, 595); II(686, 848, 760);           // 27-30 light
+III(22, 151, 85); III(154, 343, 238); III(341, 558, 412); row(400, 568, 555)(552, 686, 615);       // 31-34 medium
+IV(22, 138, 85); IV(140, 267, 220); IV(402, 564, 472); IV(570, 724, 632);           // 35-38 heavy
+V(117, 298, 175); V(293, 405, 345, [[398, 895, 406, 945]]); V(388, 522, 460); V(612, 742, 665); V(733, 848, 788); // 39-43 beam, kneel, dash, claw, claw end
+VI(14, 132, 75); VI(215, 322, 270); VI(325, 426, 375); VI(425, 536, 482); VI(741, 848, 800); // 44-48 ultimate
 
 const CW = 320, CH = 210, COLS = 7, AX = 150, AY = 182, ROWS = Math.ceil(frames.length / COLS);
 const sheet = new Uint8Array(CW * COLS * CH * ROWS * 4);
