@@ -33,6 +33,29 @@ Drawn by `footMoves` in the game. Not required of other classes.
 
 `hit`, `down` and `win` may be frame lists. `snap` holds the wind-up and contact frames; `tumble` tips over a look with no lying frame.
 
+### Defence motions
+
+Drawn by `defendPose` in the game. Every hero look needs them; code poses cover art without the frames.
+
+| Motion | When | Pack key |
+|---|---|---|
+| Back jump | Leaps clear of a blow | `leap` |
+| Slide behind | Footman, Warrior | `run` |
+| Blink | Knight | fade, no frames |
+| Shield block | Shield worn, or Guard | `block` |
+| Sword parry | No shield | `block` |
+
+### Travel and jumps
+
+Drawn by `approach` in the game, for every hero look.
+
+| Motion | Rule |
+|---|---|
+| Run out | Takes longer the further it is; eases off the mark, leans in, legs keep pace with the ground |
+| Return | Hopped back, never snapped, with dust on landing |
+| Jumps | Low, medium or high (`pickJump`), by distance and monster size, never the same twice running |
+| Shadow Step | The Footman is seen to dash; it is not a teleport |
+
 ## 2. Classes and skins
 
 A skin belongs to one class. Never show it on another.
