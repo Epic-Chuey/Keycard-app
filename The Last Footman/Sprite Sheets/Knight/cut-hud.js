@@ -73,3 +73,6 @@ save('ribbon', r);
 
 // ---- round buttons ----
 [['potion', 1058], ['shield', 1154], ['run', 1251]].forEach(([n, x]) => save(n, crop(x - 47, 594, x + 47, 692)));
+
+// ---- the Knight's face, full size, for the frame's window ----
+save('face-knight', crop(137, 64, 309, 236));

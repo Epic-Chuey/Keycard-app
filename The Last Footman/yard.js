@@ -59,12 +59,9 @@ const yard = (() => {
 #yard{position:fixed;inset:0;z-index:40;background:#140d12;display:flex;flex-direction:column;color:#f3e7cf;touch-action:none;user-select:none;-webkit-user-select:none}
 #yard[hidden],#yard [hidden]{display:none!important}
 #yard button{min-height:36px;margin:0;width:auto;font-size:13px}
-#yard .ytop{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:2px solid #3a2a22}
-#yard .ytop b{flex:1;text-align:center;white-space:nowrap;font-size:14px}
-#yard .yplaces{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 8px;border-bottom:2px solid #3a2a22}
 #yard .yview{flex:1;position:relative;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden}
 #yard canvas.yc{display:block;cursor:pointer}
-#yard .yprompt{position:absolute;left:50%;transform:translateX(-50%);top:8px;background:#1c1210e8;border:1px solid #a8824a;border-radius:999px;padding:4px 14px;font-size:13px;white-space:nowrap}
+#yard .yprompt{position:absolute;left:50%;transform:translateX(-50%);background:#1c1210e8;border:1px solid #a8824a;border-radius:999px;padding:4px 14px;font-size:13px;white-space:nowrap}
 #yard .yhud{position:absolute;left:8px;right:8px;bottom:8px;max-width:720px;margin:0 auto;background:#241813f2;border:2px solid #a8824a;border-radius:10px;padding:8px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;box-shadow:0 8px 24px #000a}
 #yard .yhud canvas{width:104px;height:104px;background:#3a2a22;border:2px solid #6a4a2a;border-radius:8px}
 #yard .yhud.dark{background:#0e0a14f4;border-color:#5a4a86}
@@ -80,21 +77,25 @@ const yard = (() => {
 #yard .yshop ul{list-style:none;margin:0;padding:0;overflow:auto;flex:1;touch-action:pan-y}
 #yard .yshop li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-bottom:1px solid #4a3426;text-align:left;font-size:13px}
 #yard .yshop li small{color:#cbb58c}
-#yard .ypad{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
-#yard .ypad button{flex:1 0 74px;max-width:130px;min-height:42px}
-#yard .ypad small{display:block;font-size:10px;opacity:.6}
-@media (hover:none){#yard .ypad small{display:none}}
 @media (max-width:640px){#yard .yview:has(.yshop:not([hidden])){justify-content:flex-start}#yard .yshop{left:8px;top:auto;width:auto}#yard .yhud canvas{width:68px;height:68px}#yard .yhud p{font-size:13px}}`;
     document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'yard'; root.hidden = true;
     root.setAttribute('aria-label', 'Town center');
-    root.innerHTML = `<div class="ytop"><button data-y="leave">◀ Town</button><b>Town Center</b><span class="ygold"></span><button data-y="places">☰ Places</button></div>
+    root.innerHTML = `<div class="ytop"><div class="gcard"><b class="gname"></b><canvas width="636" height="248" role="img"></canvas><div class="gquest"></div></div>
+<div class="gplace"><b>Town Center</b><small></small></div>
+<div class="gcorner"><div class="gicons"><button data-y="bagtab" aria-label="Bag">🎒</button><button data-y="places" aria-label="Places">☰</button><button data-y="go:bounty" aria-label="Bounties">📜</button><button data-y="leave" aria-label="Leave town">🚪</button></div><div class="ginfo"></div><div class="gnorth">North<br>◈</div></div></div>
 <div class="yplaces" hidden>${PLACE_LIST.map(([id, n]) => `<button data-y="go:${id}">${n}</button>`).join('')}</div>
 <div class="yview"><canvas class="yc"></canvas><div class="yprompt" hidden></div><div class="yshop" hidden></div><div class="yhud" hidden role="dialog"></div></div>
-<div class="ypad">${[['jump', 'Jump', 'Space'], ['dash', 'Dash', 'Shift · hold to run'], ['attack', 'Attack', 'J'], ['heavy', 'Slam', 'K'], ['parry', 'Parry', 'L'], ['talk', 'Talk', 'E'], ['bag', 'Bag', 'Q']].map(([a, n, key]) => `<button data-y="${a}">${n}<small>${key}</small></button>`).join('')}</div>`;
+<button class="gsprint" aria-label="Hold to sprint">Hold<br>to sprint</button>
+<div class="gslots"></div>
+<div class="gpad">${[['jump', '⤒', 'Jump', 'Space'], ['dash', '»', 'Dash', 'Shift'], ['attack', '⚔', 'Attack', 'J'], ['heavy', '⬇', 'Slam', 'K'], ['parry', '⛨', 'Parry', 'L'], ['talk', '◈', 'Talk', 'E']].map(([a, i, n, key]) => `<button data-y="${a}" aria-label="${n}, key ${key}"><b>${i}</b>${n}<small>${key}</small></button>`).join('')}</div>`;
     document.body.appendChild(root);
     cv = root.querySelector('canvas.yc'); g = cv.getContext('2d');
-    hud = root.querySelector('.yhud'); shopEl = root.querySelector('.yshop'); promptEl = root.querySelector('.yprompt'); barEl = root.querySelector('.ygold');
+    hud = root.querySelector('.yhud'); shopEl = root.querySelector('.yshop'); promptEl = root.querySelector('.yprompt'); barEl = root.querySelector('.ginfo');
+    gamehud.stick(root, () => held, () => { wake(); goal = null; });
+    const run = root.querySelector('.gsprint');
+    run.addEventListener('pointerdown', e => { run.setPointerCapture(e.pointerId); held.add('ShiftLeft'); goal = null; });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) run.addEventListener(t, () => held.delete('ShiftLeft'));
     root.addEventListener('click', e => {
       e.stopPropagation();
       const b = e.target.closest('[data-y]'); if (b && !b.disabled) press(b.dataset.y);
@@ -107,14 +108,13 @@ const yard = (() => {
     addEventListener('blur', () => held.clear());
   }
   function size() {
-    const view = root.querySelector('.yview'), w = view.clientWidth, narrow = w <= 640, h = Math.min(view.clientHeight, w * (narrow ? 1.55 : 1.1)), dpr = Math.min(2, devicePixelRatio || 1);
-    VH = narrow ? 620 : 480; VW = Math.min(W, VH * w / Math.max(1, h));
-    const cssW = VW * h / VH;
-    cv.style.width = cssW + 'px'; cv.style.height = h + 'px';
-    cv.width = Math.round(cssW * dpr); cv.height = Math.round(h * dpr);
+    const view = root.querySelector('.yview'), w = view.clientWidth, h = view.clientHeight || 1, narrow = w <= 640, dpr = Math.min(2, devicePixelRatio || 1);
+    VH = h > w ? 620 : 480; VW = VH * w / h;
+    if (VW > W) { VW = W; VH = W * h / w; }
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     k = cv.height / VH;
-    // on a phone the street sits at the top and the shop takes the room under it
-    shopEl.style.height = narrow ? Math.max(230, view.clientHeight - h) + 'px' : '';
+    shopEl.style.height = narrow ? '58%' : '';
   }
 
   // ---------- input ----------
@@ -143,6 +143,8 @@ const yard = (() => {
   function press(a) {
     wake();
     if (a === 'leave') return leave();
+    if (a === 'bagtab') { leave(); tab = 'bag'; render(); return; }
+    if (a.startsWith('use:')) return use(a.slice(4));
     if (a === 'places') { const bar = root.querySelector('.yplaces'); bar.hidden = !bar.hidden; return size(); }
     if (a.startsWith('go:')) return enter(a.slice(3));
     if (a === 'attack') return swing('attack');
@@ -383,13 +385,38 @@ const yard = (() => {
     if (focus) { focus.mood = focus.line = null; focus.onClose?.(); }
     focus = null; sig = ''; hud.hidden = shopEl.hidden = true;
   }
+  // the hero card, the quest note, the slots and the clock: redrawn only when something in them changes
+  let hudSig = '';
+  const BOOSTS = [['draught', '💨'], ['salve', '🔥'], ['whet', '🪨']];
+  function use(id) {
+    const all = [...PELL_POTIONS, ...PELL_MATERIALS], n = all.find(i => i.id === id).n;
+    if (id === 'tonic') return toast(n + ': ' + S.potions + ' held. Drink it in a fight.');
+    if (pellUse(id)) { float(P.x, P.y - 76, n + ' ready', '#8fe8a8'); sfx('ready'); }
+    else toast(npcState().boosts[id] ? n + ' is already ready.' : 'No ' + n + '. Pell sells it.');
+  }
+  function townHud() {
+    const q = S.cls === 'Footman' && npcState().hunts11 >= 10 ? superQuest() : null;
+    const row = q && q.accepted && q.rows.find(r => r.have < r.need);
+    const note = !q ? ['Town', 'Walk to a door, or tap someone to talk'] : !q.accepted ? ['Quest', 'Old Osric has a lesson for you'] : ['Quest · Osric\'s lesson ' + q.n, row ? row.label + ' ' + row.have + '/' + row.need : q.ready ? 'Return to Osric' : 'Bring ' + q.fee + ' gold to Osric'];
+    const near = npcManager.getClosestInteractable(P), door = doorNear(70), where = door ? door.n : near ? near.name : 'Fountain Square';
+    const held_ = BOOSTS.map(([id]) => npcState().pell.items[id] || 0), info = gamehud.info(S.gold);
+    const sign = JSON.stringify([S.name, S.hp, S.xp, lvl(), S.potions, held_, note, where, info]);
+    if (sign === hudSig) return;
+    hudSig = sign;
+    hudHead(root.querySelector('.gcard canvas'));
+    root.querySelector('.gname').textContent = S.name;
+    root.querySelector('.gquest').innerHTML = `<small>${note[0]}</small>${note[1]}`;
+    root.querySelector('.gplace small').textContent = where;
+    barEl.innerHTML = info;
+    root.querySelector('.gslots').innerHTML = `<button data-y="use:tonic" class="${S.potions ? '' : 'none'}" aria-label="Health potions, ${S.potions}"><img src="art/hud/potion.png" alt=""><u>${S.potions}</u></button>` +
+      BOOSTS.map(([id, i], n) => `<button data-y="use:${id}" class="${held_[n] ? '' : 'none'}" aria-label="${id}, ${held_[n]}">${i}<u>${held_[n]}</u></button>`).join('');
+  }
   function panels() {
     const near = !focus && !drill && npcManager.getClosestInteractable(P);
     const prompt = drill ? `Drill ${Math.ceil(drill.t)}s · hits ${drill.hits}/8 · dodges ${drill.dodges}/2` : near ? `E · Talk to ${near.name}` : '';
     if (promptEl.textContent !== prompt) promptEl.textContent = prompt;
     promptEl.hidden = !prompt;
-    const bar = `🪙 ${S.gold} · 🧪 ${S.potions}`;
-    if (barEl.textContent !== bar) barEl.textContent = bar;
+    townHud();
     if (!focus) return;
     const d = focus.dialog(api);
     const state = d.shop
