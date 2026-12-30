@@ -62,8 +62,8 @@ A skin belongs to one class. Never show it on another.
 
 | Class | Looks (number) |
 |---|---|
-| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3) |
-| Warrior | Your own face (0), Red Warrior (3) |
+| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Nightwarden (9) |
+| Warrior | Your own face (0), Red Warrior (3), Nightwarden (9) |
 | Knight | Its own painted art, no look choice |
 | Guard | Not playable yet. Meets this standard before it opens |
 
@@ -71,7 +71,7 @@ Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a W
 
 ### Earning a skin (V1.2)
 
-Every skin is locked until earned. Own face is the only free look. Once earned it stays, for every hero on the account.
+Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, the main character and the default for a new hero) and Nightwarden (the user's own character, an extra look, not the lead). Once earned it stays, for every hero on the account.
 
 - Each skin in `SKINS` has a secret three-piece quest and a price in Pell's wardrobe.
 - A new skin needs a `SKINS` entry: name, price, quest name, hint and three items with where they drop (`mini:<stage>` or a monster key).
@@ -86,6 +86,10 @@ Every skin is locked until earned. Own face is the only free look. Once earned i
 | Greencloak | its idle loop | Hit, fall and victory reuse other painted poses; the fall is tipped over in code |
 | Roadblade | frame 10 | Has hit, fall and victory |
 | Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
+| Red Axeman, Silver Footman, Crest Footman | first standing figure(s) on each sheet (my pick, user may change) | Small pixel art cut by `Sprite Sheets/cut-footman-sheets.js`. Ripped Fire Emblem sprites with fan edits; Silver and Crest ask for credit, shown on the Story page. No true walk frames, so attack-recovery steps stand in. Try them locally with `?looks` |
+| Bronze Footman | sheet 4, row 2 (my pick, user may change) | Painted sheets `footman-bronze-1..4.jpg`, cut by `Sprite Sheets/cut-footman-bronze.js`. User is trying it as a possible starter look |
+| Nightwarden | the four standing figures of sheet 3 | The user's own character: never redesign him. Sheets and close-ups in `Sprite Sheets/Nightwarden/`, cut by `Sprite Sheets/cut-nightwarden.js`. Faces left on the sheet, flipped by the cutter. No walk, death or victory-jump frames; see `Sprite Sheets/Requests/nightwarden.md` |
+| Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the Nightwarden close-ups (user's choice) |
 | Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
 | Knight | first Basic Attacks figure (user's pick) | Full set |
 
@@ -111,3 +115,14 @@ Every skin is locked until earned. Own face is the only free look. Once earned i
 - [ ] Phone upright and sideways, tablet, desktop
 - [ ] No console errors
 - [ ] Tested locally first. Commit and deploy only when the user asks
+
+## Fighting style and reactions
+
+- A new painted skin: add its drawn weapon to the `wt` list next to `lookNow` in the game file (sword, spear, heavy, dagger, bow, unarmed). Without it the equipped weapon decides.
+- A new weapon is classed by its name; set `wt` (and `el` for an element) on the item to override.
+- A new monster is classed by its sprite or name; set `body` (and `w`, `fly`, `armored`) on its MON entry to override.
+- A new class: add its resistances to `GRIT`, and to `CLASS_STYLE` if its craft beats the weapon.
+- A painted skin that carries a shield: add it to the `sh` list next to `lookNow`. Only those (or the code-drawn face) ever block with a shield, and only while one is equipped.
+- Defences per style are in `DEFENCE`, finishers in `MOVE` (`fin_<style>`), unlockable techniques in `TECH`, Super moves in `STYLE.<style>.super`.
+- How big a blow looks is its tier in `FEEL` (combo hits 1-4, Heavy 5, Strike 6, Finisher 7, Super separate). Basic attacks (`STEPS`) are plain swings with no name and no travel; named moves belong to Strike (`SKILLS`). A move flagged `down` slams what is under it and throws only what is at the rim. `QUICK` sets each weapon's basic speed. A new move takes its effects from the tier; do not hard-code shake or flash.
+- The Footman class (every look) has its own combat: up to five basic swings, left and right in turn, then Heavy, which picks a finisher from `FIN` by the count; one Super bar, spent on Super Bang (`startBang`). Warriors and Knights keep the three or four hit chain and the ten bars. A finisher's `anim` names one of the painted frame sets (`attack2`, `leap`, `spin`, `ult`); a new Footman skin should have them.

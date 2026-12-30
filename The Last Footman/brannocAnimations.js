@@ -6,7 +6,7 @@ const BRANNOC_MOODS = ['neutral', 'stern', 'gruff_approval', 'reminiscing'];
 // brannoc.png: two 240x400 bodies (standing, pointing), then four 208x208 portraits under them
 const BRANNOC_ART = new Image();
 BRANNOC_ART.src = 'brannoc.png';
-const BRANNOC_TALL = 88, BRANNOC_FACES = { neutral: 0, stern: 0, shout: 1, gruff_approval: 2, reminiscing: 3 };
+const BRANNOC_TALL = 98, BRANNOC_WIDE = 1.28, BRANNOC_FACES = { neutral: 0, stern: 0, shout: 1, gruff_approval: 2, reminiscing: 3 };
 
 class SergeantBrannoc extends BaseNPC {
   constructor(at) {
@@ -29,7 +29,7 @@ class SergeantBrannoc extends BaseNPC {
     g.save(); g.fillStyle = '#0007'; g.beginPath(); g.ellipse(this.x, this.y, 17, 4.5, 0, 0, 7); g.fill();
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     // breathing and leaning pivot on his boots, so the feet never slide
-    g.translate(this.x, this.y + 1); g.rotate(m.lean); g.scale(1, m.tall);
+    g.translate(this.x, this.y + 1); g.rotate(m.lean); g.scale(BRANNOC_WIDE, m.tall);
     g.drawImage(BRANNOC_ART, m.f * 240, 0, 240, 400, -120 * k, -400 * k - m.lift, 240 * k, 400 * k);
     g.restore();
   }

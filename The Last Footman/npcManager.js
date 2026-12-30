@@ -2,7 +2,7 @@
 // No townsperson is ever mirrored: every look is drawn once facing right and once
 // facing left, so missing arms, scars and hand-held things stay on their own side.
 
-const FW = 96, FH = 112, FEET = 106, NPC_SC = .8, NPC_FRAMES = 8;
+const FW = 96, FH = 112, FEET = 106, NPC_SC = .88, NPC_FRAMES = 8;
 const INK = '#1c0d08';
 
 // ---------- events ----------

@@ -1,34 +1,53 @@
-// The town plaza: the training yard, the townspeople's street and the square in front of it, seen at an angle.
+// The town centre, walked over the painting art/town.jpg: the fountain square, the forge, the market and the road up to the hall.
 // Its own animation loop, which keeps running while panels are open.
 const yard = (() => {
-  const W = 1520, VH = 340, H = 440, TOP = 184, BOT = 424, HSC_Y = .5;
-  const FOUNT = { x: 760, y: 322, rx: 78, ry: 38 }, BOARD = { x: 968, y: 292 };
+  // everything below is placed in the painting's own 816 px and scaled up to the world
+  let VH = 480; const W = 960, H = 960, HSC_Y = .6, HSC_P = .79, F_ = W / 816, at_ = (x, y) => ({ x: x * F_, y: y * F_ });
+  const PAINT = new Image(); PAINT.src = 'art/town.jpg';
+  // the paving: where his feet may go
+  const WALK = [[215,432],[330,400],[420,385],[455,330],[472,250],[486,218],[524,218],[516,270],[500,330],[495,385],[560,415],[610,460],[668,525],[645,600],[600,700],[545,780],[520,808],[160,808],[135,722],[200,665],[285,630],[300,570],[270,505],[205,472]].map(([x, y]) => [x * F_, y * F_]);
+  // the fountain's outline, painted again over anyone standing behind it
+  const RIM = [[350,468],[368,446],[414,438],[418,382],[432,372],[446,382],[450,438],[494,444],[515,466],[504,488],[466,503],[400,503],[362,490]];
+  const inside = (x, y) => { let hit = false; for (let i = 0, j = WALK.length - 1; i < WALK.length; j = i++) { const [ax, ay] = WALK[i], [bx, by] = WALK[j]; if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) hit = !hit; } return hit; };
+  function onPaving(x, y) {
+    if (inside(x, y)) return { x, y };
+    let best = null, near = 1e9;
+    for (let i = 0, j = WALK.length - 1; i < WALK.length; j = i++) {
+      const [ax, ay] = WALK[j], [bx, by] = WALK[i], u = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2))), px = ax + (bx - ax) * u, py = ay + (by - ay) * u, d = Math.hypot(x - px, y - py);
+      if (d < near) { near = d; best = { x: px, y: py }; }
+    }
+    return best;
+  }
+  const FOUNT = { ...at_(432, 468), rx: 90, ry: 40 }, BOARD = at_(580, 622);
   // walking onto a door's mat opens the screen behind it
   const DOORS = [
-    { id: 'forge', n: 'Forge', x: 540, y: 192, wood: '#5c2a22' },
-    { id: 'shop', n: "Pell's Shop", x: 752, y: 192, wood: '#2f5238' },
+    { id: 'forge', n: 'Forge', ...at_(246, 478) },
+    { id: 'shop', n: "Pell's Shop", ...at_(296, 420) },
+    { id: 'talk', n: 'Town Hall', ...at_(504, 226) },
     { id: 'bounty', n: 'Notice Board', x: BOARD.x, y: BOARD.y + 14, board: true },
-    { id: 'cart', n: 'Hooded Cart', x: 1396, y: 196, cart: true }
+    { id: 'cart', n: 'Hooded Cart', ...at_(618, 486), cart: true }
   ];
   const PLACE_LIST = [['shop', '🛒 Shop'], ['forge', '⚒️ Forge'], ['bounty', '📜 Bounties'], ['cart', '🔮 Cart'], ['talk', '💬 Stories']];
   let camY = 0, lastDoor = null, armed = false;
   const KEYS = { left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], slow: ['KeyC'] };
-  let root, cv, g, hud, shopEl, promptEl, barEl, raf = 0, last = 0, now = 0, k = 2, VW = 480, camX = 0, bg = null, built = false, debug = false;
+  let root, cv, g, hud, shopEl, promptEl, barEl, raf = 0, last = 0, now = 0, k = 2, VW = 480, camX = 0, built = false, debug = false;
   let held = new Set(), focus = null, sig = '', drill = null, floaters = [], cues = [], ghosts = [], people = {}, goal = null;
   const P = {};
-  const post = { x: 316, y: 190, shake: 0, post: true };
+  const post = { ...at_(350, 712), shake: 0, post: true };
 
   // ---------- the townspeople and their places ----------
   function build() {
-    const at = (C, x, y, more) => npcManager.register(new C({ x, y, ...more }));
-    people.brannoc = at(SergeantBrannoc, 262, 200, { facing: 'right' });
-    people.osric = at(OldOsric, 112, 232, { facing: 'right', collide: 12 });
-    people.vexley = at(CaptainVexley, 408, 236, { facing: 'left' });
-    people.mira = at(MiraCoalhand, 628, 198, { facing: 'right', anvil: { x: 656, y: 200 }, forge: { x: 694, y: 188 }, trough: { x: 598, y: 192 } });
-    people.pell = at(PellMerchant, 852, 228, { facing: 'left', collide: 0, cart: { x: 912, y: 216 } });
-    people.quill = at(QuillScribe, 1080, 198, { facing: 'right', lectern: { x: 1104, y: 201 } });
-    people.elowen = at(SisterElowen, 1292, 214, { facing: 'left' });
-    people.stranger = at(HoodedStranger, 1446, 232, { facing: 'left', collide: 0 });
+    const at = (C, x, y, more) => npcManager.register(new C({ ...at_(x, y), ...more }));
+    people.brannoc = at(SergeantBrannoc, 298, 682, { facing: 'right' });
+    people.osric = at(OldOsric, 215, 742, { facing: 'right', collide: 12 });
+    people.vexley = at(CaptainVexley, 505, 722, { facing: 'left' });
+    people.mira = at(MiraCoalhand, 280, 532, { facing: 'left', anvil: at_(178, 556), forge: at_(92, 500), trough: at_(120, 610) });
+    // the painting already has her anvil and forge
+    people.mira.props = () => [];
+    people.pell = at(PellMerchant, 346, 436, { facing: 'left', collide: 0, cart: at_(392, 408) });
+    people.quill = at(QuillScribe, 558, 440, { facing: 'right', lectern: at_(580, 442) });
+    people.elowen = at(SisterElowen, 505, 330, { facing: 'left' });
+    people.stranger = at(HoodedStranger, 652, 540, { facing: 'left', collide: 0 });
     npcEvents.on('forge:tempered', () => { people.brannoc.edgeRemark = people.osric.edgeRemark = true; });
     built = true;
   }
@@ -68,11 +87,11 @@ const yard = (() => {
 @media (max-width:640px){#yard .yview:has(.yshop:not([hidden])){justify-content:flex-start}#yard .yshop{left:8px;top:auto;width:auto}#yard .yhud canvas{width:68px;height:68px}#yard .yhud p{font-size:13px}}`;
     document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'yard'; root.hidden = true;
-    root.setAttribute('aria-label', 'Town plaza');
-    root.innerHTML = `<div class="ytop"><button data-y="leave">◀ Town</button><b>Town Plaza</b><span class="ygold"></span><button data-y="places">☰ Places</button></div>
+    root.setAttribute('aria-label', 'Town center');
+    root.innerHTML = `<div class="ytop"><button data-y="leave">◀ Town</button><b>Town Center</b><span class="ygold"></span><button data-y="places">☰ Places</button></div>
 <div class="yplaces" hidden>${PLACE_LIST.map(([id, n]) => `<button data-y="go:${id}">${n}</button>`).join('')}</div>
 <div class="yview"><canvas class="yc"></canvas><div class="yprompt" hidden></div><div class="yshop" hidden></div><div class="yhud" hidden role="dialog"></div></div>
-<div class="ypad">${[['jump', 'Jump', 'Space'], ['dash', 'Dash', 'Shift'], ['attack', 'Attack', 'J'], ['heavy', 'Slam', 'K'], ['parry', 'Parry', 'L'], ['talk', 'Talk', 'E'], ['bag', 'Bag', 'Q']].map(([a, n, key]) => `<button data-y="${a}">${n}<small>${key}</small></button>`).join('')}</div>`;
+<div class="ypad">${[['jump', 'Jump', 'Space'], ['dash', 'Dash', 'Shift · hold to run'], ['attack', 'Attack', 'J'], ['heavy', 'Slam', 'K'], ['parry', 'Parry', 'L'], ['talk', 'Talk', 'E'], ['bag', 'Bag', 'Q']].map(([a, n, key]) => `<button data-y="${a}">${n}<small>${key}</small></button>`).join('')}</div>`;
     document.body.appendChild(root);
     cv = root.querySelector('canvas.yc'); g = cv.getContext('2d');
     hud = root.querySelector('.yhud'); shopEl = root.querySelector('.yshop'); promptEl = root.querySelector('.yprompt'); barEl = root.querySelector('.ygold');
@@ -88,12 +107,12 @@ const yard = (() => {
     addEventListener('blur', () => held.clear());
   }
   function size() {
-    const view = root.querySelector('.yview'), w = view.clientWidth, narrow = w <= 640, h = Math.min(view.clientHeight, w * (narrow ? 1.25 : 1.1)), dpr = Math.min(2, devicePixelRatio || 1);
-    VW = Math.min(W, VH * w / Math.max(1, h));
+    const view = root.querySelector('.yview'), w = view.clientWidth, narrow = w <= 640, h = Math.min(view.clientHeight, w * (narrow ? 1.55 : 1.1)), dpr = Math.min(2, devicePixelRatio || 1);
+    VH = narrow ? 620 : 480; VW = Math.min(W, VH * w / Math.max(1, h));
     const cssW = VW * h / VH;
     cv.style.width = cssW + 'px'; cv.style.height = h + 'px';
     cv.width = Math.round(cssW * dpr); cv.height = Math.round(h * dpr);
-    k = cv.height / VH; bg = bake(Math.min(3, k));
+    k = cv.height / VH;
     // on a phone the street sits at the top and the shop takes the room under it
     shopEl.style.height = narrow ? Math.max(230, view.clientHeight - h) + 'px' : '';
   }
@@ -104,6 +123,8 @@ const yard = (() => {
     if (e.code === 'Tab' || (e.code === 'Enter' && e.target.tagName === 'BUTTON')) return;
     e.preventDefault(); e.stopPropagation();
     if (Object.values(KEYS).some(l => l.includes(e.code))) { held.add(e.code); goal = null; return; }
+    // a tap of Shift dashes; holding it on sprints
+    if (e.code.startsWith('Shift')) held.add(e.code);
     if (e.repeat) return;
     if (e.code === 'F2') { debug = !debug; return; }
     if (e.code === 'Escape') return focus ? (focus.say(focus.farewell(), null, 'now'), close()) : leave();
@@ -156,7 +177,7 @@ const yard = (() => {
     } else {
       // a tap on a door walks there and goes in
       const d = DOORS.find(d => Math.abs(x - d.x) < 28 && y > d.y - 70 && y < d.y + 12);
-      goal = d ? { x: d.x, y: d.y + 2, door: d } : clear(x, Math.max(TOP, Math.min(BOT, y)));
+      goal = d ? { x: d.x, y: d.y + 2, door: d } : clear(x, y);
     }
   }
 
@@ -167,7 +188,7 @@ const yard = (() => {
       const nx = (x - cx) / rx, ny = (y - cy) / ry, d = Math.hypot(nx, ny);
       if (d < 1.04) { x = cx + (d ? nx / d : 0) * rx * 1.04; y = cy + (d ? ny / d : 1) * ry * 1.04; }
     }
-    return { x, y };
+    return onPaving(x, y);
   }
 
   // ---------- the hero's moves ----------
@@ -217,10 +238,10 @@ const yard = (() => {
       if (d < 4) { const t = goal.talk, door = goal.door; goal = null; if (t && t.inReach(P)) talk(t); if (door) armed = true; }
       else { dx = gx / d; dy = gy / d; }
     }
-    const len = Math.hypot(dx, dy) || 1, slow = down('slow');
-    const speed = (slow ? 42 : 108) * (P.act && P.act.k !== 'dash' && !P.z ? .15 : 1);
+    const len = Math.hypot(dx, dy) || 1, slow = down('slow'), sprint = !slow && (held.has('ShiftLeft') || held.has('ShiftRight'));
+    const speed = (slow ? 42 : sprint ? 190 : 108) * (P.act && P.act.k !== 'dash' && !P.z ? .15 : 1);
     P.moving = !!(dx || dy); P.slow = slow;
-    if (P.moving && !(P.act && P.act.k !== 'dash')) { if (Math.abs(dx) > .15) P.face = Math.sign(dx); P.walk += dt * (slow ? .55 : 1); }
+    if (P.moving && !(P.act && P.act.k !== 'dash')) { if (Math.abs(dx) > .15) P.face = Math.sign(dx); P.walk += dt * (slow ? .55 : sprint ? 1.6 : 1); }
     if (P.act && P.act.k === 'dash') { P.x += P.act.dx * 300 * dt; P.y += P.act.dy * 160 * dt; ghosts.push({ x: P.x, y: P.y, z: P.z, face: P.face, life: .22 }); }
     else if (P.moving) { P.x += dx / len * speed * dt; P.y += dy / len * speed * .7 * dt; }
     if (P.vz || P.z) { P.z += P.vz * dt; P.vz -= 430 * dt; if (P.z <= 0) { P.z = P.vz = 0; cues.push({ x: P.x, y: P.y, t: 0, dust: 1 }); } }
@@ -242,7 +263,9 @@ const yard = (() => {
       if (goal) { // he picks a side once and keeps to it, or he would dither in front of the basin
         const turn = goal.turn || (goal.turn = -ny * (goal.x - P.x) + nx * (goal.y - P.y) >= 0 ? 1 : -1); P.x += -ny * turn * 160 * dt; P.y += nx * turn * 90 * dt; }
     }
-    P.x = Math.max(24, Math.min(W - 24, P.x)); P.y = Math.max(TOP, Math.min(BOT, P.y));
+    Object.assign(P, onPaving(P.x, P.y));
+    // a walk that the edge of the paving has stopped is given up
+    if (goal) { goal.stuck = Math.hypot(P.x - (goal.px ?? 1e9), P.y - (goal.py ?? 1e9)) < 20 * dt ? (goal.stuck || 0) + dt : 0; goal.px = P.x; goal.py = P.y; if (goal.stuck > .5) goal = null; }
     P.busy = !!(focus || drill);
     const s = stats(); P.maxHp = s.max; P.hp = Math.min(S.hp, s.max);
     if (drill) stepDrill(dt);
@@ -285,7 +308,7 @@ const yard = (() => {
     disc(g, col, x, y, 7, 7, 1.4); g.fillStyle = '#2a1a10'; g.font = 'bold 10px system-ui,sans-serif'; g.textAlign = 'center'; g.fillText(text, x, y + 3.5);
   }
   function drawDoor(d) {
-    const locked = shut(d.id), near = Math.hypot(P.x - d.x, (P.y - d.y) * 1.6) < 46, x = d.x, b = d.board ? d.y - 14 : 184;
+    const locked = shut(d.id), near = Math.hypot(P.x - d.x, (P.y - d.y) * 1.6) < 46, x = d.x, b = d.board || d.cart ? d.y - 14 : d.y;
     g.fillStyle = near && !locked ? '#ffd66b55' : '#00000030'; g.beginPath(); g.ellipse(x, d.y, 22, 6, 0, 0, 7); g.fill();
     let top = b - 58;
     if (d.board) {
@@ -302,13 +325,7 @@ const yard = (() => {
       for (const wx of [-21, 21]) { disc(g, '#3a2618', x + wx, b - 8, 9); disc(g, '#8a6a42', x + wx, b - 8, 2.5); }
       const glow = g.createRadialGradient(x + 36, b - 36, 1, x + 36, b - 36, 22); glow.addColorStop(0, '#7affb088'); glow.addColorStop(1, '#0000'); g.fillStyle = glow; g.fillRect(x + 14, b - 58, 44, 44);
       disc(g, '#b8ffd0', x + 36, b - 36 + Math.sin(now * 2) * 1.5, 3, 4);
-    } else {
-      g.fillStyle = '#6a5c66'; g.beginPath(); g.moveTo(x - 19, b); g.lineTo(x - 19, b - 34); g.quadraticCurveTo(x, b - 62, x + 19, b - 34); g.lineTo(x + 19, b); g.fill();
-      g.fillStyle = locked ? '#3a3236' : d.wood; g.beginPath(); g.moveTo(x - 14, b); g.lineTo(x - 14, b - 32); g.quadraticCurveTo(x, b - 53, x + 14, b - 32); g.lineTo(x + 14, b); g.fill();
-      g.fillStyle = '#0005'; for (const o of [-7, 0, 7]) g.fillRect(x + o, b - 36, 1, 36);
-      disc(g, '#d8b45a', x + 8, b - 18, 1.8);
-      top = b - 64;
-    }
+    } else top = b - 56;
     const label = locked ? '🔒 ' + d.n : d.n;
     g.font = 'bold 8px system-ui,sans-serif'; g.textAlign = 'center';
     const w = g.measureText(label).width + 10;
@@ -317,39 +334,21 @@ const yard = (() => {
     const n = waiting(d.id); if (n) marker(x + w / 2 + 8, top - 5, n > 9 ? '9+' : String(n), '#ffd66b');
   }
 
-  // ---------- the fountain: a round green stone basin, four ball-topped posts, a live jet ----------
+  // ---------- the fountain: already painted, so only its water moves ----------
   function drawFountain() {
-    const { x, y, rx, ry } = FOUNT, wall = 15;
-    const oval = (cx, cy, a, b, col, stroke) => { g.fillStyle = col; g.beginPath(); g.ellipse(cx, cy, a, b, 0, 0, 7); g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.2; g.stroke(); } };
-    const post = a => { const px = x + Math.cos(a) * (rx - 4), py = y - wall + Math.sin(a) * (ry - 3); g.fillStyle = '#5d8a70'; g.fillRect(px - 4, py - 18, 8, 22); g.fillStyle = '#ffffff22'; g.fillRect(px - 3, py - 18, 2, 22); g.fillStyle = '#44684f'; g.fillRect(px - 5.5, py - 20, 11, 3.5); disc(g, '#79ab8a', px, py - 25, 5.5, 5.5, 1.2); disc(g, '#b8dcc4', px - 1.8, py - 27, 1.4, 1.4, 0); };
-    oval(x, y + 3, rx + 8, ry + 6, '#00000055');
-    g.fillStyle = '#4f7a62'; g.beginPath(); g.ellipse(x, y - wall, rx, ry, 0, 0, Math.PI); g.lineTo(x - rx, y); g.ellipse(x, y, rx, ry, 0, Math.PI, 0, true); g.lineTo(x + rx, y - wall); g.fill();
-    g.strokeStyle = '#2c4638'; g.lineWidth = 1;
-    for (let i = 1; i < 12; i++) { const a = i / 12 * Math.PI, px = x + Math.cos(a) * rx, py = Math.sin(a) * ry; g.beginPath(); g.moveTo(px, y - wall + py); g.lineTo(px, y + py); g.stroke(); }
-    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI); g.stroke();
-    post(Math.PI * 1.25); post(Math.PI * 1.75);
-    oval(x, y - wall, rx, ry, '#7fae8f', '#2c4638');
-    oval(x, y - wall + 1, rx - 9, ry - 6, '#2f6f86', '#2c4638');
-    for (let i = 0; i < 3; i++) { const u = (now * .55 + i / 3) % 1; g.strokeStyle = 'rgba(190,235,255,' + (.55 * (1 - u)) + ')'; g.lineWidth = .8; g.beginPath(); g.ellipse(x, y - wall + 2, 8 + u * (rx - 20), 3 + u * (ry - 11), 0, 0, 7); g.stroke(); }
-    // the stem and bowl
-    g.fillStyle = '#5d8a70'; g.fillRect(x - 6, y - wall - 28, 12, 30); oval(x, y - wall + 2, 11, 4, '#44684f');
-    oval(x, y - wall - 28, 19, 7, '#7fae8f', '#2c4638'); oval(x, y - wall - 29, 14, 4.5, '#3f86a0');
-    const top = y - wall - 30;
-    g.lineCap = 'round';
-    g.strokeStyle = '#cdefff99'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, top); g.lineTo(x, top - 22 - Math.sin(now * 9) * 2); g.stroke();
-    for (let i = 0; i < 64; i++) {
-      const u = (now * .95 + (i * 37 % 64) / 64) % 1, a = i * 2.4, reach = 18 + (i % 5) * 5, px = x + Math.cos(a) * u * reach, fall = Math.sin(a) * u * reach * .42;
-      const py = top - 22 + fall - Math.sin(u * Math.PI) * 14 + u * u * 38;
-      g.fillStyle = i % 4 ? '#bfe6ffcc' : '#ffffffdd'; g.fillRect(px - .9, py - .9, 1.8, 2.4);
-      if (u > .88) { g.strokeStyle = 'rgba(220,245,255,' + (1 - u) * 6 + ')'; g.lineWidth = .8; g.beginPath(); g.ellipse(px, top + 17 + fall, (u - .86) * 40, (u - .86) * 14, 0, 0, 7); g.stroke(); }
+    if (!PAINT.naturalWidth) return;
+    g.save(); g.beginPath(); RIM.forEach(([x, y], i) => i ? g.lineTo(x * F_, y * F_) : g.moveTo(x * F_, y * F_)); g.closePath(); g.clip(); g.drawImage(PAINT, 0, 0, W, H); g.restore();
+    const x = 432 * F_, top = 392 * F_;
+    for (let i = 0; i < 40; i++) {
+      const u = (now * .9 + (i * 37 % 40) / 40) % 1, a = i * 2.4, reach = 14 + (i % 5) * 6;
+      g.fillStyle = i % 4 ? '#bfe6ffaa' : '#ffffffcc'; g.fillRect(x + Math.cos(a) * u * reach, top + Math.sin(a) * u * reach * .4 - Math.sin(u * Math.PI) * 12 + u * u * 56, 1.6, 2.6);
     }
-    post(Math.PI * .25); post(Math.PI * .75);
   }
 
   // ---------- the sparring drill ----------
   function startDrill(npc) {
     close();
-    drill = { t: 15, hits: 0, dodges: 0, npc, dummies: [[152, 210], [346, 232], [372, 194]].map(([x, y], i) => ({ x, y, shake: 0, wait: 1.2 + i * 1.3, swing: 0 })) };
+    drill = { t: 15, hits: 0, dodges: 0, npc, dummies: [[252, 735], [420, 765], [430, 690]].map(([x, y], i) => ({ ...at_(x, y), shake: 0, wait: 1.2 + i * 1.3, swing: 0 })) };
     npc.say('Eight clean hits, two dodges. Move!', 'drill_bark', 'now', 0);
   }
   function stepDrill(dt) {
@@ -453,11 +452,15 @@ const yard = (() => {
     return p;
   }
   function drawHero() {
-    for (const h of ghosts) hero(g, { x: h.x, y: h.y - h.z, sc: HSC_Y }, heroPose(now, h.z, { k: 'dash' }), now, { face: -h.face, alpha: h.life * 1.6 });
+    // in town the hero wears no class-coloured edge and softer colour, to sit beside the townsfolk
+    const rig = R_H[S.cls], edged = rig && rig.bc;
+    if (rig && rig.plain) rig.bc = rig.plain;
+    for (const h of ghosts) hero(g, { x: h.x, y: h.y - h.z, sc: packOf(S.cls) === 'bronze' ? .71 : packOf(S.cls) ? HSC_P : HSC_Y }, heroPose(now, h.z, { k: 'dash' }), now, { face: h.face, alpha: h.life * 1.6 });
     g.fillStyle = '#0007'; g.beginPath(); g.ellipse(P.x, P.y, 18 - P.z * .08, 4.5 - P.z * .02, 0, 0, 7); g.fill();
-    g.save(); if (P.flash) g.filter = 'brightness(2.2)';
-    hero(g, { x: P.x, y: P.y - P.z, sc: HSC_Y }, heroPose(now, P.z, P.act), now, { face: -P.face });
+    g.save(); g.filter = P.flash ? 'brightness(2.2)' : 'saturate(.78) brightness(.92)';
+    hero(g, { x: P.x, y: P.y - P.z, sc: packOf(S.cls) === 'bronze' ? .71 : packOf(S.cls) ? HSC_P : HSC_Y }, heroPose(now, P.z, P.act), now, { face: P.face });
     g.restore();
+    if (edged) rig.bc = edged;
   }
   function drawDummy(d) {
     const wob = d.shake ? Math.sin(d.shake * 60) * d.shake * .5 : 0, sw = d.swing || 0;
@@ -500,11 +503,10 @@ const yard = (() => {
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
     g.setTransform(k, 0, 0, k, -Math.round(camX * k), -Math.round(camY * k));
     g.imageSmoothingEnabled = true;
-    g.drawImage(bg, 0, 0, W, H);
-    torches();
+    if (PAINT.naturalWidth) g.drawImage(PAINT, 0, 0, W, H);
     const things = [
       ...npcManager.drawables(),
-      ...DOORS.map(d => ({ y: d.board ? d.y - 14 : 184, draw: () => drawDoor(d) })),
+      ...DOORS.map(d => ({ y: d.board || d.cart ? d.y - 14 : d.y - 40, draw: () => drawDoor(d) })),
       { y: FOUNT.y, draw: drawFountain },
       { y: P.y, draw: drawHero },
       { y: post.y, draw: () => drawDummy(post) },
@@ -534,88 +536,6 @@ const yard = (() => {
     }
   }
 
-  // ---------- the street itself, painted once per size ----------
-  const TORCHES = [48, 196, 470, 566, 776, 980, 1180, 1356];
-  function bake(s) {
-    const c = document.createElement('canvas'); c.width = Math.round(W * s); c.height = Math.round(H * s);
-    const b = c.getContext('2d'); b.scale(s, s);
-    let seed = 7; const rr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const box = (col, x, y, w, h) => { b.fillStyle = col; b.fillRect(x, y, w, h); };
-    const poly = (col, pts) => { b.fillStyle = col; b.beginPath(); pts.forEach((p, i) => i ? b.lineTo(...p) : b.moveTo(...p)); b.closePath(); b.fill(); };
-    const sky = b.createLinearGradient(0, 0, 0, 150); sky.addColorStop(0, '#161432'); sky.addColorStop(.6, '#4a2c4e'); sky.addColorStop(1, '#c2684a');
-    box(sky, 0, 0, W, 160);
-    for (let i = 0; i < 260; i++) box(`rgba(255,240,220,${rr() * .7})`, rr() * W, rr() * 80, 1, 1);
-    b.fillStyle = '#e8d8c8'; b.beginPath(); b.arc(1010, 36, 15, 0, 7); b.fill(); b.fillStyle = '#b8a4a888'; for (const [x, y, r] of [[1005, 31, 4], [1017, 40, 3], [1008, 44, 2]]) { b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); }
-    for (const [col, base, amp] of [['#3a2547', 112, 46], ['#2a1c38', 128, 30]]) { const pts = [[0, 160]]; for (let x = 0; x <= W + 60; x += 60) pts.push([x, base - rr() * amp]); pts.push([W, 160]); poly(col, pts); }
-    // roofs behind the wall
-    for (let x = 20; x < W - 60; x += 72 + rr() * 30) {
-      const w = 48 + rr() * 26, h = 26 + rr() * 22, y = 140 - h;
-      box('#3b2b33', x, y, w, h); poly(rr() < .5 ? '#5a2e2a' : '#2f3550', [[x - 6, y], [x + w / 2, y - 18 - rr() * 10], [x + w + 6, y]]);
-      for (let i = 0; i < 2; i++) box(rr() < .65 ? '#ffc96a' : '#1c1420', x + 9 + i * (w - 24), y + 9, 6, 8);
-    }
-    // stone wall
-    box('#554854', 0, 132, W, 48);
-    for (let row = 0; row < 5; row++) for (let x = -(row % 2) * 14; x < W; x += 28) { box(`hsl(${300 + rr() * 30},9%,${27 + rr() * 9}%)`, x + 1, 133 + row * 9.4, 26, 8.4); box('#ffffff12', x + 1, 133 + row * 9.4, 26, 1); }
-    for (let x = 0; x < W; x += 22) box('#554854', x, 124, 13, 9);
-    // ground: sand in the yard, cobbles in the market, moss by the crypt, bare earth at the far end
-    const zones = [[0, 500, '#8a6a45', '#a3835a'], [500, 1180, '#5f5560', '#7b707a'], [1180, 1370, '#43534a', '#5a6c5c'], [1370, W, '#3a2e34', '#4e3f44']];
-    for (const [x0, x1, col, hi] of zones) {
-      box(col, x0, 180, x1 - x0, H - 180);
-      if (x0 >= 500 && x0 < 1370) for (let y = 182, r = 0; y < H; y += 6 + r * .5, r++) for (let x = x0 - (r % 2) * 9; x < x1; x += 17) box(rr() < .5 ? hi + '99' : '#0000001c', Math.max(x0, x + 1), y, Math.min(15, x1 - x), 5 + r * .4);
-      else for (let i = 0; i < (x1 - x0) * 2; i++) box(rr() < .5 ? hi : '#00000030', x0 + rr() * (x1 - x0), 182 + rr() * (H - 184), 1 + rr() * 2, 1);
-    }
-    for (const x of [500, 1180, 1370]) { const q = b.createLinearGradient(x - 24, 0, x + 24, 0); q.addColorStop(0, '#0000'); q.addColorStop(.5, '#0004'); q.addColorStop(1, '#0000'); box(q, x - 24, 180, 48, H - 180); }
-    const shade = b.createLinearGradient(0, 178, 0, 196); shade.addColorStop(0, '#000a'); shade.addColorStop(1, '#0000'); box(shade, 0, 178, W, 18);
-    // the square: rings of paving round the fountain, barrels and tubs along the near edge
-    for (let i = 5; i > 0; i--) { b.fillStyle = i % 2 ? '#8d828c' : '#6d626c'; b.beginPath(); b.ellipse(FOUNT.x, FOUNT.y, FOUNT.rx + i * 17, FOUNT.ry + i * 9, 0, 0, 7); b.fill(); }
-    b.strokeStyle = '#00000040'; b.lineWidth = 1;
-    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; b.beginPath(); b.moveTo(FOUNT.x + Math.cos(a) * FOUNT.rx, FOUNT.y + Math.sin(a) * FOUNT.ry); b.lineTo(FOUNT.x + Math.cos(a) * (FOUNT.rx + 85), FOUNT.y + Math.sin(a) * (FOUNT.ry + 45)); b.stroke(); }
-    for (let x = 90; x < W - 60; x += 150 + rr() * 90) {
-      const y = 428 + rr() * 8;
-      b.fillStyle = '#0006'; b.beginPath(); b.ellipse(x, y, 15, 4, 0, 0, 7); b.fill();
-      if (rr() < .5) { box('#6a4526', x - 11, y - 22, 22, 22); box('#3a2618', x - 12, y - 18, 24, 3); box('#3a2618', x - 12, y - 7, 24, 3); }
-      else { box('#6a5c66', x - 12, y - 12, 24, 12); for (let i = 0; i < 16; i++) box(['#4f8a4a', '#6aa45a', '#c8584a', '#e0b84a'][i % 4], x - 12 + rr() * 22, y - 22 + rr() * 11, 4, 4); }
-    }
-    // training yard: fence, weapon rack, straw targets
-    for (let x = 14; x < 470; x += 34) box('#4a321f', x, 158, 6, 24);
-    box('#5c3f27', 10, 163, 464, 4); box('#5c3f27', 10, 173, 464, 4);
-    box('#4a321f', 340, 148, 46, 4); box('#4a321f', 342, 148, 4, 34); box('#4a321f', 380, 148, 4, 34);
-    for (let i = 0; i < 4; i++) { box('#aeb6c2', 350 + i * 8, 140, 2.6, 30); box('#6a4526', 350 + i * 8, 168, 2.6, 9); box('#d8b45a', 348 + i * 8, 167, 7, 2); }
-    for (const [x, y] of [[60, 160], [438, 156]]) for (const [r, col] of [[14, '#d8c08a'], [10, '#a8322a'], [6, '#d8c08a'], [2.6, '#a8322a']]) { b.fillStyle = col; b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); }
-    // banners
-    for (const [x, col] of [[132, '#8a2a2a'], [300, '#8a2a2a'], [500, '#a86a22'], [1180, '#2f6a58']]) { box('#2a1a14', x - 9, 122, 18, 3); poly(col, [[x - 8, 125], [x + 8, 125], [x + 8, 158], [x, 150], [x - 8, 158]]); box('#d8b45a', x - 1.5, 132, 3, 10); box('#d8b45a', x - 4, 135.5, 8, 3); }
-    const awning = (x, w, a, c2) => {
-      box('#3a2618', x, 140, 4, 42); box('#3a2618', x + w - 4, 140, 4, 42);
-      for (let i = 0; i < w; i += 12) poly(i / 12 % 2 ? c2 : a, [[x + i, 128], [x + Math.min(w, i + 12), 128], [x + Math.min(w, i + 12), 144], [x + i + 6, 149], [x + i, 144]]);
-    };
-    awning(590, 130, '#7a3a2a', '#5c2a22'); awning(820, 144, '#3d6a48', '#d8c48a');
-    // Quill's archive: shelves behind a wide window
-    box('#3c2c28', 1042, 112, 108, 70); poly('#2f3550', [[1034, 112], [1096, 86], [1158, 112]]); box('#1c1216', 1054, 124, 84, 36);
-    for (let r = 0; r < 3; r++) { for (let x = 1058; x < 1134; x += 5) box(`hsl(${rr() * 360},30%,${30 + rr() * 20}%)`, x, 126 + r * 11 + rr() * 2, 3.6, 8); box('#6a4a2a', 1054, 135 + r * 11, 84, 2); }
-    // the crypt steps
-    box('#343c3c', 1244, 108, 96, 74); poly('#465050', [[1236, 110], [1292, 82], [1348, 110]]);
-    b.fillStyle = '#0c1214'; b.beginPath(); b.moveTo(1266, 182); b.lineTo(1266, 140); b.quadraticCurveTo(1292, 108, 1318, 140); b.lineTo(1318, 182); b.fill();
-    for (let i = 0; i < 4; i++) box(['#5a6664', '#4c5856'][i % 2], 1270 - i * 4, 164 + i * 5, 44 + i * 8, 5);
-    for (let i = 0; i < 40; i++) box('#5c8a5a88', 1240 + rr() * 104, 112 + rr() * 66, 2, 2);
-    // dead tree at the far end
-    b.strokeStyle = '#1c1218'; b.lineCap = 'round';
-    for (const [w, pts] of [[9, [[1490, 184], [1484, 140], [1490, 108]]], [5, [[1485, 146], [1458, 122], [1452, 100]]], [3, [[1488, 120], [1510, 100], [1508, 84]]], [2, [[1458, 122], [1436, 118]]]]) { b.lineWidth = w; b.beginPath(); pts.forEach((p, i) => i ? b.lineTo(...p) : b.moveTo(...p)); b.stroke(); }
-    return c;
-  }
-  function torches() {
-    g.save();
-    for (const x of TORCHES) {
-      const f = Math.sin(now * 11 + x) * Math.sin(now * 7.3 + x * 2);
-      g.fillStyle = '#3a2618'; g.fillRect(x - 1.5, 146, 3, 16);
-      g.globalCompositeOperation = 'lighter';
-      const q = g.createRadialGradient(x, 143, 1, x, 143, 30 + f * 4); q.addColorStop(0, '#ff8a2a55'); q.addColorStop(1, '#0000'); g.fillStyle = q; g.fillRect(x - 36, 107, 72, 72);
-      g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#ff9a2e'; g.beginPath(); g.ellipse(x, 142 - f, 3, 5 + f * 1.5, 0, 0, 7); g.fill();
-      g.fillStyle = '#ffe08a'; g.beginPath(); g.ellipse(x, 143.5, 1.5, 2.6, 0, 0, 7); g.fill();
-    }
-    g.restore();
-  }
-
   // ---------- open and close ----------
   function frame(ms) {
     if (root.hidden) { raf = 0; return; }
@@ -627,7 +547,7 @@ const yard = (() => {
     if (!root) dom();
     if (!built) build();
     // back where he went in, one step clear of the door
-    const at = lastDoor ? { x: lastDoor.x, y: lastDoor.y + 26 } : { x: 196, y: 226 };
+    const at = lastDoor ? onPaving(lastDoor.x, lastDoor.y + 26) : at_(430, 640);
     armed = false; lastDoor = null;
     Object.assign(P, { ...at, z: 0, vz: 0, face: 1, walk: 0, act: null, moving: false, dashCool: 0, dashes: 0, misses: 0, chain: 0, lastSwing: -9, lastDash: -9, dashed: -9, parried: -9, flash: 0 });
     held.clear(); goal = null; drill = null; floaters = []; cues = []; ghosts = []; npcEvents.queue.length = 0;

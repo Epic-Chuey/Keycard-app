@@ -65,7 +65,7 @@ class OldOsric extends BaseNPC {
     const fee = q.fee ? `Fee: ${q.fee} gold, paid when you hand it in` : 'No fee';
     return {
       mood: q.ready ? 'quiet_approval' : 'sharp_critique', line: q.hint,
-      lines: [`SUPER ${q.n}`, ...q.rows.map(r => q.accepted ? `${r.label}: ${r.have}/${r.need}` : `${r.label}: ${r.need}`), fee],
+      lines: [`LESSON ${q.n}`, ...q.rows.map(r => q.accepted ? `${r.label}: ${r.have}/${r.need}` : `${r.label}: ${r.need}`), fee],
       options: [q.accepted
         ? { key: '1', label: 'Hand it in', off: !q.ready, run: () => this.hand() }
         : { key: '1', label: 'Accept', run: () => { acceptQuest(); this.play('chuckle_nod', 2); } }, back]
@@ -75,7 +75,7 @@ class OldOsric extends BaseNPC {
     const n = npcState().osric.supers + 1;
     if (!handInQuest()) return;
     this.page = null; sfx('win');
-    this.tell('quiet_approval', `There. SUPER ${n} is yours. Do not waste it on something a plain cut would finish.`);
+    this.tell('quiet_approval', `There. That is lesson ${n}, and your Super Bang hits the harder for it. Do not waste it on something a plain cut would finish.`);
     this.play('cane_flick', 1);
   }
   onClose() { this.page = null; }

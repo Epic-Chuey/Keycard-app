@@ -110,7 +110,7 @@ const SUPER_QUESTS = [
   { fee: 7500, need: [['k', 'shaman', 135], ['k', 'hound', 135], ['m', 'herb', 70]], hint: 'The Hollow and the Elder Grove. Old trees that mend themselves and wolves that burn. He went that way. Follow him properly, and bring me the sap.' },
   { fee: 12000, need: [['k', 'grubb', 10], ['s', '', 10]], hint: 'The last stroke. I never taught it to Vexley. Put the Rootwarden down ten times, and finish ten hunts at two stars or better, before you take the Desert road.' }
 ];
-const questRaw = (t, key, q) => t === 'k' ? played(S.kills, S.idled.k, key) : t === 'n' ? played(S.named, S.idled.n, key) : t === 'e' ? Object.keys(S.elites).reduce((a, k) => a + played(S.elites, S.idled.e, k), 0) : t === 's' ? q.stars : S.mats[key] || 0;
+const questRaw = (t, key, q) => t === 'k' ? played(S.kills, S.idled.k, key) + (key === 'grubb' ? played(S.kills, S.idled.k, 'moss') : 0) : t === 'n' ? played(S.named, S.idled.n, key) : t === 'e' ? Object.keys(S.elites).reduce((a, k) => a + played(S.elites, S.idled.e, k), 0) : t === 's' ? q.stars : S.mats[key] || 0;
 const questLabel = (t, key) => t === 'k' ? MON[key].short || MON[key].n : t === 'n' ? MINI[key][1] : t === 'e' ? 'Elites' : t === 's' ? 'Hunts cleared at ★2 or higher' : MATS[key][0] + ' (handed over)';
 // the lesson he is offering or waiting on, with how far along each part is
 function superQuest() {
