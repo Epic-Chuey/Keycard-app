@@ -25,7 +25,7 @@ function figure(name) {
   { const seen = new Uint8Array(w * h); for (let i = t * w; i < w * h; i++) if (!bg[i] && !seen[i] && paper(i, 20)) { const c = [i]; seen[i] = 1; for (let k = 0; k < c.length; k++) { const p = c[k], x = p % w; for (const j of [x ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w]) if (j >= t * w && j < w * h && !bg[j] && !seen[j] && paper(j, 20)) { seen[j] = 1; c.push(j); } } if (c.length >= 14) c.forEach(j => bg[j] = 1); } } // gaps closed in by an arm or the blade
   const wide = new Uint8Array(w); for (let x = 0, a = 0; x <= w; x++) if (x === w || bg[t * w + x]) { if (x - a > 34) wide.fill(1, a, x); a = x + 1; }
   // above the cell, carry the head on up, narrowing a pixel a row; keep a raised sword by its colour
-  for (let y = t - 1; y >= 0; y--) for (let x = 0; x < w; x++) { const k = t - y; let keep = k <= 5;
+  for (let y = t - 1; y >= 0; y--) for (let x = 0; x < w; x++) { const k = t - y; let keep = k <= 5 && row !== 'a'; // the thrust row's hair ends inside its cells: carrying it up drew a point on his head
     for (let d = -k; keep && d <= k; d++) if (x + d < 0 || x + d >= w || bg[t * w + x + d] || wide[x + d]) keep = false;
     if (sword) { const [r, g, b] = rgb(x0 + x, y0 + y); keep = r + g + b > 135 || (r - b > 18 && r > 40) || (row === 'v' && keep); }
     if (!keep) bg[y * w + x] = 1; }
@@ -61,7 +61,7 @@ function raised(x0, w, y0, h, top) {
 const list = s => s.split(' '), L = (a, b) => [list(a), list(b)];
 // only frames with the blade drawn: i1, w0, w4, b6 and c2 on the sheet have none, and the sword would blink out
 const ANIM = { idle: list('i3 i2 i3 i4'), stance: list('i3 i2 i3 i4'), walk: list('w1 w2 w3 w6'), run: list('r0 r1 r2 r3 r4 r5 r7 r8'), charge: 'r6', hit: 'h0', down: list('h1 k0 k1 k2 k3 k4 k5'), win: list('v4'),
-  attack: L('a6 a0 a1 a2', 'a3 a3 a3 a4'), attack2: L('b0 b1 b2 b3 b4', 'b5 b5 c0'), attack3: L('c0 j3', 'c1 c3 c4 c4 c5 c6'), skill: L('b0 b3 b4', 'b5 b5 c0'), leap: L('j1 j3', 'j4 j4 j5'), dash: L('d0 d1', 'd2 d3'), spin: L('b3', 'b5'), ult: L('v2 v3', 'c1 c4'),
+  attack: L('a0 a1 a2', 'a3 a3 a3 a4'), attack2: L('b0 b1 b2 b3 b4', 'b5 b5 c0'), attack3: L('c0 j3', 'c1 c3 c4 c4 c5 c6'), skill: L('b0 b3 b4', 'b5 b5 c0'), leap: L('j1 j3', 'j4 j4 j5'), dash: L('d0 d1', 'd2 d3'), spin: L('b3', 'b5'), rise: L('j5 j5 c0 a0', 'a5 w5 v3 v3 v3'), ult: L('v2 v3', 'c1 c4'),
   fidget: list('i2 i3 i4'), tired: 'h2', block: list('j0 j5'), rage: list('v2 v3'), drink: 'i3' };
 const used = [...new Set(Object.values(ANIM).flat(2))], frames = used.map(figure);
 const ax = Math.max(...frames.map(f => f.fx)) + 1, ay = Math.max(...frames.map(f => f.gy)) + 1;
@@ -77,7 +77,7 @@ const stand = frames[0], side = 34, bust = Buffer.alloc(side * side * 4);
 const at = k => used.indexOf(k), map = v => Array.isArray(v) ? v.map(map) : at(v);
 const anim = Object.fromEntries(Object.entries(ANIM).map(([k, v]) => [k, map(v)]));
 const url = (b, x, y) => 'data:image/png;base64,' + png(b, x, y).toString('base64');
-const out = `PACKS.hunter=${JSON.stringify({ img: url(atlas, w * cols, h * rows), w, h, cols, ax, ay, hgt: stand.gy - stand.top, smooth: 1, snap: 0, thrust: 1, step: 9, anim, bust: url(bust, side, side) })};`;
+const out = `PACKS.hunter=${JSON.stringify({ img: url(atlas, w * cols, h * rows), w, h, cols, ax, ay, hgt: stand.gy - stand.top, smooth: 1, snap: 0, thrust: 1, step: 9, calm: 1, anim, bust: url(bust, side, side) })};`;
 if (preview) fs.writeFileSync(path.join(preview, 'atlas-hunter.png'), execFileSync('ffmpeg', ['-v', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w * cols}x${h * rows}`, '-i', '-', '-f', 'lavfi', '-i', `color=0x60a060:s=${w * cols}x${h * rows}`, '-filter_complex', '[1][0]overlay,scale=iw*2:ih*2:flags=neighbor', '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], { input: atlas, maxBuffer: 1e8 }));
 const game = path.join(__dirname, '..', 'The Last Footman.html');
 let s = fs.readFileSync(game, 'utf8');

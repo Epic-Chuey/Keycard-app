@@ -1,3 +1,23 @@
+// ---------- the oath: Super Bang 2 ----------
+// counted from the moment it is sworn; it unlocks itself the moment the last part is done
+const OATH = [['e', '', 10], ['k', 'golem', 3], ['s', '', 5]];
+function oathState() {
+  const q = npcState().osric.oath;
+  return { accepted: !!q, rows: OATH.map(([t, key, need], i) => ({ need, label: questLabel(t, key), have: q ? Math.max(0, Math.min(need, questRaw(t, key, q) - (q.base[i] || 0))) : 0 })) };
+}
+function acceptOath() {
+  const o = npcState().osric;
+  if (o.oath || S.flags.super2 || !superOpen()) return;
+  o.oath = { base: OATH.map(([t, key]) => t === 's' ? 0 : questRaw(t, key)), stars: 0 };
+  save();
+}
+function oathCheck() {
+  if (S.cls !== 'Footman' || S.flags.super2 || !npcState().osric.oath || !oathState().rows.every(r => r.have >= r.need)) return;
+  S.flags.super2 = true; npcState().osric.oath = null;
+  toast('Oath fulfilled: Super Bang 2 unlocked');
+  save();
+}
+
 // Townspeople rewards. They live inside each hero's save as `game_npc_state_v1`,
 // so they follow that hero through cloud saves and backup codes.
 // Loaded before the main game script; everything here reads `S` only when called.
@@ -10,7 +30,7 @@ const npcFresh = () => ({
   elowen: { cryptAgitation: 0 },
   stranger: { curiosOwned: [], active: null, bought: 0 },
   vexley: { maneuverUnlocked: false },
-  osric: { lessonUnlocked: false, supers: 0, quest: null },
+  osric: { lessonUnlocked: false, supers: 0, quest: null, oath: null },
   hunts11: 0,
   boosts: {} // id: 1 waiting for the next hunt, 2 in use on this one
 });
@@ -37,6 +57,8 @@ function npcClean(o) {
   s.osric.supers = n(o.osric?.supers, 10);
   const oq = o.osric?.quest;
   if (s.osric.supers < 10 && Array.isArray(oq?.base)) s.osric.quest = { base: oq.base.slice(0, 4).map(x => n(x)), stars: n(oq.stars) };
+  const oa = o.osric?.oath;
+  if (Array.isArray(oa?.base)) s.osric.oath = { base: oa.base.slice(0, 4).map(x => n(x)), stars: n(oa.stars) };
   s.hunts11 = n(o.hunts11);
   for (const k of ['draught', 'salve', 'whet', 'ward']) if ([1, 2].includes(o.boosts?.[k])) s.boosts[k] = o.boosts[k];
   return s;
@@ -81,6 +103,8 @@ function npcRunEnd() {
 function npcHuntDone(area, star) {
   const q = npcState().osric.quest;
   if (q && star >= 2) q.stars++;
+  const oa = npcState().osric.oath;
+  if (oa && star >= 2) { oa.stars++; oathCheck(); }
   if (area !== 'fields') return;
   const h = ++npcState().hunts11;
   if (h === 5) setTimeout(() => toast('Quill has found something in the old ledger. Visit the training yard.'), 1500);
@@ -99,7 +123,7 @@ function npcForged(kind) {
 const learned = () => S.cls === 'Footman' ? npcState().osric.supers : 10;
 // need: [k]ills of a monster, [n]amed foe felled, [e]lites, [m]aterials handed over, [s]tarred hunts cleared
 const SUPER_QUESTS = [
-  { fee: 0, need: [['k', 'slime', 30]], hint: 'Begin on the path you just walked. Boarlings charge in a straight line, so there is no excuse for missing one. Thirty. Then we talk.' },
+  { fee: 0, need: [['k', 'slime', 10]], hint: 'Begin on the path you just walked. Boarlings charge in a straight line, so there is no excuse for missing one. Ten. Then we talk.' },
   { fee: 200, need: [['k', 'rat', 40]], hint: 'Wolves on the torch road go first and ask after. Learn to answer a bite with a second cut. Forty of them.' },
   { fee: 450, need: [['n', 'fields', 4], ['m', 'tail', 20]], hint: 'The first real stroke. Bristleback teaches it, if you let the old brute charge you four times. Bring me hide for a grip: boarlings and wolves wear it.' },
   { fee: 750, need: [['k', 'crow', 60], ['m', 'feather', 25]], hint: 'Down in the Sunken Crypt the wolves have gone dark and hard to hit. Good. Stop swinging where they were. Their fangs will do me for a whetting charm.' },
@@ -134,6 +158,7 @@ function handInQuest() {
   S.gold -= q.fee;
   for (const r of q.rows) if (r.t === 'm') S.mats[r.key] -= r.need;
   const o = npcState().osric; o.supers++; o.quest = null;
+  if (o.supers === 1 && !S.flags.superBuy) toast('Super Bang unlocked');
   save();
   return true;
 }

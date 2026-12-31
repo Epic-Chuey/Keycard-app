@@ -371,8 +371,8 @@
     const now = cv.getBoundingClientRect().height;
     const navTop = nav ? nav.getBoundingClientRect().top : 0;
     const floorLine = navTop > innerHeight * .6 ? navTop : innerHeight;
-    const spare = floorLine - 8 - (go.getBoundingClientRect().bottom + (window.scrollY || 0));
-    const min = short ? 92 : 124, max = Math.max(min, Math.min(250, Math.round(innerHeight * .3)));
+    const spare = floorLine - 8 - (view.getBoundingClientRect().bottom + (window.scrollY || 0));
+    const min = short ? 92 : Math.round(clamp(innerHeight * .11, 72, 90)), max = Math.max(min, Math.min(120, Math.round(innerHeight * .15)));
     cv.style.height = Math.round(clamp(now + spare, min, max)) + 'px';
   }
 

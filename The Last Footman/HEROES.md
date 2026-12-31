@@ -89,9 +89,15 @@ Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, t
 | Red Axeman, Silver Footman, Crest Footman | first standing figure(s) on each sheet (my pick, user may change) | Small pixel art cut by `Sprite Sheets/cut-footman-sheets.js`. Ripped Fire Emblem sprites with fan edits; Silver and Crest ask for credit, shown on the Story page. No true walk frames, so attack-recovery steps stand in. Try them locally with `?looks` |
 | Bronze Footman | sheet 4, row 2 (my pick, user may change) | Painted sheets `footman-bronze-1..4.jpg`, cut by `Sprite Sheets/cut-footman-bronze.js`. User is trying it as a possible starter look |
 | Nightwarden | the four standing figures of sheet 3 | The user's own character: never redesign him. Sheets and close-ups in `Sprite Sheets/Nightwarden/`, cut by `Sprite Sheets/cut-nightwarden.js`. Faces left on the sheet, flipped by the cutter. No walk, death or victory-jump frames; see `Sprite Sheets/Requests/nightwarden.md` |
-| Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the Nightwarden close-ups (user's choice) |
+| Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the Nightwarden close-ups (user's choice). One face throughout: no swapping by fight state |
 | Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
 | Knight | first Basic Attacks figure (user's pick) | Full set |
+
+Kaelen's two upward swings: his Uppercut (finisher 1) uses `rise` frames from his own sheet; his jumping uppercut (finisher 2, in place of Ground Smash, and Heavy: Rising Cut) is `KUP`, cut from the user's `Footman/footman-hunter-uppercut.webp` by `Sprite Sheets/cut-footman-hunter-upper.js`.
+
+When the jumping uppercut gets a monster off the ground, he follows it with a slam (`PLUNGE` in the game file): a second, heavier hit that brings both down together. A monster that resists the launch is not slammed.
+
+Kaelen (and the other Footman looks) have two tiers of Super. Super Bang spends one segment of the bar. Super Bang 2 (flag `super2`, from Osric's oath or 25,000 gold) adds a second segment; with both full it plays the five finishers as one combo (`ULT` / `startUlt`): Uppercut, Rising Cut, Spin Slash, Execution, Last Oath. The Combat Lab runs the same code.
 
 ## 4. Adding a new hero or skin
 
