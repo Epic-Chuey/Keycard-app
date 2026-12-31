@@ -62,8 +62,8 @@ A skin belongs to one class. Never show it on another.
 
 | Class | Looks (number) |
 |---|---|
-| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Nightwarden (9) |
-| Warrior | Your own face (0), Red Warrior (3), Nightwarden (9) |
+| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Pale Revenant (9) |
+| Warrior | Your own face (0), Red Warrior (3), Pale Revenant (9) |
 | Knight | Its own painted art, no look choice |
 | Guard | Not playable yet. Meets this standard before it opens |
 
@@ -71,7 +71,7 @@ Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a W
 
 ### Earning a skin (V1.2)
 
-Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, the main character and the default for a new hero) and Nightwarden (the user's own character, an extra look, not the lead). Once earned it stays, for every hero on the account.
+Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, the main character and the default for a new hero) and Pale Revenant (the user's own character, an extra look, not the lead). Once earned it stays, for every hero on the account.
 
 - Each skin in `SKINS` has a secret three-piece quest and a price in Pell's wardrobe.
 - A new skin needs a `SKINS` entry: name, price, quest name, hint and three items with where they drop (`mini:<stage>` or a monster key).
@@ -88,8 +88,8 @@ Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, t
 | Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
 | Red Axeman, Silver Footman, Crest Footman | first standing figure(s) on each sheet (my pick, user may change) | Small pixel art cut by `Sprite Sheets/cut-footman-sheets.js`. Ripped Fire Emblem sprites with fan edits; Silver and Crest ask for credit, shown on the Story page. No true walk frames, so attack-recovery steps stand in. Try them locally with `?looks` |
 | Bronze Footman | sheet 4, row 2 (my pick, user may change) | Painted sheets `footman-bronze-1..4.jpg`, cut by `Sprite Sheets/cut-footman-bronze.js`. User is trying it as a possible starter look |
-| Nightwarden | the four standing figures of sheet 3 | The user's own character: never redesign him. Sheets and close-ups in `Sprite Sheets/Nightwarden/`, cut by `Sprite Sheets/cut-nightwarden.js`. Faces left on the sheet, flipped by the cutter. No walk, death or victory-jump frames; see `Sprite Sheets/Requests/nightwarden.md` |
-| Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the Nightwarden close-ups (user's choice). One face throughout: no swapping by fight state |
+| Pale Revenant (was Nightwarden) | the four standing figures of sheet 3 | The user's own character, redesigned at their request so it no longer looks like Night Hunter: silver hair and beard, lit ice eyes, a scar, a midnight coat and a frost aura in game. Don't change the design again unless asked. Sheets and close-ups in `Sprite Sheets/Revenant/`, cut and recoloured by `Sprite Sheets/cut-revenant.js`. Faces left on the sheet, flipped by the cutter. No walk, death or victory-jump frames; see `Sprite Sheets/Requests/revenant.md` |
+| Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the same close-ups in their original colours, `PACKS.kaelen` (user's choice). One face throughout: no swapping by fight state |
 | Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
 | Knight | first Basic Attacks figure (user's pick) | Full set |
 
