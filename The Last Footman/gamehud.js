@@ -83,10 +83,10 @@ html body[data-v=battle] #battle #rjump{right:calc(6px + env(safe-area-inset-rig
 html body[data-v=battle] #battle .aim button[data-a=sup]{position:fixed;white-space:pre-line;right:calc(6px + env(safe-area-inset-right));bottom:calc(108px + env(safe-area-inset-bottom));width:var(--sw);flex:none;margin:0;font-size:9px}
 /* quick slots along the bottom */
 html body[data-v=battle] #battle :is(#pot,#apot,#auto,#spd){position:fixed;flex:none;flex-direction:column;bottom:calc(8px + env(safe-area-inset-bottom));left:calc(50% + var(--x));width:46px;height:46px;min-height:0;min-width:0;margin:0;padding:1px;gap:0;border-radius:11px;background:#0b0812d0;border:1px solid #e4c27a55;font-size:8px;line-height:1.05;overflow:hidden;--ic:22px}
-html body[data-v=battle] #battle #pot{--x:-97px}
-html body[data-v=battle] #battle #apot{--x:-48px}
-html body[data-v=battle] #battle #auto{--x:1px}
-html body[data-v=battle] #battle #spd{--x:50px}
+html body[data-v=battle] #battle #pot{--x:-73px}
+html body[data-v=battle] #battle #apot{--x:-24px}
+html body[data-v=battle] #battle #auto{--x:25px}
+
 /* menu icons, top right under the foe's bar */
 html body[data-v=battle] #battle :is(#info,#leave,#autoopt){position:fixed;flex:none;top:calc(var(--gtop) + 0px);width:34px;height:34px;min-width:0;min-height:0;margin:0;padding:0;border-radius:9px;background:#0b0812cc;border:1px solid #e4c27a55;font-size:0;overflow:hidden;--ic:22px}
 html body[data-v=battle] #battle #info{right:calc(8px + env(safe-area-inset-right));font-size:0}
@@ -143,10 +143,10 @@ html body[data-v=battle] #battle .aim button[data-a=sup]{right:calc(var(--u)*2);
 html body[data-v=battle] #battle .gstick{left:calc(var(--u)*10);bottom:calc(var(--u)*70 + env(safe-area-inset-bottom));background:radial-gradient(circle,#2a1c3c 55%,#0b0812);border-color:#e4c27a77;box-shadow:0 0 18px #000a,inset 0 0 22px #e4c27a22}
 html body[data-v=battle] #battle .gstick i{background:radial-gradient(circle at 35% 30%,#fff7d6,#d9b25a 55%,#7a5418)}
 html body[data-v=battle] #battle :is(#pot,#apot,#auto,#spd){width:calc(var(--u)*86);height:calc(var(--u)*52);min-height:0;--ic:calc(var(--u)*25);font-size:calc(var(--u)*9.5)!important;line-height:1.1;padding:0 2px;bottom:calc(var(--u)*8 + env(safe-area-inset-bottom));background:linear-gradient(#251a36,#120c1c);border-color:#e4c27a77}
-html body[data-v=battle] #battle #pot{--x:calc(var(--u)*-181)}
-html body[data-v=battle] #battle #apot{--x:calc(var(--u)*-89)}
-html body[data-v=battle] #battle #auto{--x:calc(var(--u)*3)}
-html body[data-v=battle] #battle #spd{--x:calc(var(--u)*95)}
+html body[data-v=battle] #battle #pot{--x:calc(var(--u)*-135)}
+html body[data-v=battle] #battle #apot{--x:calc(var(--u)*-43)}
+html body[data-v=battle] #battle #auto{--x:calc(var(--u)*49)}
+
 }
 @media (max-height:420px){
 html body[data-v=battle] #battle{--stick:96px;--sw:92px}
@@ -156,10 +156,10 @@ html body[data-v=battle] #battle #skill{right:calc(118px + env(safe-area-inset-r
 html body[data-v=battle] #battle #rjump{width:40px;height:40px;--ic:18px}
 html body[data-v=battle] #battle .aim button[data-a=sup]{bottom:calc(98px + env(safe-area-inset-bottom))}
 html body[data-v=battle] #battle :is(#pot,#apot,#auto,#spd){width:38px;height:40px;--ic:18px}
-html body[data-v=battle] #battle #pot{--x:-80px}
-html body[data-v=battle] #battle #apot{--x:-40px}
-html body[data-v=battle] #battle #auto{--x:0px}
-html body[data-v=battle] #battle #spd{--x:40px}
+html body[data-v=battle] #battle #pot{--x:-60px}
+html body[data-v=battle] #battle #apot{--x:-20px}
+html body[data-v=battle] #battle #auto{--x:20px}
+
 html body[data-v=battle] #battle #log{bottom:calc(52px + env(safe-area-inset-bottom));font-size:11px;max-width:40vw}
 }
 /* room to spare: bigger controls */
@@ -186,10 +186,10 @@ html body[data-v=battle] #battle #skill{right:calc(var(--u)*146 + env(safe-area-
 html body[data-v=battle] #battle #rjump{right:calc(var(--u)*4 + env(safe-area-inset-right));bottom:calc(var(--u)*8);width:calc(var(--u)*50);height:calc(var(--u)*50);--ic:calc(var(--u)*23);padding:0;border:1.5px solid #e4c27a66;background:#0b081288;box-shadow:none}
 html body[data-v=battle] #battle .aim button[data-a=sup]{right:calc(var(--u)*4 + env(safe-area-inset-right));bottom:calc(var(--u)*108);width:var(--sw);padding:0;font-size:8px!important;line-height:1.1;letter-spacing:0}
 html body[data-v=battle] #battle :is(#pot,#apot,#auto,#spd){position:fixed;width:calc(var(--u)*48);height:calc(var(--u)*48);--ic:calc(var(--u)*27);padding:0;bottom:6px;border:1px solid #e4c27a55;border-radius:9px;background:#0b081288;box-shadow:none}
-html body[data-v=battle] #battle #pot{--x:calc(var(--u)*-102)}
-html body[data-v=battle] #battle #apot{--x:calc(var(--u)*-52)}
-html body[data-v=battle] #battle #auto{--x:calc(var(--u)*-2)}
-html body[data-v=battle] #battle #spd{--x:calc(var(--u)*48)}
+html body[data-v=battle] #battle #pot{--x:calc(var(--u)*-77)}
+html body[data-v=battle] #battle #apot{--x:calc(var(--u)*-27)}
+html body[data-v=battle] #battle #auto{--x:calc(var(--u)*23)}
+
 html body[data-v=battle] #battle :is(#pot,#apot,#auto,#spd)::after{content:attr(data-n);font:900 10px/1 Figures,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
 html body[data-v=battle] #battle :is(#pot,#apot)::after{position:absolute;right:2px;bottom:1px}
 html body[data-v=battle] #battle #auto::after{font-size:15px}

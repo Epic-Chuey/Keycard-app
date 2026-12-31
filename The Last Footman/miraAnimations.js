@@ -94,7 +94,7 @@ class MiraCoalhand extends BaseNPC {
     const T = this.temper, was = T.t;
     T.t += dt;
     if (T.t < 2.4) { this.anim = 'forge_hammer'; this.animDur = 9; } else { this.anim = 'quench_steam'; this.animDur = 9; }
-    for (const c of T.cues) if (was < c && T.t >= c) { this.sparks(28); world.cue?.(this.anvil.x, this.anvil.y - 36); }
+    for (const c of T.cues) if (was < c && T.t >= c) { this.sparks(28); world.cue?.(this.x + (this.anvil.x - this.x) * this.zoom, this.y + (this.anvil.y - 36 - this.y) * this.zoom); }
     if (T.t < 3.2) return;
     const all = T.hit.every(Boolean), n = npcState();
     const level = Math.max(n.mira.temperLevel, all ? 8 : 5);

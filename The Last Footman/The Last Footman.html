@@ -617,6 +617,36 @@ body[data-v=hero] .hcard .xpbar{box-shadow:inset 0 2px 5px #000c,0 1px 0 #fff2}b
 .hpanel .labgo i{background:#3a2c16;box-shadow:none}.hpanel .labgo::after,.hpanel .labgo em{animation:none}.hpanel .labgo::after{display:none}
 .hpanel .hadmin{margin-top:14px;padding-top:8px;border-top:1px dashed #e4c27a33;opacity:.75}.hpanel .hadmin small{display:block;text-align:center;margin-bottom:4px}
 .hpanel .hadmin button{min-height:34px;font-size:12px}
+/* the Hero page fits one screen: no page scroll, the banner flexes and each tab is scaled into what is left */
+body[data-v=hero]{max-width:1100px;min-height:0;height:100vh;height:100dvh;padding-bottom:0;overflow:hidden}
+body[data-v=hero] #view{zoom:1;display:flex;flex-direction:column;min-height:0}
+.hwrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.hside{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.hwrap .hcard.splash{flex:none;height:clamp(140px,31dvh,330px);margin:0}
+.hwrap .htabs{flex:none;margin:0}
+.hwrap .hpanel{flex:1;min-height:0;overflow:auto;padding:4px 10px 6px}
+.hfit{display:flow-root}
+.hpanel .sect{margin:6px 0 5px}.hpanel p{margin-top:4px;margin-bottom:4px}
+.hpanel .stats{grid-template-columns:repeat(5,1fr);gap:4px}
+.hpanel .stat{display:flex;flex-direction:column;align-items:center;margin:0;padding:5px 2px;min-height:0;min-width:0;text-align:center}
+.hpanel .stat i{position:static;font-size:16px;line-height:1.2}
+.hpanel .stat small{font-size:8px;letter-spacing:0;line-height:1.2;margin:0}
+.hpanel .stat b{font-size:17px}.hpanel .stat span{width:80%}.hpanel .stat em{font-size:8px}
+.hsubs{display:flex;gap:4px;margin:4px 0}.hpanel .hsubs button{flex:1;margin:0;min-height:30px;padding:3px;font-size:12px;border-radius:999px}
+.hpanel .hsubs button[aria-pressed=true]{border-color:#ffd45a;color:#ffe7a8;background:#3a2c16}
+.hpanel .labgo{margin:4px 0 0;padding-top:6px;padding-bottom:6px;min-height:0}
+.hpanel .tlist p{padding:4px 2px;font-size:13px;line-height:1.35}
+.hpanel .trait{margin:5px 0;padding-top:6px;padding-bottom:6px}
+/* tall screens: two columns of stats, icon beside the figure, so the panel is filled */
+@media(max-aspect-ratio:3/4){.hpanel .stats{grid-template-columns:1fr 1fr;gap:6px}
+.hpanel .stat{display:grid;grid-template-columns:auto 1fr;column-gap:10px;text-align:left;padding:7px 10px}
+.hpanel .stat i{grid-row:1/span 4;align-self:center;font-size:24px}.hpanel .stat small{font-size:10px}.hpanel .stat b{font-size:20px;line-height:1.15}.hpanel .stat span{width:100%}}
+/* wide screens: the banner stands beside the tabs */
+@media(min-width:700px) and (min-aspect-ratio:1/1){
+.hwrap{flex-direction:row;gap:12px}
+.hwrap .hcard.splash{height:auto;width:42%}}
+.hcard.splash.up .htext{left:0;right:0;width:100%;top:14px;bottom:auto;align-items:center;text-align:center}
+@media(max-height:560px){.splash .kicker{display:none}.hcard.splash .badge{margin-top:2px;transform:scale(.8)}.splash .xpbar{bottom:6px}}
 @media(max-height:420px){.hcard.splash{height:200px}.splash .kicker{display:none}.hcard.splash .badge{margin-top:4px}}
 #win:has(#demo) .box{border:2px solid #ffb04a;background:radial-gradient(130% 60% at 50% 0,#5a1f6a,#241238 55%,#100a1c);box-shadow:0 6px 0 #05030a,0 18px 40px #000d,0 0 34px #ff7a2a66,inset 0 1px 0 #fff4}
 #win:has(#demo) h2{color:#ffd45a;text-shadow:0 2px 0 #5a2a04,0 0 16px #ff8a2a}
@@ -657,12 +687,17 @@ body[data-v=hero] .hcard .xpbar{box-shadow:inset 0 2px 5px #000c,0 1px 0 #fff2}b
 @keyframes labember{15%{opacity:.95}100%{opacity:0;transform:translate(14px,-190px) scale(.3)}}
 @keyframes labnudge{50%{transform:translateX(5px)}}
 @media (prefers-reduced-motion:reduce){.labgo::after,.labgo em,#win:has(#demo) h2::after,#win:has(#demo) .box,.labframe::before,.embers s,.labsel button,.labsel button::after{animation:none!important}}
-</style></head><body><h1 id="logo"><small>✦ The Last ✦</small>Footman</h1>
+</style><style>.skingrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
+#view .skinpick{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;width:auto;min-height:0;margin:0;padding:4px 2px;border-radius:10px;border:1px solid #ffffff22;background:#14101d;box-shadow:none;color:#f3e7cf}
+#view .skinpick img{width:100%;max-width:74px;aspect-ratio:104/96;object-fit:contain;image-rendering:auto}#view .skinpick small{font-size:9.5px;line-height:1.15;text-transform:none;letter-spacing:0}
+#view .skinpick.on{border:2px solid #ffd45a;box-shadow:0 0 12px #ffd45a88}#view .skinpick.shut img{filter:brightness(.4) saturate(.3)}#view .skinpick i{position:absolute;top:35%;font-style:normal;font-size:15px}
+#view button.node{width:auto;min-height:0;margin:0;color:inherit;box-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);border-color:var(--c)}@media(max-width:560px){#view .node b{font-size:10.5px;letter-spacing:0}#view .node small{font-size:9px}#view .oath{font-size:11px;line-height:1.35}}</style>
+</head><body><h1 id="logo"><small>✦ The Last ✦</small>Footman</h1>
 <header id="hud"><canvas id="ava" width="636" height="248" role="img" aria-label="Hero"></canvas>
 <div class="side"><div class="nm"><span id="hname"></span><em id="cls"></em></div><button id="heroes" aria-label="Switch hero" title="Switch hero">⇄</button></div></header>
 <main id="view"></main>
 <main id="battle" hidden><div class="arena"><canvas id="stage" role="img" aria-label="Battle"></canvas><button id="musbtn" data-a="music" aria-label="Music and sound on or off">🎵</button><button id="histbtn" data-a="hist" aria-expanded="false" aria-label="Battle history">📜</button><div id="hist" hidden></div><div id="picks" hidden></div><div id="chips"></div><div id="foest"></div><button id="boonbtn" data-a="boons" aria-expanded="false" hidden></button><div id="chiplist" hidden></div></div><canvas id="trail" role="img" aria-label="Trail map: the ten monsters of this hunt"></canvas><p id="log" aria-live="polite"></p>
-<div id="actions"><div class="row"><button id="auto"></button><button id="autoopt" aria-label="Auto options" aria-expanded="false">⚙</button><button id="apot"></button><button id="spd"></button></div>
+<div id="actions"><div class="row"><button id="auto"></button><button id="autoopt" aria-label="Auto options" aria-expanded="false">⚙</button><button id="apot"></button></div>
 <div id="optpanel" hidden><label><input type="checkbox" id="usesup"> Use Super bars</label><label><input type="checkbox" id="usestrike"> Use Strike</label><label><input type="checkbox" id="plainatk"> Regular attacks only</label></div>
 <div class="row" id="roampad" hidden><button id="rjump">Jump</button><button id="rdash">Dash</button></div>
 <div class="acts4"><button id="atk">Attack</button><button id="skill"></button><button id="pot"></button></div>
@@ -1564,7 +1599,7 @@ const KEY='lastfootman.v1';
 const lvl=()=>S.L+(S.past||0);
 const fresh=()=>({v:1,[NPC_KEY]:npcFresh(),road:0,skins:{},qi:{},name:'Recruit',look:0,L:1,past:0,xp:0,gold:20,bounty:{},idled:{k:{},n:{},e:{}},mys:null,useSuper:true,useStrike:false,plain:false,cls:'Footman',hp:22,potions:3,meter:0,pot:true,inv:[],mats:{},forge:{weapon:0,armour:0,accessory:0},eq:{weapon:{id:'rusty',p:0},armour:{id:'vest',p:0}},run:null,idle:{on:true,a:null,t:0},best:0,kills:{},elites:{},named:{},stars:{},star:{},flags:{},auto:true,speed:1});
 function clean(o){if(!o||o.v!==1)throw 0;const n=(x,a,b)=>{x=Math.floor(Number(x));if(!Number.isFinite(x))throw 0;return Math.max(a,Math.min(b,x))};
- const s=fresh();s.name=cleanName(o.name||'Recruit',0);s.L=n(o.L,1,1e6);s.past=n(o.past||0,0,1e6);s.xp=n(o.xp,0,1e12);s.gold=n(o.gold,0,1e12);s.cls=['Warrior','Knight'].includes(o.cls)?o.cls:'Footman';s.potions=n(o.potions,0,999);s.meter=n(o.meter,0,1000);
+ const s=fresh();s.name=cleanName(o.name||'Recruit',0);s.L=n(o.L,1,1e6);s.past=n(o.past||0,0,1e6);s.xp=n(o.xp,0,1e12);s.gold=n(o.gold,0,1e12);s.cls=['Warrior','Knight'].includes(o.cls)?o.cls:'Footman';s.potions=n(o.potions,0,999);s.meter=n(o.meter,0,1000);s.lk={};for(const c of['Footman','Warrior','Knight']){const v=o.lk&&o.lk[c];if(Number.isInteger(v)&&v>=0&&v<=9)s.lk[c]=v}
  // older saves listed every item separately and pointed at worn ones by number
  s.inv=[];s.eq={};const worn=new Set;
  // older saves forged single pieces: the best one of each kind becomes that kind's forge level
@@ -1580,7 +1615,7 @@ function clean(o){if(!o||o.v!==1)throw 0;const n=(x,a,b)=>{x=Math.floor(Number(x
  // bounties repeat: each keeps the kill count it was last paid up to
  s.mys=cleanMys(o.mys);
  s.bounty={};for(const q of QUESTS){const v=o.bounty&&o.bounty[q.id];if(v!==undefined)s.bounty[q.id]=n(v,0,1e9);else if(s.flags[q.id])s.bounty[q.id]=played(s.kills,s.idled.k,q.k)}
- s.face=cleanFace(o.face);s.wm={};for(const k of['sword','spear','heavy','dagger','bow','unarmed','shield'])if(o.wm&&o.wm[k])s.wm[k]=n(o.wm[k],0,1e9);s.look=[1,2,3,4,5,6,7,8,9].includes(o.look)?o.look:0;s.auto=!!o.auto;s.useSuper=o.useSuper!==false;s.plain=o.plain===true;s.useStrike=o.useStrike===true;s.pot=o.pot!==false;s.speed=o.speed===2?2:1;s.hp=n(o.hp,1,1e9);s.run=cleanRun(o.run);s[NPC_KEY]=npcClean(o[NPC_KEY]);s.best=n(o.best||0,0,1e9);
+ s.face=cleanFace(o.face);s.wm={};for(const k of['sword','spear','heavy','dagger','bow','unarmed','shield'])if(o.wm&&o.wm[k])s.wm[k]=n(o.wm[k],0,1e9);s.look=[1,2,3,4,5,6,7,8,9].includes(o.look)?o.look:0;s.auto=!!o.auto;s.useSuper=o.useSuper!==false;s.plain=o.plain===true;s.useStrike=o.useStrike===true;s.pot=o.pot!==false;s.speed=1;s.hp=n(o.hp,1,1e9);s.run=cleanRun(o.run);s[NPC_KEY]=npcClean(o[NPC_KEY]);s.best=n(o.best||0,0,1e9);
   s.road=n(o.road||0,0,10);s.skins={};s.qi={};for(const l in SKINS){if(o.skins&&o.skins[l])s.skins[l]=true;for(const[id]of SKINS[l].items)if(o.qi&&o.qi[id])s.qi[id]=true}
   // a hero from before the Lost Trail has already reached town
   if(o.road===undefined&&o.flags&&o.flags.intro){s.flags.town=s.flags.met=true;s.road=10;for(const k in UNLOCK)if(UNLOCK[k].open(s))s.flags['u_'+k]=true}
@@ -1699,12 +1734,13 @@ function craft(i,all){const r=RECIPES[i];if(!r)return;const[out,needs]=r,n=makea
 
 // ---------- the town square ----------
 const PLACES=['shop','forge','cart','bounty','talk'];
-function townSquare(){const craft=RECIPES.filter(r=>!MATS[r[0]]&&!owned(r[0])&&makeable(r)>0).length,claim=QUESTS.filter(q=>questOpen(q)&&hunted(q)>=q.need).length;if(unlocked('cart'))mystery();
- const spot=(id,name,sub,x,y,w,h,badge)=>UNLOCK[id]&&!unlocked(id)?spot_(id,'🔒 '+name.replace(/^\S+ /,''),'Not open yet',x,y,w,h,0,'locked:'+id):spot_(id,name,sub,x,y,w,h,badge,'open:'+id),spot_=(id,name,sub,x,y,w,h,badge,go)=>`<button class="spot" data-a="${go}" style="left:${x/8.16}%;top:${y/8.16}%;width:${w/8.16}%;height:${h/8.16}%" aria-label="${name}">${badge?`<em>${badge}</em>`:''}<span><b>${name}</b><small>${sub}</small></span></button>`;
- return `<h3 class="sect">Town Square</h3><button data-a="yard">🚶 Walk the town · fountain, townsfolk and training yard</button><div class="square"><img src="art/town.jpg" alt="The town square: the forge, the market and the fountain">`
-  +spot('shop','🛒 Shop','Gear & potions',190,236,150,180,0)+spot('forge','⚒️ Forge','Upgrade & craft',0,300,188,290,craft)
-  +spot('bounty','📜 Bounties','Claim rewards',470,520,190,140,claim)+spot('talk','💬 Townsfolk','Stories',420,50,170,175,0)
-  +spot('cart','🔮 Hooded Cart',`New in <u id="mystime">${mysLeft()}</u>`,600,170,210,230,0)+'</div><p class="lock mid">Tap a name on the picture.</p>'}
+// Town has no menu page of its own: it is the walkable square. This picture is only what sits behind a story or pop-up.
+function townSquare(){return '<div class="square"><img src="art/town.jpg" alt="The town square"></div>'}
+const atPlace=()=>PLACES.includes(sub)&&(!UNLOCK[sub]||unlocked(sub));
+// waits a tick, so a story or pop-up opened right after the redraw is not buried under the square
+function intoSquare(){setTimeout(()=>{if(tab!=='town'||atPlace()||F||SEL||!S.flags.town||typeof openYard!=='function')return;
+  const up=$('yard')&&!$('yard').hidden;if(up||['scene','win','maker','guide','camp'].some(id=>!$(id).hidden)||document.querySelector('#comic,#morph'))return;openYard()},0)}
+addEventListener('load',intoSquare); // the square's script loads after the first redraw
 const wareIc=k=>ITEMS[k]?gearIc(k):SUNDRY[k].mat?`<img class="gic" src="${LOOTSRC[SUNDRY[k].mat]}" alt="">`:SUNDRY[k].ic;
 function cartView(){const m=mystery(),fee=rerollCost(m);
  const wares=m.list.map(k=>{const g=ITEMS[k],x=SUNDRY[k],sold=m.sold.includes(k),cost=g?g.mys:x.cost(),col=g?TIER[g.tier].col:'#5affd0';
@@ -2040,6 +2076,9 @@ const card=(h,b,cls)=>`<section class="card ${cls||''}"><h3>${h}</h3>${b}</secti
 function canEvolve(){return S.cls==='Footman'&&S.L>=5&&!S.past}
 // classes that are playable; an admin account may switch between them freely (level, gear and gold stay)
 const OPEN_CLASSES=['Footman','Warrior','Knight'];
+// a class once earned can be worn again for free: everyone was a Footman, and banked levels mean the Warrior's trial was passed
+const hasClass=c=>c===S.cls||c==='Footman'||c==='Warrior'&&S.past>0;
+let HHS='ward',WPICK=null;
 const LATER=[['Chapter 2 · The Desert',['worm','vulture','blade','bow','seer','djinn','sand']],
  ['Chapter 3 · Eternal Battlefield',['ghoul','marks','hound2','warlord','wisp','crawler','ogre']],
  ['Chapter 4 · The Golden City',['','','','','','','']],
@@ -2071,17 +2110,23 @@ const VIEWS={
   const skill=(ic,name,tag,text,c,art)=>`<button data-a="art:${art}" class="skill" style="--c:${c}"><i>${ic}</i><div><b>${name}</b><mark>${tag}</mark><p>${text}</p><span class="watch">▶ Tap to watch</span></div></button>`;
   const sect=(name,body)=>`<h3 class="sect">${name}</h3>${body}`;
   const bonus=Object.keys(STAT).filter(k=>perk(k)).map(k=>`<span>+${perk(k)}${STAT[k][1]} ${STAT[k][0]}</span>`).join('');
-  const path=[['Footman','Lv 1',S.L>=1],['Warrior','Lv 5',w],['Knight','Lv 10 · soon',false],['Guard','Lv 10 · soon',false]];
-  const look=S.cls==='Knight'?'':sect('Appearance',(S.face||lookOf(S.cls,S.look)?'':btn('look','🎨 Choose your face (one time)',false,'gold'))+(myLooks(S.cls).length>1?btn('look','🎭 Change battle look'):'<p class="lock mid">🎭 Other battle looks are earned: a secret quest, or Pell\'s wardrobe.</p>')+(lookOf(S.cls,S.look)?`<p class="bio">${lookBio(S.cls,S.look)}</p>`:''));
+  const path=[['Footman','Lv 1'],['Warrior','Lv 5'],['Knight','Lv 10 · soon'],['Guard','Lv 10 · soon']];
+  const wardrobeTab=()=>{const all=CLASS_LOOKS[S.cls];
+   if(!all)return sect('Wardrobe',`<p class="lock mid">The ${S.cls} wears its own armour. Switch class to use your other skins.</p>`);
+   const cur=lookOf(S.cls,S.look),show=all.includes(WPICK)?WPICK:cur,have=all.filter(skinOwned).length;
+   const tiles=all.map(l=>{const own=skinOwned(l),name=lookName(S.cls,l);return `<button class="skinpick${l===cur?' on':''}${own?'':' shut'}" data-a="dress:${l}" aria-pressed="${l===cur}" aria-label="${name}${l===cur?', wearing':own?'':', locked'}"><img src="${bust(S.cls,S.face,l)}" alt=""><small>${name.replace('Footman - ','')}</small>${own?'':'<i>🔒</i>'}</button>`}).join('');
+   const K=SKINS[show],info=!skinOwned(show)?`<p class="bio"><b>${K.quest}</b> · ${K.hint}<br>Finish the quest, or buy it from Pell's wardrobe for 🪙 ${K.price.toLocaleString('en-US')}.</p>`:show?`<p class="bio">${lookBio(S.cls,show)}</p>`:'';
+   return sect('Wardrobe',`<p class="lock mid">${have} of ${all.length} skins unlocked for the ${S.cls}.</p><div class="skingrid">${tiles}</div>${info}`+(S.face||cur?'':btn('look','🎨 Choose your face (one time)',false,'gold')))};
+  const classTab=()=>sect('The oath path',`<div class="path">${path.map(([n,l],k)=>{const got=hasClass(n),swap=got&&S.cls!==n,tag=swap?'button':'div';return `<${tag} class="node ${S.cls===n?'now':got?'got':'shut'}"${swap?` data-a="class:${n}" aria-label="Switch to ${n}"`:''} style="--c:${HUE[n]}">${showHero(n,70,82,k*1.1)}<b>${n}</b><small>${S.cls===n?'You are here':swap?'⇄ Switch · free':l}</small></${tag}>`}).join('')}</div>
+  <p class="oath">Footman → Warrior at Lv 5 → Knight or Guard at Lv 10. Once you have earned a class, switch back to it any time, free. Level, gear and gold stay with you.</p>`);
   const panel={
    stats:()=>sect('Attributes',`<p class="lock mid">Tap a stat to see where it comes from.</p><div class="stats">${tile('❤️','Health',s.max,'#ff5d6c',s.max/80,perk('hp'),'max')}${tile('⚔️','Damage',s.lo+'–'+s.hi,'#ffa23a',s.hi/25,perk('lo'),'dmg')}${tile('🛡️','Defence',s.def,'#5fb4ff',s.def/14,perk('def'),'def')}${tile('👢','Speed',s.spd,'#6fdc7a',s.spd/16,perk('spd'),'spd')}${tile('🎯','Critical',s.crit+'%','#ffd45a',s.crit/50,perk('crit'),'crit')}${tile('🔮','Intellect',sumRows('int'),'#c38bff',sumRows('int')/20,0,'int')}${tile('💨','Dodge',sumRows('dodge')+'%','#7fd0ff',sumRows('dodge')/50,perk('dodge'),'dodge')}${tile('🩸','Lifesteal',sumRows('leech')+'%','#ff7a9a',sumRows('leech')/60,perk('leech'),'leech')}${tile('💰','Gold find',sumRows('gold')+'%','#e4c27a',sumRows('gold')/100,perk('gold'),'gold')}${tile('⭐','Monsters slain',Object.values(S.kills).reduce((a,b)=>a+b,0),'#c58cff',Object.keys(MASTERY).reduce((a,k)=>a+rankOf(k),0)/30,0,'slain')}</div>`)+(bonus?sect('Mastery gifts',`<div class="gifts">${bonus}</div>`):''),
-   skills:()=>`<button class="labgo" data-a="art:b1"><i>⚔️</i><b>Combat Lab<small>Watch every move</small></b><em>▶</em></button>`+sect('Techniques',`<div class="tlist">${Object.values(TECH).map(t=>`<p${t.has()?'':' class="lock"'}>${t.has()?'✅':'🔒'} <b>${t.n}</b>: ${t.d}${t.has()?'':' <i>('+t.how+')</i>'}</p>`).join('')}</div>${superOpen()?'':btn('buysuper','🔓 Unlock '+superTitle()+' 🪙 '+SUPER_PRICE,S.gold<SUPER_PRICE,S.gold>=SUPER_PRICE?'gold':'')}${super2Card()}`)+sect('Movement',Object.entries(TRAITS).map(([n,T])=>`<div class="trait ${S.cls===n?'now':''}" style="--c:${HUE[n]}"><b>${n} · ${T.n}</b><p>${T.d}</p></div>`).join('')),
-   hero:()=>look+sect('The oath path',`<div class="path">${path.map(([n,l,got],k)=>`<div class="node ${S.cls===n?'now':got?'got':'shut'}" style="--c:${HUE[n]}">${showHero(n,70,82,k*1.1)}<b>${n}</b><small>${S.cls===n?'You are here':got?'Passed':l}</small></div>`).join('')}</div>
-  <p class="oath">Footman → Warrior at Lv 5 → Knight or Guard at Lv 10 → the next path at Lv 15. The Oath Stone for changing paths arrives with Chapter 2.</p>`)+(ACCT&&ACCT.admin?`<div class="hadmin"><small>Admin · switch class</small><div class="row">${OPEN_CLASSES.map(c=>btn('cls:'+c,c,S.cls===c,S.cls===c?'gold':'')).join('')}</div></div>`:'')};
-  return `<section class="hcard splash" style="--c:${col}"><canvas class="splashart" data-hero="${S.cls}" role="img" aria-label="${esc(S.name)}, ${S.cls}"></canvas><div class="htext"><p class="kicker">✦ ${title} ✦</p><h2 class="cname">${S.cls}</h2><p class="pname">${esc(S.name)}</p><div class="badge"><small>LEVEL</small>${S.L}</div></div>
+   skills:()=>`<div class="hsubs">${[['tech','Techniques'],['super','Super'],['move','Movement']].map(([k,n])=>`<button aria-pressed="${HSK===k}" data-a="hsk:${k}">${n}</button>`).join('')}</div>`+(HSK==='tech'?`<button class="labgo" data-a="art:b1"><i>⚔️</i><b>Combat Lab<small>Watch every move</small></b><em>▶</em></button>`+sect('Techniques',`<div class="tlist">${Object.values(TECH).map(t=>`<p${t.has()?'':' class="lock"'}>${t.has()?'✅':'🔒'} <b>${t.n}</b>: ${t.d}${t.has()?'':' <i>('+t.how+')</i>'}</p>`).join('')}</div>`):HSK==='super'?superLesson()+super2Card()||'<p class="mid">Your Super is ready. Fill the bar in a fight to use it.</p>':sect('Movement',Object.entries(TRAITS).map(([n,T])=>`<div class="trait ${S.cls===n?'now':''}" style="--c:${HUE[n]}"><b>${n} · ${T.n}</b><p>${T.d}</p></div>`).join(''))),
+   hero:()=>`<div class="hsubs">${[['ward','Wardrobe'],['class','Classes']].map(([k,n])=>`<button aria-pressed="${HHS===k}" data-a="hhs:${k}">${n}</button>`).join('')}</div>`+(HHS==='ward'?wardrobeTab():classTab())+(ACCT&&ACCT.admin?`<div class="hadmin"><small>Admin · switch class</small><div class="row">${OPEN_CLASSES.map(c=>btn('cls:'+c,c,S.cls===c,S.cls===c?'gold':'')).join('')}</div></div>`:'')};
+  return `<div class="hwrap"><section class="hcard splash" style="--c:${col}"><canvas class="splashart" data-hero="${S.cls}" role="img" aria-label="${esc(S.name)}, ${S.cls}"></canvas><div class="htext"><p class="kicker">✦ ${title} ✦</p><h2 class="cname">${S.cls}</h2><p class="pname">${esc(S.name)}</p><div class="badge"><small>LEVEL</small>${S.L}</div></div>
    <div class="xpbar"><u style="width:${100*S.xp/need(S.L)}%"></u><span>${need(S.L)-S.xp} XP to level ${S.L+1}</span></div></section>
-  <div class="htabs" role="tablist">${[['stats','Stats'],['skills','Skills'],['hero','Hero']].map(([k,n])=>`<button role="tab" aria-selected="${HTAB===k}" data-a="htab:${k}">${n}</button>`).join('')}</div>
-  <div class="hpanel" role="tabpanel">${panel[HTAB]()}</div>`},
+  <div class="hside"><div class="htabs" role="tablist">${[['stats','Stats'],['skills','Skills'],['hero','Hero']].map(([k,n])=>`<button role="tab" aria-selected="${HTAB===k}" data-a="htab:${k}">${n}</button>`).join('')}</div>
+  <div class="hpanel" role="tabpanel"><div class="hfit">${panel[HTAB]()}</div></div></div></div>`},
  bag(){const col=i=>TIER[ITEMS[i.id].tier].col;
   const on=(type,key)=>PICK&&PICK.type===type&&PICK.keys.has(key);
   const act_=(type,key,plain)=>PICK&&PICK.type===type?`data-a="tog:${key}" aria-pressed="${on(type,key)}"`:`data-a="${plain}"`;
@@ -2119,7 +2164,19 @@ const VIEWS={
   if(at==='talk')body=`<div class="folk">${[['brannoc','Sergeant Brannoc','Drillmaster'],['mira','Mira Coalhand','Smith'],['pell','Pell','Merchant'],['quill','Quill','Scribe']].filter(([k])=>k==='mira'?unlocked('forge'):k==='pell'?unlocked('shop'):true).map(([k,n,r])=>`<button data-a="talk:${k}" style="--c:${FACE[n]||'#888'}"><i>${n.replace(/^(Sergeant|Sister) /,'')[0]}</i><b>${n}</b><small>${r}</small></button>`).join('')}</div>`+btn('tale','📖 Hear the story again',false,'wide');
   return tabs+body}};
 // which of the Hero page's tabs is showing
-let HTAB='stats';
+let HTAB='stats',HSK='tech';
+// the Hero page is one screen: it takes the height left above the menu bar, and each tab is scaled to fit its share
+function fitHero(){const v=$('view');if(document.body.dataset.v!=='hero'){v.style.height='';return}
+ const wrap=v.querySelector('.hwrap');if(!wrap)return;const nav=document.querySelector('nav'),r=nav.getBoundingClientRect(),under=nav.hidden||r.height>r.width?0:r.height; // a sideways phone has the menu down the side, taking no height
+ v.style.height=Math.max(280,Math.floor(innerHeight-v.getBoundingClientRect().top-under-6))+'px';
+ const box=wrap.querySelector('.hpanel'),fit=box.firstElementChild;
+ const fits=z=>{fit.style.zoom=z;return fit.getBoundingClientRect().height<=box.clientHeight-12&&fit.scrollWidth<=fit.clientWidth+1};
+ let lo=.55,hi=1.5;if(fits(hi))return;if(!fits(lo))return;
+ for(let i=0;i<7;i++){const m=(lo+hi)/2;if(fits(m))lo=m;else hi=m}
+ // text can wrap differently on a second pass, so step down until it really does fit
+ for(let z=lo;z>.55&&!fits(z);)z-=.02}
+addEventListener('resize',()=>requestAnimationFrame(fitHero));
+if(document.fonts)document.fonts.ready.then(()=>fitHero());
 // ---------- selling many at once ----------
 // PICK is null, or what is ticked in the bag: {type:'gear'|'mats', keys, sure}
 let PICK=null;
@@ -2131,11 +2188,13 @@ const price=i=>{const t=ITEMS[i.id],base=t.shop||t.mys;if(t.worth)return t.worth
 // the forge goes to +10; +1 is cheap, +2 costs a hundred times as much, and it doubles from there; ore climbs by half again
 const FORGE_MAX=10,cost=lv=>160*(lv?100*2**(lv-1):1),oreNeed=lv=>Math.ceil(1.5**lv);
 const FORGES={weapon:['⚔️','Weapons','+1 damage','#ffa23a'],armour:['🛡️','Armour','+1 to each worn (helm +2 HP)','#5fb4ff'],accessory:['💍','Accessories','+1 to each worn (HP pieces +2)','#c58cff']};
-function render(){if(tab!=='bag'||SEL||F)PICK=null;document.body.dataset.v=SEL?'sel':F?'battle':tab;fixLooks();header();$('battle').hidden=!F;$('view').hidden=!!F;document.querySelector('nav').hidden=!!F||SEL||!S.flags.town;$('heroes').hidden=!!F;$('hud').hidden=SEL||!!F;
+function render(){renderPage();intoSquare();fitHero();requestAnimationFrame(fitHero)}
+function renderPage(){if(tab!=='bag'||SEL||F)PICK=null;document.body.dataset.v=SEL?'sel':F?'battle':tab;fixLooks();header();$('battle').hidden=!F;$('view').hidden=!!F;document.querySelector('nav').hidden=!!F||SEL||!S.flags.town;$('heroes').hidden=!!F;$('hud').hidden=SEL||!!F;
  if(SEL){$('view').innerHTML=selectScreen();return}
  if(F){controls();return}if(!S.flags.town){$('view').innerHTML=roadView();return}$('view').innerHTML=VIEWS[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));}
 let armed=false;
 function act(a){const[k,x]=a.split(':');wake();
+   if(k==='hsk'){if(['tech','super','move'].includes(x)){HSK=x;render()}return}
  if(k==='htab'){if(['stats','skills','hero'].includes(x)){HTAB=x;const y=window.scrollY;render();window.scrollTo(0,y)}return}
  if(k==='cls'){if(ACCT&&ACCT.admin&&!F&&OPEN_CLASSES.includes(x)){S.cls=x;S.hp=stats().max;sfx('ready');save();render()}return}
  if(k==='acct'){acct(x);return}
@@ -2196,7 +2255,10 @@ function act(a){const[k,x]=a.split(':');wake();
  if(k==='music'){setMusic(!MUS.on);if(!F)render();return}
  if(k==='rest'){campfire(()=>{tab='map';render()});return}
  if(k==='boon'){hideWin();pickBoon(x);return}
- if(k==='evolve'&&canEvolve()){S.past=(S.past||0)+S.L-1;S.L=1;S.xp=0;S.cls='Warrior';S.hp=stats().max;sfx('win');save();scene('warrior');return}
+ if(k==='hhs'){if(x==='ward'||x==='class'){HHS=x;WPICK=null;render()}return}
+ if(k==='dress'){const l=+x,y=window.scrollY;if(!F&&(CLASS_LOOKS[S.cls]||[]).includes(l)){WPICK=l;if(skinOwned(l)){S.look=l;$('ava').dataset.cls='';sfx('clang');save()}render();window.scrollTo(0,y)}return}
+ if(k==='class'){if(!F&&OPEN_CLASSES.includes(x)&&x!==S.cls&&hasClass(x)){S.lk={...S.lk,[S.cls]:S.look};S.cls=x;const l=S.lk[x];if(l!==undefined&&skinOwned(l))S.look=l;WPICK=null;S.hp=Math.min(S.hp,stats().max);$('ava').dataset.cls='';sfx('ready');save();render();toast('You are a '+x+' again')}return}
+ if(k==='evolve'&&canEvolve()){S.lk={...S.lk,Footman:S.look};S.past=(S.past||0)+S.L-1;S.L=1;S.xp=0;S.cls='Warrior';S.hp=stats().max;sfx('win');save();scene('warrior');return}
  if(k==='eq'){const[,id,p]=a.split(':');if(Object.hasOwn(ITEMS,id)){const old=equip(id,+p);if(old){sfx('clang');oldGear(old)}}}
  if(k==='sell'||k==='sellall'){const[,id,p]=a.split(':'),i=S.inv.find(i=>i.id===id&&i.p===+p);if(i){const q=k==='sell'?1:i.n,g=price(i)*q;if(take(id,+p,q))S.gold+=g}}
  if(k==='mat'||k==='matall'){const h=S.mats[x]||0,q=k==='mat'?Math.min(1,h):h;S.mats[x]=h-q;S.gold+=q*MATS[x][1]}
@@ -2211,7 +2273,6 @@ function act(a){const[k,x]=a.split(':');wake();
   if(k==='comic'){comic();return}
   if(k==='arrive'){hideWin();F=null;tab='town';sub=null;save();render();window.scrollTo(0,0);arrival();return}
   if(k==='skin'){buySkin(+x);return}
-  if(k==='buysuper'){buySuper();return}
   if(k==='buysuper2'){buySuper2();return}
   if(k==='oath'){acceptOath();render();return}
   if(k==='lab'){labTap(x);return}
@@ -2904,16 +2965,19 @@ const starter=()=>S.cls==='Footman';
 // Super Bang 2 gives the Footman a second segment beyond the first
 const super2Open=()=>starter()&&!!S.flags.super2;
 const maxBars=()=>super2Open()?2:1;
-// the Super is locked until Old Osric's first lesson, or bought outright
-const SUPER_PRICE=1000,superOpen=()=>learned()>0||!!S.flags.superBuy||!!S.flags.super2;
-function buySuper(){if(superOpen()||S.gold<SUPER_PRICE)return;S.gold-=SUPER_PRICE;S.flags.superBuy=true;sfx('win');toast(superTitle()+' unlocked');save();render()}
+// the Super is locked until Old Osric's first lesson (superBuy marks heroes who bought it when it was sold)
+const superOpen=()=>learned()>0||!!S.flags.superBuy||!!S.flags.super2;
+// on the Hero page, where the lesson stands
+function superLesson(){if(superOpen())return'';const here=unlocked('osric'),q=here&&superQuest();
+ const next=!here?`He appears after ten Torch Road hunts (${Math.min(10,npcState().hunts11)} / 10).`:q.accepted?q.rows.map(r=>r.label+' '+r.have+' / '+r.need).join(', ')+(q.ready?'. Go and hand it in.':'.'):'Visit him in town to take the first lesson.';
+ return '<p class="lock mid">🔒 Old Osric teaches '+superTitle()+'. '+next+'</p>'}
 // Super Bang 2: Old Osric's oath, or a great deal of gold
-const SUPER2_PRICE=25000;let SURE2=0;
+const SUPER2_PRICE=1000000;let SURE2=0;
 function buySuper2(){if(!starter()||S.flags.super2||S.gold<SUPER2_PRICE)return;if(Date.now()>SURE2){SURE2=Date.now()+4000;render();setTimeout(()=>{if(SURE2&&Date.now()>SURE2){SURE2=0;render()}},4100);return}
  SURE2=0;S.gold-=SUPER2_PRICE;S.flags.super2=true;npcState().osric.oath=null;sfx('win');toast('Super Bang 2 unlocked');save();render()}
 function super2Card(){if(!starter())return'';if(S.flags.super2)return card('💥 Super Bang 2','<p class="mid">✅ Unlocked. Fill both segments of the bar: Uppercut → Rising Cut → Spin Slash → Execution → Last Oath.</p>');
  const q=oathState(),quest=!superOpen()?'<p class="lock mid">🔒 Learn Super Bang first.</p>':'<div class="gifts">'+q.rows.map(r=>'<p'+(r.have>=r.need?'':' class="lock"')+'>'+(r.have>=r.need?'✅':'⬜')+' '+r.label+' <b>'+r.have+' / '+r.need+'</b></p>').join('')+'</div>'+(q.accepted?'':btn('oath','📜 Swear the oath',false,'gold wide'));
- return card('💥 Super Bang 2 · Last Oath','<p class="mid">A second segment on your bar, and a five-blow Ultimate when both are full. Earn it <b>one</b> of two ways.</p><p><b>Osric’s oath</b></p>'+quest+'<p><b>Or buy it</b></p>'+btn('buysuper2',SURE2>Date.now()?'Tap again to pay 🪙 '+SUPER2_PRICE:'🔓 Buy Super Bang 2 🪙 '+SUPER2_PRICE,S.gold<SUPER2_PRICE,S.gold>=SUPER2_PRICE?'gold wide':'wide'))}
+ return card('💥 Super Bang 2 · Last Oath','<p class="mid">A second segment on your bar, and a five-blow Ultimate when both are full. Earn it <b>one</b> of two ways.</p><p><b>Osric’s oath</b></p>'+quest+'<p><b>Or buy it</b></p>'+btn('buysuper2',SURE2>Date.now()?'Tap again to pay 🪙 '+SUPER2_PRICE.toLocaleString('en-US'):'🔓 Buy Super Bang 2 🪙 '+SUPER2_PRICE.toLocaleString('en-US'),S.gold<SUPER2_PRICE,S.gold>=SUPER2_PRICE?'gold wide':'wide'))}
 const superTitle=()=>starter()?'Super Bang':'Super moves';
 const bars=()=>superOpen()?Math.min(maxBars(),Math.floor(S.meter/100)):0;
 // (not "gain": that name pays experience)
@@ -2934,7 +2998,7 @@ const finOf=i=>i===1&&packOf(S.cls)==='hunter'?{...FIN[1],n:'Rising Cut',move:'f
 // Super Bang, as a share of a normal attack: each of Osric's lessons adds to it
 const bangMult=()=>12+.8*learned();
 function startBang(){S.meter=Math.max(0,S.meter-100);F.cStep=0;F.cUntil=0;VFX.play('aura',{color:gleam(),life:1.8,follow:()=>({x:HXU(),y:HYU()})});VFX.play('circle',{x:HXU(),y:HYU(),color:gleam()});
- const s=.75;F.cine={t:0,n:10,bang:true,cin:true,hits:[{s,at:s+1.85,end:s+2.75,mv:'mega',name:'SUPER BANG',mult:bangMult(),last:true}],dur:s+3,total:0,done:0};say('SUPER BANG!');sfx('super_');buzz([30,40,60])}
+ const s=1.05;F.cine={t:0,n:10,bang:true,cin:true,hits:[{s,at:s+1.85,end:s+2.75,mv:'mega',name:'SUPER BANG',mult:bangMult(),last:true}],dur:s+3,total:0,done:0};say('SUPER BANG!');sfx('super_');buzz([30,40,60])}
 const MOVES=[['dash','Lunging Cut'],['leap','Falling Blade'],['blink','Shadow Step'],['spin','Sweeping Cut'],['dash','Rising Edge']];
 // each combo size has its own name; sizes in between use the one below
 // ---------- Super Bang 2: the five finishers as one combo ----------
@@ -3016,7 +3080,7 @@ function ultScreen(g,t){const u=F.ult,a=ultAge(),in_=clamp01((u.i?1:F.heroAnim?F
  if(a>=0&&a<.1&&u.i>2){g.fillStyle='rgba(255,250,230,'+(u.i===4?.75:.45)*(1-a*10)+')';g.fillRect(-OX,-OY,W+2*OX,H+2*OY)}g.restore()}
 // the face cut-in as it starts, and the damage of all five as it ends
 function ultBanner(g){const u=F.ult,h=F.heroAnim;if(!h)return;
- if(!u.only&&u.i===0&&h.t<.72){g.save();g.globalAlpha=clamp01((.72-h.t)/.12);faceCut(g,{t:h.t+.18},gleam(),'LAST OATH');g.restore()}
+ if(!u.only&&u.i===0&&h.t<.72){g.save();g.globalAlpha=clamp01((.72-h.t)/.12);faceCut(g,{t:h.t+.18},gleam(),'LAST OATH',.9);g.restore()}
  const a=ultAge();if(!u.only&&u.i===4&&a>.2&&u.total){const pop=1+.8*Math.max(0,1-(a-.2)*6);g.save();g.translate(W/2,H*.3);g.scale(pop,pop);g.textAlign='center';g.lineJoin='round';g.lineWidth=6;g.strokeStyle='#000';g.font='italic 900 34px Figures,Cinzel,Alegreya,Georgia';g.strokeText(u.total,0,0);g.fillStyle='#ffd45a';g.fillText(u.total,0,0);g.font='900 11px Figures,Cinzel,Alegreya,Georgia';g.lineWidth=3;g.strokeText('TOTAL DAMAGE',0,16);g.fillStyle='#fff';g.fillText('TOTAL DAMAGE',0,16);g.restore()}}
 // each class's Super has its own name
 const SUPERS={Footman:'SUPER BANG',Warrior:'BLOOD RAMPAGE',Knight:"LION'S CHARGE",Guard:'STONE BULWARK'};
@@ -3122,7 +3186,7 @@ const TECH={chain:{get n(){return starter()?'Basic into Heavy':'Three-hit combo'
  fourth:{get n(){return starter()?'Five-swing chain':'Fourth strike'},get d(){return starter()?'Uppercut, '+finOf(1).n+', Spin Slash, Execution, Last Oath.':'The combo runs to four hits.'},how:'120 attacks with this kind of weapon',has:()=>starter()||swung()>=120},
  aerial:{n:'Air finisher',d:'The Finisher strikes again while the foe is still reeling.',how:'Reach level 10',has:()=>lvl()>=10},
  evolved:{n:'Evolved finisher',d:'The Finisher hits much harder, with a far bigger burst.',how:'500 attacks with this kind of weapon',has:()=>swung()>=500},
- ultimate:{get n(){return starter()?'Super Bang':'Super moves'},get d(){return starter()?'Swings and Heavies that land fill the bar. A full segment unleashes one blow that strikes every monster. Each of Old Osric\'s lessons makes it hit harder.'+(super2Open()?' Fill both segments for the five-blow Ultimate.':''):'Swings and Strikes fill the Super bar. Spend it to follow a Finisher with a Super.'},how:'Old Osric\'s first lesson, or buy it below',has:()=>superOpen()}};
+ ultimate:{get n(){return starter()?'Super Bang':'Super moves'},get d(){return starter()?'Swings and Heavies that land fill the bar. A full segment unleashes one blow that strikes every monster. Each of Old Osric\'s lessons makes it hit harder.'+(super2Open()?' Fill both segments for the five-blow Ultimate.':''):'Swings and Strikes fill the Super bar. Spend it to follow a Finisher with a Super.'},how:'Old Osric\'s first lesson',has:()=>superOpen()}};
 const knows=id=>TECH[id].has();
 const comboLen=()=>starter()?CHAIN:knows('fourth')?4:3;
 // every swing teaches the weapon in hand
@@ -3774,7 +3838,7 @@ function drawChips(){const e=$('chips'),o=$('foest'),list=$('chiplist');if(!e||!
   mine.map(row).join('')+(theirs.length?'<p><b>'+esc(F.m.short||F.m.n)+'</b></p>'+theirs.map(row).join(''):''))+'</div>');list.hidden=!chipsOpen}
 function controls(){if(!F)return;gamehud.arena((F.area?F.area.n:'')+(S.run&&S.run.n?' · '+S.run.n:''),S.gold);if(painted(S.look))portrait();const c=canAct()&&!S.auto,over=F.state==='over',s=stats();
   $('roampad').hidden=S.auto||over;
- $('log').textContent=F.log;$('auto').textContent=S.auto?'⚙️ Auto':'✋ Manual';$('spd').textContent='Speed x'+S.speed;$('apot').textContent='Auto potion '+(S.pot?'On':'Off');$('apot').classList.toggle('off',!S.pot);
+ $('log').textContent=F.log;$('auto').textContent=S.auto?'⚙️ Auto':'✋ Manual';$('apot').textContent='Auto potion '+(S.pot?'On':'Off');$('apot').classList.toggle('off',!S.pot);
  $('atk').disabled=S.auto||over;$('skill').disabled=!c||F.cd>0;const cn=chained();$('atk').textContent=cn?'Attack '+cn+'/'+CHAIN:starter()?'Attack':F.prime>0?'💥 Finisher':F.age<F.cUntil&&F.cStep?'Attack '+(F.cStep+1)+'/'+comboLen():'Attack';$('atk').classList.toggle('fin',F.prime>0);$('skill').textContent=F.cd>0?'Strike ('+F.cd+')':'Strike';$('usestrike').parentElement.hidden=starter();
   if(starter()){$('skill').textContent=cn?'💥 '+finOf(cn-1).n:F.cd>0?'Heavy ('+F.cd+')':'Heavy';$('skill').disabled=S.auto||over||!cn&&F.cd>0}$('skill').classList.toggle('fin',cn>0);
  
@@ -3792,7 +3856,7 @@ function controls(){if(!F)return;gamehud.arena((F.area?F.area.n:'')+(S.run&&S.ru
   const r=S.run;drawPicks();
  drawChips();
  // what a button says in a word, for where there is only room for its picture
- $('pot').dataset.n=S.potions;$('apot').dataset.n=/off/i.test($('apot').textContent)?'✕':'✓';$('auto').dataset.n=Array.from($('auto').textContent.trim())[0]||'';$('spd').dataset.n=($('spd').textContent.match(/x\d+/i)||[''])[0].replace(/x/i,'×');
+ $('pot').dataset.n=S.potions;$('apot').dataset.n=/off/i.test($('apot').textContent)?'✕':'✓';$('auto').dataset.n=Array.from($('auto').textContent.trim())[0]||'';
  $('atk').parentElement.hidden=!!(F.lost||F.cleared);
  $('leave').textContent=F.arrived?'Into town':F.lost||F.cleared?(S.flags.town?'Back to map':'Back to the trail'):S.flags.town?'End run':'Rest';
  if(!over&&!LAB)hideWin()}
@@ -4392,14 +4456,46 @@ const faceAt=(cls,look)=>{const l=lookOf(cls,look);return cls==='Knight'?FACE_AT
 function medal(cls,f,look){const[x,y,z,w]=faceAt(cls,look);return `<div class="medal${w<120?' dots':''}" role="img" aria-label="${cls} portrait" style="background-image:url('${bust(cls,f,look)}');--s:${w/z};--x:${-x/z};--y:${-y/z}"></div>`}
 function heroFace(){const src=painted(S.look)?PACKS.warden.faces[mood()]:bust(S.cls,S.face,S.look);if(src&&src!==faceSrc){faceSrc=src;faceImg=new Image();faceImg.src=src}
  if(!(faceImg&&faceImg.complete&&faceImg.naturalWidth))return null;const[x,y,z,w]=faceAt(S.cls,S.look),u=faceImg.naturalWidth/w;return{img:faceImg,pix:faceImg.naturalWidth<120,x:x*u,y:y*u,w:z*u,h:z*u}}
-// the opening of a big Super: the hero's face slides in from his own side
-function faceCut(g,c,col,title){const k=Math.max(0,Math.min(1,(c.t-.2)/.3));if(!k)return;heroFace();
- const e=1-(1-k)**3,w=230,x=-OX-w*(1-e),top=H*.2,h=H*.5;
- g.save();g.beginPath();g.moveTo(x,top);g.lineTo(x+w,top);g.lineTo(x+w-44,top+h);g.lineTo(x,top+h);g.closePath();g.fillStyle='#0b0712';g.fill();g.save();g.clip();
- glow(g,x+w*.4,top+h*.55,w*.6,col,.6);g.strokeStyle=col;g.lineWidth=2;for(let i=0;i<9;i++){const y=top+(i*37)%h,q=(c.t*520+i*71)%w;g.globalAlpha=.45;g.beginPath();g.moveTo(x+q,y);g.lineTo(x+q+34,y);g.stroke()}g.globalAlpha=1;
- if(faceImg&&faceImg.complete&&faceImg.naturalWidth){const z=(h+10)/faceImg.naturalHeight,iw=faceImg.naturalWidth*z;g.imageSmoothingEnabled=true;g.drawImage(faceImg,x+w*.42-iw/2+10*(c.t-.5),top-4,iw,h+10)}
- g.restore();g.strokeStyle=col;g.lineWidth=4;g.beginPath();g.moveTo(x,top);g.lineTo(x+w,top);g.lineTo(x+w-44,top+h);g.lineTo(x,top+h);g.stroke();
- g.textAlign='left';g.font='italic 900 15px Figures,Cinzel,Alegreya,Georgia';g.lineWidth=4;g.strokeStyle='#000';g.strokeText(title||superName(),x+10,top+h-9);g.fillStyle='#ffe27a';g.fillText(title||superName(),x+10,top+h-9);g.restore()}
+// the opening of a big Super: a slim banner tears across the field, the hero's portrait in a gold shield and the name slamming in beside it
+function faceCut(g,c,col,title,end){const t0=.14;end=end||c.hits[0].s;if(c.t<t0||c.t>=end)return;heroFace();
+ const name=title||superName(),age=c.t-t0,left=end-c.t,inn=clamp01(age/.16),out=clamp01(1-left/.13),ease=x=>1-(1-x)**3,back=x=>1+2.7*(x-1)**3+1.7*(x-1)**2;
+ // never bigger on screen than it would be on a phone held upright, however far the field is zoomed in
+ const k=Math.min(1,1.25*(g.canvas.width/g.getTransform().a)/(g.canvas.clientWidth||g.canvas.width)),x0=W/2-(W/2+OX)/k,x1=W/2+(W/2+OX)/k,cy=H*.27,bh=Math.max(1.5,64*(STILL?1:back(inn))*(1-ease(out))),base=g.globalAlpha,A=a=>g.globalAlpha=base*clamp01(a),slide=STILL?0:out*out*(x1-x0),gold=(y0,y1)=>{const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,'#fffbe6');q.addColorStop(.45,'#ffd45a');q.addColorStop(.55,'#d8921f');q.addColorStop(1,'#ffe79a');return q};
+ g.save();A(.5*inn*(1-out));g.fillStyle='#05020c';g.fillRect(-OX,-OY,W+2*OX,H+2*OY);
+ // the band, tipped a little
+ g.translate(W/2,cy);g.scale(k,k);g.rotate(-.06);g.translate(-W/2,0);A(1);
+ const q=g.createLinearGradient(0,-bh/2,0,bh/2);q.addColorStop(0,'#05030b');q.addColorStop(.5,'#2a1640');q.addColorStop(1,'#05030b');g.fillStyle=q;g.fillRect(x0-20,-bh/2,x1-x0+40,bh);
+ g.save();g.beginPath();g.rect(x0-20,-bh/2,x1-x0+40,bh);g.clip();g.globalCompositeOperation='lighter';
+ g.save();g.translate(64,0);g.scale(2.6,1);const r=g.createRadialGradient(0,0,2,0,0,60);r.addColorStop(0,col);r.addColorStop(1,'#0000');A(.75);g.fillStyle=r;g.fillRect(-60,-60,120,120);g.restore();
+ if(!STILL){g.strokeStyle=col;for(let k=0;k<22;k++){const len=30+(k*53)%90,span=x1-x0+len+40,x=x1+20-((c.t*(900+(k%5)*240)+k*137)%span),y=-bh/2+((k*29)%61)/61*bh;A(.18+(k%4)*.12);g.lineWidth=.6+(k%3)*.7;g.beginPath();g.moveTo(x,y);g.lineTo(x+len,y);g.stroke()}
+  const sweep=x0+((age-.2)/.3)*(x1-x0);if(age>.2&&sweep<x1+60){A(.28);g.fillStyle='#fff';g.beginPath();g.moveTo(sweep,-bh/2);g.lineTo(sweep+26,-bh/2);g.lineTo(sweep-2,bh/2);g.lineTo(sweep-28,bh/2);g.fill()}}
+ g.restore();
+ A(1);for(const e of[-1,1]){g.fillStyle=gold(e*bh/2-2,e*bh/2+2);g.fillRect(x0-20,e*bh/2-1.5,x1-x0+40,3);A(.75);g.fillStyle=col;g.fillRect(x0-20,e*(bh/2+5)-.5,x1-x0+40,1);A(1)}
+ // the portrait: a shield that stands a little proud of the band
+ const p=STILL?1:back(clamp01((age-.03)/.2)),px=64-(1-p)*150-slide,R=46*(1-.4*out);
+ const shield=k=>{g.beginPath();g.moveTo(px,-R*k);g.lineTo(px+R*.86*k,-R*.5*k);g.lineTo(px+R*.86*k,R*.5*k);g.lineTo(px,R*k);g.lineTo(px-R*.86*k,R*.5*k);g.lineTo(px-R*.86*k,-R*.5*k);g.closePath()};
+ A(1-out);if(!STILL){g.save();g.globalCompositeOperation='lighter';g.translate(px,0);g.rotate(c.t*1.4);g.fillStyle=col;for(let k=0;k<10;k++){g.rotate(Math.PI/5);A(.2*(1-out));g.beginPath();g.moveTo(0,0);g.lineTo(R*1.75,-5);g.lineTo(R*1.75,5);g.closePath();g.fill()}g.restore();A(1-out)}
+ shield(1.1);g.fillStyle='#05030b';g.fill();
+ g.save();shield(1);g.clip();g.fillStyle='#241636';g.fillRect(px-R,-R,R*2,R*2);
+ const f=heroFace();if(f){const z=(R*2)*(1.06-.06*clamp01(age/.6));g.imageSmoothingEnabled=!f.pix;g.drawImage(f.img,f.x,f.y,f.w,f.h,px-z/2,-z/2,z,z)}
+ const v=g.createLinearGradient(0,R*.2,0,R);v.addColorStop(0,'#0000');v.addColorStop(1,'#12081f');g.fillStyle=v;g.fillRect(px-R,R*.2,R*2,R);g.restore();
+ g.lineJoin='miter';shield(1.04);g.lineWidth=4;g.strokeStyle=gold(-R,R);g.stroke();shield(1.16);g.lineWidth=1;g.strokeStyle=col;g.stroke();
+ for(const dy of[-1.1,1.1]){g.save();g.translate(px,dy*R);g.rotate(Math.PI/4);g.fillStyle=gold(-4,4);g.fillRect(-4,-4,8,8);g.strokeStyle='#05030b';g.lineWidth=1;g.strokeRect(-4,-4,8,8);g.restore()}
+ // the name comes down hard, and the band shakes with it
+ const land=clamp01((age-.09)/.13),hit=age-.22,shake=!STILL&&hit>0&&hit<.14?Math.sin(hit*190)*3*(1-hit/.14):0;
+ if(land){const tx=232+slide+shake,sc=STILL?1:1+1.7*(1-ease(land));g.save();g.translate(tx,4+shake*.5);g.scale(sc,sc);A(land*(1-out));g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.font='italic 900 34px Cinzel,Figures,Alegreya,Georgia';
+  g.lineWidth=7;g.strokeStyle='#05030b';g.strokeText(name,0,0,222);g.shadowColor=col;g.shadowBlur=14;g.fillStyle=gold(-17,17);g.fillText(name,0,0,222);g.shadowBlur=0;
+  if(hit>0&&hit<.16){A((1-hit/.16)*(1-out));g.fillStyle='#fff';g.fillText(name,0,0,222)}
+  g.restore();
+  const wd=104*ease(clamp01((age-.2)/.2));A(land*(1-out));g.fillStyle=col;g.fillRect(tx-wd,23,wd*2,1.5);
+  g.textAlign='center';g.textBaseline='alphabetic';g.font='900 9px Figures,Cinzel,Alegreya,Georgia';g.lineWidth=3;g.strokeStyle='#05030b';g.fillStyle='#e8dcff';const who=(S.name&&S.name!=='Recruit'?S.name:S.cls).toUpperCase().split('').join('\u200a');g.strokeText(who,tx,-18,200);g.fillText(who,tx,-18,200)}
+ // embers thrown off as it lands
+ const l=1-hit/.55;if(!STILL&&hit>0&&l>0){g.globalCompositeOperation='lighter';for(let k=0;k<26;k++){const an=k*2.399,v2=60+(k*47)%150;A(l*(1-out));g.fillStyle=k%3?col:'#ffe27a';const d=1+(k%3);g.fillRect(232+Math.cos(an)*(30+v2*hit*1.8),Math.sin(an)*(8+v2*hit*.6)-24*hit,d,d)}g.globalCompositeOperation='source-over'}
+ // a white slit as it snaps shut
+ if(out>.55){A((1-out)/.45);g.fillStyle='#fff';g.fillRect(x0-20,-2,x1-x0+40,4)}
+ g.restore();
+ // one flash as it opens
+ if(!STILL&&age<.09){g.save();A((1-age/.09)*.55);g.fillStyle='#fff';g.fillRect(-OX,-OY,W+2*OX,H+2*OY);g.restore()}}
 // where each beast's head sits: across and down its body, and how much of it to show
 const HEADS={fang:[.4,.3,.6],moss:[.5,.3,.6],slime:[.24,.55,.68],goblin:[.24,.55,.68],golem:[.24,.55,.68],rat:[.22,.38,.8],crow:[.22,.38,.8],hound:[.22,.38,.8],bones:[.48,.2,.48],shaman:[.48,.2,.48],grubb:[.5,.24,.55],bandit:[.6,.22,.55],rabbit:[.3,.4,.72],bunny:[.3,.4,.72]};
 const monFaces={},monOwn={};
@@ -4438,7 +4534,8 @@ function splashShow(t){if(R_left>0||F||t-splashLast<.03)return;const c=document.
  if(t-splashLast>.5||key!==splashKey){splashBorn=t;splashKey=key;if(!STILL)c.parentNode.classList.add('in')}splashLast=t;
  if(c.width!==Math.round(w*DPR)||c.height!==Math.round(h*DPR)){c.width=Math.round(w*DPR);c.height=Math.round(h*DPR)}
  const age=STILL?9:t-splashBorn,u=STILL?.4:t,enter=1-(1-clamp01(age/.6))**3,col=HUE[S.cls],L=packOf(S.cls),A=L&&pimg[L][1].anim;
- const tall=Math.min(h-78,w*.42),sc=tall/142,x=w*.32,y=h-48;
+ const up=h>w*.9,tall=Math.max(40,Math.min(300,up?Math.min(h-230,w*.7):Math.min(h-78,w*.42))),sc=tall/142,x=w*(up?.5:.32),y=h-(up?64:48);
+ c.parentNode.classList.toggle('up',up);
  // the flourish: three blows in a row, then breathing until the next
  const beat=STILL?-1:(age+SPLASH_EVERY-1.4)%SPLASH_EVERY,n=beat>=0&&beat<BLOW*3?Math.floor(beat/BLOW):-1,bt=n<0?0:beat-n*BLOW;
  const an=n<0?null:{k:'swing',t:bt},want=pose(u,an);
@@ -4608,14 +4705,14 @@ function boot(){addEventListener('resize',()=>requestAnimationFrame(controls));c
   if(MORPH||COMIC||open('guide')||open('maker')||open('win')||open('camp')||!open('battle'))return;
   const id={a:'atk',s:'skill',p:'pot'}[e.key.toLowerCase()];if(id){e.preventDefault();if(id==='atk'&&!$('atk').disabled)ATKHELD=true;$(id).click()}else if(e.key.toLowerCase()==='l'){e.preventDefault();queueSuper()}});
  for(const[id,tip]of[['atk','Attack (key J)'],['skill','Strike (key K)'],['pot','Potion (key P)']])$(id).title=tip;document.querySelector('#battle .aim button').title='Super (key L)';
-document.querySelector('#battle .aim button').addEventListener('click',()=>{if(!superOpen())toast("Locked: take Old Osric's first lesson, or buy it on the Hero page")});
+document.querySelector('#battle .aim button').addEventListener('click',()=>{if(!superOpen())toast("Locked: take Old Osric's first lesson")});
  $('autoopt').onclick=()=>{wake();const p=$('optpanel');p.hidden=!p.hidden;$('autoopt').setAttribute('aria-expanded',!p.hidden)};
  $('usesup').onchange=e=>{S.useSuper=e.target.checked;save();controls()};$('usestrike').onchange=e=>{S.useStrike=e.target.checked;save();controls()};$('plainatk').onchange=e=>{S.plain=e.target.checked;save();controls()};
  document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;sub=null;wake();render();window.scrollTo(0,0);save();if(tab==='town')openYard()});
  $('next').onclick=()=>{wake();nextLine()};
  $('scene').onclick=e=>{if(!e.target.closest('button'))$('next').click()};
  $('auto').onclick=()=>{wake();S.auto=!S.auto;save();controls()};
- $('camp').onclick=()=>{if(CAMP&&CAMP.t>1)campEnd()};const cc=$('campcv');cc.width=360*DPR;cc.height=420*DPR;$('spd').onclick=()=>{S.speed=S.speed===1?2:1;save();controls()};$('apot').onclick=()=>{S.pot=!S.pot;save();controls()};
+ $('camp').onclick=()=>{if(CAMP&&CAMP.t>1)campEnd()};const cc=$('campcv');cc.width=360*DPR;cc.height=420*DPR;$('apot').onclick=()=>{S.pot=!S.pot;save();controls()};
  $('atk').onclick=()=>{if(F)F.buf=.35};{const a=$('atk');a.style.touchAction='none';a.style.userSelect='none';a.oncontextmenu=e=>e.preventDefault();a.addEventListener('pointerdown',()=>ATKHELD=true);for(const t of['pointerup','pointercancel','blur'])addEventListener(t,()=>ATKHELD=false);addEventListener('keyup',e=>{if(e.key.toLowerCase()==='j')ATKHELD=false})}$('rjump').onclick=roamJump;$('rdash').onclick=roamDash;cv.addEventListener('pointerdown',roamPoint);$('skill').onclick=()=>starter()&&F&&!canAct()?F.hbuf=.45:heroDo('skill');$('pot').onclick=potionTap;
  $('leave').onclick=leave;$('info').onclick=()=>{wake();guide(F&&F.k)};
  let last=0;const loop=ms=>{const t=ms/1000,dt=Math.min(.05,t-last);last=t;DPR=Math.min(3,(window.devicePixelRatio||1)*(DESK?1.3:1));if($('scene').hidden&&$('guide').hidden&&$('maker').hidden&&!CAMP&&!MORPH&&!COMIC){update(dt);const vh=tallH(cv);fit(cv,vh>H?W:Math.round(Math.max(W,Math.min(F&&F.arena?640:WIDE,H*cv.clientWidth/(cv.clientHeight||1)))),vh);draw(t)}artDemo(t,dt);showcase(t);splashShow(t);monsterShow(t);groveShow(t);rollShow(t);trail(t);requestAnimationFrame(loop)};requestAnimationFrame(loop);
@@ -4642,4 +4739,70 @@ document.addEventListener('pointerdown',e=>{if(e.target&&e.target.tagName==='CAN
 <script src="osricAnimations.js"></script>
 <script src="yard.js"></script>
 <script src="chibi.js"></script>
+<!-- full screen: one button for every view -->
+<style>
+#fsbtn{position:fixed;z-index:2147483000;top:6px;right:6px;width:38px;height:38px;min-width:0;min-height:0;margin:0;padding:0;display:grid;place-items:center;border-radius:11px;color:#ffe7a8;cursor:pointer;overflow:hidden;border:1.5px solid transparent;background:radial-gradient(circle at 35% 25%,#3b2a5c,#140d22 70%) padding-box,linear-gradient(150deg,#fff2bd,#8a621c 45%,#ffd45a 65%,#6a4610) border-box;box-shadow:0 3px 0 #05030a,0 5px 12px #000b,0 0 12px #ffd45a55;transition:transform .14s cubic-bezier(.2,1.6,.4,1),box-shadow .14s;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#fsbtn[hidden]{display:none}
+#fsbtn svg{width:58%;height:58%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #000) drop-shadow(0 0 4px #ffb02a99)}
+#fsbtn path{transition:transform .18s ease-out;transform-origin:center}
+#fsbtn:active{transform:scale(.9)}
+#fsbtn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(hover:hover){#fsbtn:hover{transform:translateY(-1px) scale(1.08);box-shadow:0 4px 0 #05030a,0 8px 16px #000b,0 0 20px #ffd45aaa}#fsbtn:hover path{transform:scale(1.14)}}
+#fsbtn::after{content:'';position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,#0000,#fff8,#0000);transform:translateX(-160%) skewX(-18deg);animation:fsshine 5s ease-in-out infinite;pointer-events:none}
+body[data-v=battle] #fsbtn{box-shadow:none;background:#0b0812aa;border:1px solid #e4c27a55}
+body[data-v=battle] #fsbtn::after{display:none}
+@keyframes fsshine{0%,78%{transform:translateX(-160%) skewX(-18deg)}92%,100%{transform:translateX(320%) skewX(-18deg)}}
+.fsflash{position:fixed;inset:0;z-index:2147482999;pointer-events:none;border:3px solid #ffd45a;box-shadow:inset 0 0 70px #ffb02acc,inset 0 0 14px #fff6d0;animation:fsflash .75s ease-out forwards}
+@keyframes fsflash{from{opacity:0;transform:scale(.86);border-radius:28px}30%{opacity:1}to{opacity:0;transform:scale(1);border-radius:0}}
+.fstip{position:fixed;z-index:2147483001;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));translate:-50% 0;width:min(320px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:14px;border:1px solid #e4c27a;background:#17121ff5;color:#f1e9dd;text-align:center;font:600 14px/1.45 Figures,Alegreya,Georgia,serif;box-shadow:0 12px 30px #000d;animation:fstip .3s cubic-bezier(.2,1.4,.4,1)}
+.fstip b{display:block;color:#ffd45a;margin-bottom:3px}
+@keyframes fstip{from{opacity:0;transform:translateY(14px)}}
+@media(prefers-reduced-motion:reduce){#fsbtn,#fsbtn path{transition:none}#fsbtn::after{display:none}.fsflash{display:none}.fstip{animation:none}}
+</style>
+<button id="fsbtn" type="button" hidden></button>
+<script>
+(()=>{
+ const b=document.getElementById('fsbtn'),root=document.documentElement;
+ const enter=root.requestFullscreen||root.webkitRequestFullscreen,exit=document.exitFullscreen||document.webkitExitFullscreen;
+ const current=()=>document.fullscreenElement||document.webkitFullscreenElement;
+ const installed=()=>navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches&&!current();
+ const apple=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ const icon=on=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(on?'M9 3v4a2 2 0 0 1-2 2H3M15 3v4a2 2 0 0 0 2 2h4M9 21v-4a2 2 0 0 0-2-2H3M15 21v-4a2 2 0 0 1 2-2h4':'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3')+'"/></svg>';
+ let tipEl=null,tipOff=0;
+ function tip(title,text){if(tipEl)tipEl.remove();clearTimeout(tipOff);tipEl=document.createElement('div');tipEl.className='fstip';tipEl.setAttribute('role','status');const h=document.createElement('b');h.textContent=title;tipEl.append(h,text);document.body.append(tipEl);tipOff=setTimeout(()=>tipEl.remove(),6000)}
+ const refused=()=>apple?tip('Play full screen','Tap Share, then Add to Home Screen, and open the game from that icon.'):tip('Full screen is not available here','This window does not allow it. Open the game in its own browser tab.');
+ function flash(){const d=document.createElement('div');d.className='fsflash';document.body.append(d);setTimeout(()=>d.remove(),800)}
+ function paint(){const on=!!current(),label=on?'Leave full screen (F)':'Full screen (F)';b.innerHTML=icon(on);b.setAttribute('aria-label',label);b.title=label;b.setAttribute('aria-pressed',on)}
+ function toggle(){
+  if(current()){const p=exit.call(document);if(p&&p.catch)p.catch(()=>{});return}
+  if(!enter){refused();return}
+  // some embedded browsers neither allow nor refuse, so say so if nothing has happened
+  const wait=setTimeout(()=>{if(!current())refused()},1200);
+  try{const p=enter.call(root,{navigationUI:'hide'});if(p&&p.then)p.then(()=>clearTimeout(wait),()=>{clearTimeout(wait);refused()})}catch(e){clearTimeout(wait);refused()}
+ }
+ // where it sits: one steady spot. Top left on every menu; in a battle or the town square, the end of the icon row.
+ // Icons there come and go and the field shakes, so it keeps the furthest-left place it has needed and does not step back.
+ const shown=e=>{if(!e)return null;const r=e.getBoundingClientRect();return r.width&&r.height?r:null};
+ let held='',heldX=0,heldY=0;
+ function place(){
+  b.hidden=installed();if(b.hidden)return;
+  const vw=root.clientWidth,info=document.body.dataset.v==='battle'&&shown(document.getElementById('info')),yard=!info&&shown(document.querySelector('.gicons>*')),row=info||yard;
+  let x=6,y=6,z=38;
+  if(row){z=Math.round(row.width);let left=row.left;
+   if(info)for(const q of['#autoopt','#leave','#musbtn','#histbtn']){const r=shown(document.querySelector('#battle '+q));if(r&&Math.abs(r.top-info.top)<8&&r.left>vw/2)left=Math.min(left,r.left)}
+   const key=[info?'battle':'yard',vw,innerHeight,z].join();x=left-z-4;y=row.top;
+   if(key===held){x=Math.min(x,heldX);y=heldY}
+   held=key;heldX=x;heldY=y}
+  const set=(k,v)=>{if(b.style[k]!==v)b.style[k]=v};
+  set('left',Math.round(x)+'px');set('right','auto');set('top',row?Math.round(y)+'px':'max('+y+'px, env(safe-area-inset-top))');set('width',z+'px');set('height',z+'px');
+ }
+ const soon=()=>requestAnimationFrame(place);
+ b.addEventListener('click',e=>{e.stopPropagation();b.blur();toggle()});
+ addEventListener('keydown',e=>{if((e.key==='f'||e.key==='F')&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))toggle()});
+ for(const ev of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(ev,()=>{paint();flash();setTimeout(()=>{dispatchEvent(new Event('resize'));place()},120)});
+ addEventListener('resize',soon);addEventListener('orientationchange',soon);document.addEventListener('click',soon,true);
+ new MutationObserver(soon).observe(document.body,{attributes:true,attributeFilter:['data-v']});
+ setInterval(place,500);paint();place();
+})();
+</script>
 </body></html>

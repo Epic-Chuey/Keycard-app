@@ -172,7 +172,7 @@ const yard = (() => {
   }
   function point(e, first) {
     const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.height * VH + camX, y = (e.clientY - r.top) / r.height * VH + camY;
-    const hit = first && npcManager.list().find(n => Math.abs(x - n.x) < 18 && y > n.y - 72 && y < n.y + 6);
+    const hit = first && npcManager.list().find(n => Math.abs(x - n.x) < 18 * n.zoom && y > n.y - 72 * n.zoom && y < n.y + 6);
     if (hit) {
       if (hit.inReach(P)) return talk(hit);
       goal = { x: hit.x + (P.x < hit.x ? -36 : 36), y: hit.y + 6, talk: hit };
@@ -515,7 +515,7 @@ const yard = (() => {
       if (g.measureText(test).width > 128 && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = test;
     }
     const w = Math.max(...lines.map(l => g.measureText(l).width)) + 12, h = lines.length * 10 + 7;
-    const x = Math.max(camX + 4, Math.min(camX + VW - w - 4, n.x - w / 2)), y = Math.max(camY + 4, n.y - (n.height || 70) - 12 - h);
+    const x = Math.max(camX + 4, Math.min(camX + VW - w - 4, n.x - w / 2)), y = Math.max(camY + 4, n.y - (n.height || 70) * n.zoom - 12 - h);
     g.globalAlpha = Math.min(1, b.age * 6, (b.life - b.age) * 3);
     const dark = n.id === 'stranger';
     g.fillStyle = dark ? '#140f1ef2' : '#f7ecd2f2'; g.strokeStyle = dark ? '#7a68b0' : '#5a3a20'; g.lineWidth = 1;
@@ -553,7 +553,7 @@ const yard = (() => {
     }
     // Osric has a lesson to offer, or one ready to be handed in
     const q = S.cls === 'Footman' && npcState().hunts11 >= 10 && !people.osric.bubble && superQuest();
-    if (q && (!q.accepted || q.ready)) marker(people.osric.x, people.osric.y - 84, q.accepted ? '?' : '!', '#ffd66b');
+    if (q && (!q.accepted || q.ready)) marker(people.osric.x, people.osric.y - 84 * people.osric.zoom, q.accepted ? '?' : '!', '#ffd66b');
     for (const f of floaters) { g.font = 'bold 11px system-ui,sans-serif'; g.textAlign = 'center'; g.globalAlpha = Math.min(1, (1.1 - f.t) * 3); g.lineWidth = 2.5; g.strokeStyle = '#000c'; g.strokeText(f.text, f.x, f.y); g.fillStyle = f.col; g.fillText(f.text, f.x, f.y); }
     g.globalAlpha = 1;
     if (debug) for (const n of npcManager.list()) {
@@ -583,7 +583,9 @@ const yard = (() => {
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
   function leave() {
-    close(); drill = null; root.hidden = true; held.clear(); document.documentElement.style.overflow = ''; save(); render();
+    close(); drill = null; root.hidden = true; held.clear(); document.documentElement.style.overflow = '';
+    if (tab === 'town') tab = 'map'; // staying on Town would walk straight back in
+    save(); render();
   }
   const api = { open, leave, close, startDrill, talk, enter, get player() { return P; }, get people() { return people; }, get drill() { return drill; }, press };
   return api;

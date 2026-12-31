@@ -3,6 +3,8 @@
 // facing left, so missing arms, scars and hand-held things stay on their own side.
 
 const FW = 96, FH = 112, FEET = 106, NPC_SC = .88, NPC_FRAMES = 8;
+// townsfolk stand as tall as the hero; SS draws the built sheets at twice the size so they stay sharp
+const NPC_ZOOM = 1.35, NPC_SS = 2;
 const INK = '#1c0d08';
 
 // ---------- events ----------
@@ -113,7 +115,7 @@ function paintPortrait(cv, look, mood, P) {
 // ---------- the shared townsperson ----------
 class BaseNPC {
   constructor(def) {
-    Object.assign(this, { width: 30, height: 70, facing: 'left', observationRadius: 170, interactRadius: 58, collide: 14, state: null, anim: null, animT: 0, animDur: 0, bubble: null, cool: {}, t: Math.random() * 9 }, def);
+    Object.assign(this, { zoom: NPC_ZOOM, width: 30, height: 70, facing: 'left', observationRadius: 170, interactRadius: 58, collide: 14, state: null, anim: null, animT: 0, animDur: 0, bubble: null, cool: {}, t: Math.random() * 9 }, def);
     this.home = this.facing;
     this.rows = this.sheet.rows; // [name_right, name_left, ...]
     this.anim = this.defaultAnim;
@@ -147,12 +149,12 @@ class BaseNPC {
     if (this.img) return this.img;
     const S_ = this.sheet;
     if (S_.src) { const i = new Image(); i.src = S_.src; return this.img = i; }
-    const c = document.createElement('canvas'); c.width = FW * NPC_FRAMES; c.height = FH * this.rows.length;
+    const c = document.createElement('canvas'); c.width = FW * NPC_FRAMES * NPC_SS; c.height = FH * this.rows.length * NPC_SS;
     const g = c.getContext('2d');
     this.rows.forEach((row, r) => {
       const d = row.endsWith('_right') ? 1 : -1, name = row.replace(/_(right|left)$/, '');
       for (let f = 0; f < NPC_FRAMES; f++) {
-        g.save(); g.translate(f * FW, r * FH); g.beginPath(); g.rect(0, 0, FW, FH); g.clip();
+        g.save(); g.scale(NPC_SS, NPC_SS); g.translate(f * FW, r * FH); g.beginPath(); g.rect(0, 0, FW, FH); g.clip();
         paintFigure(g, this.look, this.poses[name](f / NPC_FRAMES, f), d, this.animMood?.[name]);
         g.restore();
       }
@@ -166,10 +168,10 @@ class BaseNPC {
   render(g) {
     const img = this.image();
     if (img.complete === false) return;
-    const row = this.rows.indexOf(this.anim + '_' + this.facing), fw = this.sheet.frameWidth, fh = this.sheet.frameHeight, k = NPC_SC * FW / fw;
+    const row = this.rows.indexOf(this.anim + '_' + this.facing), fw = this.sheet.frameWidth, fh = this.sheet.frameHeight, k = NPC_SC * FW / fw, ss = this.sheet.src ? 1 : NPC_SS;
     g.save(); g.fillStyle = '#0007'; g.beginPath(); g.ellipse(this.x, this.y, 17, 4.5, 0, 0, 7); g.fill();
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, this.frameNow() * fw, Math.max(0, row) * fh, fw, fh, this.x - fw * k / 2, this.y - FEET * fh / FH * k, fw * k, fh * k);
+    g.imageSmoothingEnabled = ss > 1;
+    g.drawImage(img, this.frameNow() * fw * ss, Math.max(0, row) * fh * ss, fw * ss, fh * ss, this.x - fw * k / 2, this.y - FEET * fh / FH * k, fw * k, fh * k);
     g.restore();
     this.overlay?.(g);
   }
@@ -213,7 +215,10 @@ const npcManager = {
   },
   // things to draw, each with the y of its feet, so the nearer one is drawn over the farther
   drawables() {
-    return this.list().flatMap(n => [{ y: n.y, draw: (g, t) => n.render(g, t) }, ...(n.props ? n.props() : [])]);
+    // a townsperson and what they work at grow together from their own feet
+    return this.list().flatMap(n => [{ y: n.y, draw: (g, t) => n.render(g, t) }, ...(n.props ? n.props() : [])].map(d => ({ y: n.y + (d.y - n.y) * n.zoom, draw: (g, t) => {
+      g.save(); g.translate(n.x, n.y); g.scale(n.zoom, n.zoom); g.translate(-n.x, -n.y); d.draw(g, t); g.restore();
+    } })));
   }
 };
 const BANTER = [

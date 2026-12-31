@@ -12,7 +12,7 @@ class SergeantBrannoc extends BaseNPC {
   constructor(at) {
     super({ id: 'brannoc', name: 'Sergeant Brannoc', title: 'Drillmaster', bio: 'Forty years a drillmaster. Lost the arm at the last Ash Moon and still stands to attention.',
       sheet: BRANNOC_SHEET, defaultAnim: 'idle_attention', moods: BRANNOC_MOODS,
-      height: BRANNOC_TALL, observationRadius: 190, ...at });
+      height: BRANNOC_TALL, zoom: 1.2, observationRadius: 190, ...at });
     this.idle = 0;
   }
   // which painting, and how it is moving, at this instant
