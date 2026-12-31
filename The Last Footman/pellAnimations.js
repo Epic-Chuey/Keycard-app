@@ -32,7 +32,7 @@ class PellMerchant extends BaseNPC {
   constructor(at) {
     super({ id: 'pell', name: 'Pell', title: 'Merchant', bio: 'Fair prices for a long road. His cart went off the plank bridge; his smile did not.',
       sheet: PELL_SHEET, look: PELL_LOOK, poses: PELL_POSES, defaultAnim: 'idle_grin', moods: PELL_MOODS, portraitPose: { rArm: [.3, .5], lArm: [.2, .4] }, ...at });
-    this.tab = 'weapons';
+    this.tab = 'potions';
   }
   available() { return unlocked('shop'); }
   get goldSpentWithPell() { return npcState().pell.goldSpent; }
@@ -40,8 +40,8 @@ class PellMerchant extends BaseNPC {
     if (!this.near(player)) return;
     if (player.hp < player.maxHp * .35) this.say('Looks like you met a plank bridge of your own! Potions are dry and corked tight!', 'wave_pitch', 'hurt', 25);
     for (const e of events) {
-      if (e.type === 'player:attack') this.say('Testing the balance? Wait till you see the steel I pulled out of the river!', 'idle_grin', 'swing', 20);
-      if (e.type === 'player:dash' && !this.inReach(player)) this.say('Weapons, tonics, iron ingots—fair prices for a long road!', 'wave_pitch', 'dash', 15);
+'Testing the balance? Wait till you try the draughts I brewed by the river!'
+'Tonics, draughts, whetstones—fair prices for a long road!'
     }
   }
   dialog() { return { shop: true, mood: this.mood || 'bright_grin', line: this.line || 'Friend! Still dry! Mostly!' }; }

@@ -4,7 +4,7 @@ Every hero, existing or new, class or skin, meets this before it is called done.
 
 ## 1. Required motions
 
-| Motion | When it plays | Pack key | Own-face hero (code) |
+| Motion | When it plays | Pack key | Code-drawn fallback |
 |---|---|---|---|
 | Idle | Menus, portraits, rest | `idle` | breathing |
 | Fight stance | In battle, waiting for a turn | `stance` | `stancePose` |
@@ -62,8 +62,8 @@ A skin belongs to one class. Never show it on another.
 
 | Class | Looks (number) |
 |---|---|
-| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Pale Revenant (9), Purple Knight (10) |
-| Warrior | Your own face (0), Red Warrior (3), Pale Revenant (9) |
+| Footman | Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Pale Revenant (9), Purple Knight (10) |
+| Warrior | Red Warrior (3), Pale Revenant (9) |
 | Knight | Its own painted art, no look choice |
 | Guard | Not playable yet. Meets this standard before it opens |
 
@@ -71,8 +71,13 @@ Set in `CLASS_LOOKS`. Look 3 is Blue Footman on a Footman and Red Warrior on a W
 
 ### Earning a skin (V1.2)
 
-Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, the main character and the default for a new hero) and Pale Revenant (the user's own character, an extra look, not the lead). Once earned it stays, for every hero on the account.
+Kaelen (Night Hunter, look 8) is the only free look and the default for a new hero. Every other look is locked and hidden until earned (Pell's wardrobe still lists skins for sale). Once earned it stays, for every hero on the account.
 
+- There is no own-face look: every hero is a painted character. A new hero is just a name, plus a look choice once more than one is owned.
+- Promotion to Warrior gives Red Warrior (look 3 on a Warrior) free. It does not unlock the Blue Footman, which keeps its quest.
+- Pale Revenant is earned: a quest after Chapter 1, or gold at Pell's. It is still the user's own character; do not change its art.
+- Knight and Guard are not shown until opened.
+- A signed-in admin can use every look and class. Nothing is written to the save as earned, and the check is in the browser, so it is a convenience, not security.
 - Each skin in `SKINS` has a secret three-piece quest and a price in Pell's wardrobe.
 - A new skin needs a `SKINS` entry: name, price, quest name, hint and three items with where they drop (`mini:<stage>` or a monster key).
 - Quest items live in the Bag under Quest Items and cannot be sold.
@@ -82,7 +87,6 @@ Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, t
 
 | Look | Stance art | Notes |
 |---|---|---|
-| Your own face | code | One drawing moved by code, so motions are subtle |
 | Greencloak | its idle loop | Hit, fall and victory reuse other painted poses; the fall is tipped over in code |
 | Roadblade | frame 10 | Has hit, fall and victory |
 | Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
@@ -154,7 +158,7 @@ They are picked by what happens, not by who the hero is, so a new hero needs not
 - A new weapon is classed by its name; set `wt` (and `el` for an element) on the item to override.
 - A new monster is classed by its sprite or name; set `body` (and `w`, `fly`, `armored`) on its MON entry to override.
 - A new class: add its resistances to `GRIT`, and to `CLASS_STYLE` if its craft beats the weapon.
-- A painted skin that carries a shield: add it to the `sh` list next to `lookNow`. Only those (or the code-drawn face) ever block with a shield, and only while one is equipped.
+- A painted skin that carries a shield: add it to the `sh` list next to `lookNow`. Only those ever block with a shield, and only while one is equipped.
 - Defences per style are in `DEFENCE`, finishers in `MOVE` (`fin_<style>`), unlockable techniques in `TECH`, Super moves in `STYLE.<style>.super`.
 - How big a blow looks is its tier in `FEEL` (combo hits 1-4, Heavy 5, Strike 6, Finisher 7, Super separate). Basic attacks (`STEPS`) are plain swings with no name and no travel; named moves belong to Strike (`SKILLS`). A move flagged `down` slams what is under it and throws only what is at the rim. `QUICK` sets each weapon's basic speed. A new move takes its effects from the tier; do not hard-code shake or flash.
 - The Footman class (every look) has its own combat: up to five basic swings, left and right in turn, then Heavy, which picks a finisher from `FIN` by the count; one Super bar, spent on Super Bang (`startBang`). Warriors and Knights keep the three or four hit chain; they have the same single bar, spent on `startSuper` (worth a Super Bang). The bar is filled with `charge()`; `gain()` pays experience. A finisher's `anim` names one of the painted frame sets (`attack2`, `leap`, `spin`, `ult`); a new Footman skin should have them.

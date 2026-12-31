@@ -155,7 +155,7 @@ const yard = (() => {
     if (a === 'talk') { const n = npcManager.getClosestInteractable(P), d = doorNear(34); if (d && (!n || Math.hypot(d.x - P.x, d.y - P.y) < n.dist(P))) return enter(d.id); if (n) talk(n); else toast('Nobody is close enough to talk to.'); return; }
     if (a === 'bag') {
       const id = ['salve', 'draught', 'whet'].find(i => npcState().pell.items[i] && !npcState().boosts[i]);
-      if (id && pellUse(id)) { float(P.x, P.y - 76, [...PELL_POTIONS, ...PELL_MATERIALS].find(i => i.id === id).n + ' ready', '#8fe8a8'); sfx('ready'); }
+      if (id && pellUse(id)) { float(P.x, P.y - 76, PELL_POTIONS.find(i => i.id === id).n + ' ready', '#8fe8a8'); sfx('ready'); }
       else toast('Nothing to use. Pell sells draughts, salves and whetstones.');
       return;
     }
@@ -389,7 +389,7 @@ const yard = (() => {
   let hudSig = '';
   const BOOSTS = [['draught', '💨'], ['salve', '🔥'], ['whet', '🪨']];
   function use(id) {
-    const all = [...PELL_POTIONS, ...PELL_MATERIALS], n = all.find(i => i.id === id).n;
+    const all = PELL_POTIONS, n = all.find(i => i.id === id).n;
     if (id === 'tonic') return toast(n + ': ' + S.potions + ' held. Drink it in a fight.');
     if (pellUse(id)) { float(P.x, P.y - 76, n + ' ready', '#8fe8a8'); sfx('ready'); }
     else toast(npcState().boosts[id] ? n + ' is already ready.' : 'No ' + n + '. Pell sells it.');
