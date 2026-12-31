@@ -62,7 +62,7 @@ A skin belongs to one class. Never show it on another.
 
 | Class | Looks (number) |
 |---|---|
-| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Pale Revenant (9) |
+| Footman | Your own face (0), Greencloak (1), Roadblade (2), Blue Footman (3), Red Axeman (4), Silver Footman (5), Crest Footman (6), Bronze Footman (7), Night Hunter (8), Pale Revenant (9), Purple Knight (10) |
 | Warrior | Your own face (0), Red Warrior (3), Pale Revenant (9) |
 | Knight | Its own painted art, no look choice |
 | Guard | Not playable yet. Meets this standard before it opens |
@@ -86,10 +86,12 @@ Every skin is locked until earned. Free looks: own face, Night Hunter (Kaelen, t
 | Greencloak | its idle loop | Hit, fall and victory reuse other painted poses; the fall is tipped over in code |
 | Roadblade | frame 10 | Has hit, fall and victory |
 | Blue Footman | first 5 figures, top row of sheet 001 (user's pick) | Full set |
-| Red Axeman, Silver Footman, Crest Footman | first standing figure(s) on each sheet (my pick, user may change) | Small pixel art cut by `Sprite Sheets/cut-footman-sheets.js`. Ripped Fire Emblem sprites with fan edits; Silver and Crest ask for credit, shown on the Story page. No true walk frames, so attack-recovery steps stand in. Try them locally with `?looks` |
+| Red Axeman, Silver Footman | first standing figure(s) on each sheet (my pick, user may change) | Small pixel art cut by `Sprite Sheets/cut-footman-sheets.js`. Ripped Fire Emblem sprites with fan edits; Silver and Crest ask for credit, shown on the Story page. No true walk frames, so attack-recovery steps stand in. Try them locally with `?looks` |
+| Crest Footman | the ready pose, sword held back (sheet figure 18) | Rebuilt: each swing and Heavy has its own set, and walk, run, fall, guard and thrust poses the sheet lacks are built from its pixels (`COMPOSE` in `cut-footman-sheets.js`). Still 37 px pixel art; painted sheets wanted, see `Sprite Sheets/Requests/crest.md` |
 | Bronze Footman | sheet 4, row 2 (my pick, user may change) | Painted sheets `footman-bronze-1..4.jpg`, cut by `Sprite Sheets/cut-footman-bronze.js`. User is trying it as a possible starter look |
 | Pale Revenant (was Nightwarden) | the four standing figures of sheet 3 | The user's own character, redesigned at their request so it no longer looks like Night Hunter: silver hair and beard, lit ice eyes, a scar, a midnight coat and a frost aura in game. Don't change the design again unless asked. Sheets and close-ups in `Sprite Sheets/Revenant/`, cut and recoloured by `Sprite Sheets/cut-revenant.js`. Faces left on the sheet, flipped by the cutter. No walk, death or victory-jump frames; see `Sprite Sheets/Requests/revenant.md` |
 | Night Hunter (Kaelen) portraits | | His sprite is his own sheet; his portraits are the same close-ups in their original colours, `PACKS.kaelen` (user's choice). One face throughout: no swapping by fight state |
+| Purple Knight | the planted-greatsword figure | The user's design: black and gold plate, spiked helm, violet eyes, torn cape, glowing greatsword, no shield. Their four paintings are in `Sprite Sheets/Purple Knight/paintings/`; `Sprite Sheets/cut-purple.js` traces the poses out of them, paints the blade into his fist and the cape behind the poses painted without one, and writes `art/heroes/purple.webp` (every pose faces right). Walk frames are built from a standing figure. The three portraits are crops of the same paintings. The older 8-direction sheets in that folder are no longer used |
 | Red Warrior | sheet 001, row 3, 4th figure (user's pick) | Full set |
 | Knight | first Basic Attacks figure (user's pick) | Full set |
 
@@ -121,6 +123,30 @@ Kaelen (and the other Footman looks) have two tiers of Super. Super Bang spends 
 - [ ] Phone upright and sideways, tablet, desktop
 - [ ] No console errors
 - [ ] Tested locally first. Commit and deploy only when the user asks
+
+## Optional pack data
+
+A pack may carry these; without them the game uses the shared sets.
+
+| Key | Effect |
+|---|---|
+| `combo` | Set names for basic swings 1 to 5 |
+| `moves` | Set name per move (`lunge`, `leapcut`, `fin4`, ...) |
+| `lunges` | He steps in on each basic swing, as Kaelen does |
+| `anim.rise` | Used for the Uppercut and Rising Cut |
+| `anim.backjump` | The back-jump dodge, instead of `leap` |
+| `aura` | A CSS filter put on his slash and spark overlays, to tint them in his colour (not applied in Safari) |
+
+## Painted overlays (automatic)
+
+Slash arcs, shield waves, parry glints, hit stars, dust and victory sparkles come from
+`art/fx/overlays.jpg` (source `Sprite Sheets/VFX/overlays.jpg`, cut by `Sprite Sheets/cut-vfx.js`).
+They are picked by what happens, not by who the hero is, so a new hero needs nothing:
+
+- each move: its line in `SWINGFX` (a new move without one gets a plain slash)
+- block, brace, cross guard: shield wave and glint; parry and deflect: glint
+- critical blow: hit star; ground slam: dust; finishers, Super Bang, Ultimate: burst at the target
+- victory and level up: sparkles
 
 ## Fighting style and reactions
 

@@ -400,7 +400,7 @@ const yard = (() => {
     const note = !q ? ['Town', 'Walk to a door, or tap someone to talk'] : !q.accepted ? ['Quest', 'Old Osric has a lesson for you'] : ['Quest · Osric\'s lesson ' + q.n, row ? row.label + ' ' + row.have + '/' + row.need : q.ready ? 'Return to Osric' : 'Bring ' + q.fee + ' gold to Osric'];
     const near = npcManager.getClosestInteractable(P), door = doorNear(70), where = door ? door.n : near ? near.name : 'Fountain Square';
     const held_ = BOOSTS.map(([id]) => npcState().pell.items[id] || 0), info = gamehud.info(S.gold);
-    const sign = JSON.stringify([S.name, S.hp, S.xp, lvl(), S.potions, held_, note, where, info]);
+    const sign = JSON.stringify([S.cls, S.look, S.name, S.hp, S.xp, lvl(), S.potions, held_, note, where, info]);
     if (sign === hudSig) return;
     hudSig = sign;
     hudHead(root.querySelector('.gcard canvas'));
