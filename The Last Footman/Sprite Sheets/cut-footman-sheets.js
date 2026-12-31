@@ -11,10 +11,10 @@ const HEROES = {
   axe: { bust: null, anim: { idle: [0], stance: [0, 1, 2, 3, 4], walk: [1, 2, 3, 4], run: [18, 19, 20, 21], charge: 30, hit: [12], down: [12], win: [6, 7, 8, 7],
     attack: L([6, 7], [30, 31]), attack2: L([27, 28], [33, 34]), attack3: L([24, 26], [9, 13]), skill: L([41], [43, 35]), leap: L([10], [9, 31]), dash: L([39], [30]), spin: L([33], [35]), ult: L([5, 23, 41], [9, 13]),
     fidget: [24, 25, 26], tired: [12], block: [37, 38], rage: [23, 41], drink: [17] } },
-  sword: { bust: 54, anim: { idle: [0], stance: [0], walk: [9, 10, 11, 12], run: [8, 9, 10, 11], charge: 3, hit: [22], down: [24], win: [21, 20, 21, 0],
+  sword: { flipBust: 1, bust: 54, anim: { idle: [0], stance: [0], walk: [9, 10, 11, 12], run: [8, 9, 10, 11], charge: 3, hit: [22], down: [24], win: [21, 20, 21, 0],
     attack: L([1, 3], [4, 5]), attack2: L([2, 3], [6, 7]), attack3: L([14, 15], [16, 17]), skill: L([20, 21], [5, 6]), leap: L([3], [4, 5]), dash: L([25], [6]), spin: L([15], [17]), ult: L([19, 20, 21], [4, 5, 6]),
     fidget: [19, 0, 19], tired: [24], block: [26, 23], rage: [20, 21], drink: [24] } },
-  crest: { bust: [1440, 2060, 1790, 2380], anim: { idle: [22], stance: [22], walk: [17, 18, 19, 20], run: [16, 17, 18, 19], charge: 4, hit: [34], down: [37], win: [24, 30, 31, 22],
+  crest: { flipBust: 1, bust: [1440, 2060, 1790, 2380], anim: { idle: [22], stance: [22], walk: [17, 18, 19, 20], run: [16, 17, 18, 19], charge: 4, hit: [34], down: [37], win: [24, 30, 31, 22],
     attack: L([3, 4], [6, 7]), attack2: L([12, 4], [13, 14]), attack3: L([8, 9], [10, 11]), skill: L([23, 24], [14, 15]), leap: L([5], [13, 14]), dash: L([35], [7]), spin: L([9], [11]), ult: L([28, 29, 30], [13, 15]),
     fidget: [23, 22], tired: [45], block: [36, 33], rage: [27, 28], drink: [25] } },
 };
@@ -49,7 +49,7 @@ for (const [name, hero] of Object.entries(HEROES)) {
   // portrait: the sheet's own, or the head of the idle figure
   const [bx0, by0, bx1, by1] = Array.isArray(hero.bust) ? hero.bust.map(v => v >> 1) : hero.bust != null ? boxes[hero.bust] : [idle.fx - 11, idle.y0, idle.fx + 11, idle.y0 + 22];
   const bw = bx1 - bx0 + 1, bh = by1 - by0 + 1, side = Math.max(bw, bh), bust = Buffer.alloc(side * side * 4);
-  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const p = keyed(bx0 + x, by0 + y); if (p) put(bust, side, x + ((side - bw) >> 1), y + side - bh, p); }
+  for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const p = keyed(bx0 + x, by0 + y); if (p) put(bust, side, hero.flipBust ? side - 1 - (x + ((side - bw) >> 1)) : x + ((side - bw) >> 1), y + side - bh, p); }
   const url = (b, x, y) => 'data:image/png;base64,' + png(b, x, y).toString('base64');
   out += `PACKS.${name}=${JSON.stringify({ img: url(atlas, AW, AH), w, h, cols, ax, ay, hgt, smooth: 0, snap: 1, tumble: 1, anim, bust: url(bust, side, side) })};\n`;
   if (preview) fs.writeFileSync(path.join(preview, `atlas-${name}.png`), png(atlas, AW, AH));

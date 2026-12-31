@@ -54,7 +54,7 @@ if (preview) fs.writeFileSync(path.join(preview, 'atlas-warden.png'), execFileSy
 console.log(used.length, 'frames', w, h, w * cols, h * rows);
 
 // Portraits: the sheets' own close-ups, cropped only. calm = sheet 3; focus, resolve, vigil = sheet 2's three.
-const face = (file, x, y, w, h) => 'data:image/jpeg;base64,' + execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(__dirname, 'Nightwarden', file), '-vf', `crop=${w}:${h}:${x}:${y},scale=208:192:flags=lanczos`, '-q:v', '3', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'], { maxBuffer: 1e8 }).toString('base64');
+const face = (file, x, y, w, h) => 'data:image/jpeg;base64,' + execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(__dirname, 'Nightwarden', file), '-vf', `crop=${w}:${h}:${x}:${y},hflip,scale=208:192:flags=lanczos`, '-q:v', '3', '-f', 'image2pipe', '-c:v', 'mjpeg', '-'], { maxBuffer: 1e8 }).toString('base64');
 const faces = { calm: face('nightwarden-3.jpg', 505, 683, 117, 108), focus: face('nightwarden-2.jpg', 364, 622, 124, 114), resolve: face('nightwarden-2.jpg', 520, 622, 124, 114), vigil: face('nightwarden-2.jpg', 674, 622, 124, 114) };
 
 const stand = frames[0], at = k => used.indexOf(k), map = v => Array.isArray(v) ? v.map(map) : at(v);
