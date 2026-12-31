@@ -1411,6 +1411,8 @@ function nextFight(){const r=S.run,A=areaOf(r.a);
 function rollPicks(from){return[1,3,5,7,9].filter(n=>n>from)}
 function resumeRun(){SQ=0;if(S.run)nextFight()}
 function owe(r){r.owed=(r.owed||0)+1;if(!r.pick)r.pick=offer()}
+// on the road every kill ends its own fight, so only the arrival is celebrated (finish() clears S.run there)
+const midRoad=()=>!!(S.run&&S.run.a==='road');
 // walk on to the next fight once the last one has had its moment
 const onward=()=>!!(S.run&&!F.lost&&!F.cleared&&!F.pending&&!tenth()&&F.deadT>(S.run.secret&&S.run.n>=RUN_LEN?2.2:1.1)&&$('win').hidden&&(!F.ko||F.ko.t>=KO_TIME+.3));
 // the chosen card leaps up and bursts while the fight goes on under it
@@ -3777,7 +3779,7 @@ function update(dt){if(!F)return;VFX.update(dt*S.speed);fxStep(dt*S.speed);S.met
  // the practice screen has no monsters that fight back
  if(!F.foes)return;
  placeFoes(d);
- if(F.state==='over'){if(!F.lost&&!F.glinted){F.glinted=1;winFx()}F.deadT+=d;if(onward()){nextFight();walkOn()}return}
+ if(F.state==='over'){if(!F.lost&&!F.glinted&&!midRoad()){F.glinted=1;winFx()}F.deadT+=d;if(onward()){nextFight();walkOn()}return}
  F.t-=d;F.busy=Math.max(0,F.busy-d);if(F.buf>0)F.buf-=d;if(F.cStep&&starter()&&F.age>=F.cUntil)breakChain();if(F.hbuf>0){F.hbuf-=d;if(!S.auto&&canAct()){F.hbuf=0;F.buf=0;heroDo('skill')}}if(!S.auto&&(ATKHELD||F.buf>0)&&canAct()){F.buf=0;heroDo('attack')}F.dodgeCool=Math.max(0,F.dodgeCool-d);
  if(F.react){F.react.t+=d;if(!F.react.fxd&&F.react.t>=CONTACT){F.react.fxd=1;guardFx(F.react.k)}if(F.react.t>=REACT){const k=F.react.k;F.react=null;
    // sliding or blinking past leaves him at its back, so the next swing is a backstab
@@ -4035,7 +4037,7 @@ function arrive(){const s=stats(),quick=s.spd>F.m.spd;
  header();controls()}
 // V1.1: everything the Footman does around his swings. Changes hv (place, pose, drawing options) in place
 function footMoves(hv,t,ha,c){
- const look=packOf(S.cls),A=look&&pimg[look][1].anim,won=F.state==='over'&&F.hp<=0&&!F.escaped;
+ const look=packOf(S.cls),A=look&&pimg[look][1].anim,won=F.state==='over'&&F.hp<=0&&!F.escaped&&!midRoad();
  // a pose may be one frame number or a list of them
   const step=(list,u)=>{const l=[].concat(list);return['pose',l[Math.max(0,Math.min(l.length-1,Math.floor(u)))]]},loop=(list,u)=>{const l=[].concat(list);return['pose',l[Math.floor(u)%l.length]]};
  const nudge=(x,y)=>{hv.p={...hv.p,x:hv.p.x+x,y:hv.p.y+y}},shake=STILL?0:Math.sin(t*46)*1.6;
@@ -4677,8 +4679,8 @@ function draw(t){if(!F)return;const g=cx;
  const own2=packOf(S.cls),PA=own2&&pimg[own2][1].anim;
  // the Footman has his own moves; packs that paint them also flinch, fall and celebrate
  if(S.cls==='Footman')footMoves(hv,t,ha,c);else{
- if(PA&&PA.hit!==undefined&&!c){if(F.lost){hv.P.sf=['pose',PA.down[Math.min(PA.down.length-1,Math.floor(F.deadT*5))]];hv.o={}}else if(!ha&&F.heroHurt>.15)hv.P.sf=['pose',[].concat(PA.hit)[0]];else if(!ha&&F.state==='over'&&F.hp<=0&&!F.escaped){const w=[].concat(PA.win);hv.P.sf=['pose',w[Math.floor(t*5)%w.length]]}}
- const won=F.state==='over'&&F.hp<=0&&!F.escaped,waiting=!c&&!ha&&!F.opener&&!F.walk&&!F.lost;
+ if(PA&&PA.hit!==undefined&&!c){if(F.lost){hv.P.sf=['pose',PA.down[Math.min(PA.down.length-1,Math.floor(F.deadT*5))]];hv.o={}}else if(!ha&&F.heroHurt>.15)hv.P.sf=['pose',[].concat(PA.hit)[0]];else if(!ha&&F.state==='over'&&F.hp<=0&&!F.escaped&&!midRoad()){const w=[].concat(PA.win);hv.P.sf=['pose',w[Math.floor(t*5)%w.length]]}}
+ const won=F.state==='over'&&F.hp<=0&&!F.escaped&&!midRoad(),waiting=!c&&!ha&&!F.opener&&!F.walk&&!F.lost;
  if(!own2){if(F.lost&&!c){hv.P=mixPose(stancePose(t),{...R_BASE,...KNEEL_POSE},clamp01(F.deadT/.35));hv.o={dead:clamp01((F.deadT-.4)*2.2)}}
   else if(waiting){const hurt=clamp01((F.heroHurt||0)/.3);
    if(won){hv.P={...R_BASE,...WIN_POSE};hv.p={...hv.p,y:hv.p.y-Math.abs(Math.sin(t*5))*7}}
